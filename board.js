@@ -1,0 +1,520 @@
+/* Chess board UI, notation detection and PGN helpers. Depends on chess.js 0.12 (global Chess). */
+(function () {
+  'use strict';
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const FILES = 'abcdefgh';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------- numbering helpers ---------- */
+  function startHalf(fen) {
+    const p = (fen || START).split(/\s+/);
+    const n = parseInt(p[5], 10) || 1;
+    return (n - 1) * 2 + (p[1] === 'b' ? 1 : 0);
+  }
+  const halfOf = (n, color) => (n - 1) * 2 + (color === 'b' ? 1 : 0);
+  function moveLabel(fen, i) {
+    const h = startHalf(fen) + i;
+    return { n: Math.floor(h / 2) + 1, black: h % 2 === 1 };
+  }
+  function sanText(fen, moves, from, count) {
+    const out = [];
+    for (let i = from; i < Math.min(moves.length, from + count); i++) {
+      const l = moveLabel(fen, i);
+      if (!l.black) out.push(l.n + '.' + moves[i]);
+      else out.push((i === from ? l.n + '...' : '') + moves[i]);
+    }
+    return out.join(' ');
+  }
+  function playMoves(fen, moves) {
+    const c = new Chess(fen || START);
+    const ok = [];
+    for (const m of moves) {
+      const r = c.move(m, { sloppy: true });
+      if (!r) break;
+      ok.push(r.san);
+    }
+    return { moves: ok, fen: c.fen(), chess: c };
+  }
+  function validFen(f) {
+    try { const c = new Chess(); return c.validate_fen(f).valid; } catch (e) { return false; }
+  }
+
+  /* ---------- notation detection in book text ---------- */
+  const SAN_RE = /^(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=?[QRBN])?)[+#]?$/;
+  function normalizeText(t) {
+    t = t.replace(/[–—‑−]/g, '-').replace(/…/g, '...')
+      .replace(/[♔♚]/g, 'K').replace(/[♕♛]/g, 'Q').replace(/[♖♜]/g, 'R')
+      .replace(/[♗♝]/g, 'B').replace(/[♘♞]/g, 'N').replace(/[♙♟]/g, '')
+      .replace(/×/g, 'x')
+      .replace(/\b[0O]-[0O]-[0O]\b|O-O-O/g, 'O-O-O').replace(/\b0-0\b/g, 'O-O');
+    // figurine fonts often split piece letter and square: "N f3" -> "Nf3"
+    t = t.replace(/\b([KQRBN])\s+(x?[a-h][1-8])/g, '$1$2');
+    // drop variations (parentheses / brackets), innermost first
+    for (let i = 0; i < 6; i++) {
+      const n = t.replace(/\([^()]*\)/g, ' ').replace(/\[[^\[\]]*\]/g, ' ');
+      if (n === t) break;
+      t = n;
+    }
+    return t;
+  }
+  function tokenize(text) {
+    const t = normalizeText(text).replace(/(\d{1,3})\s*\.(\s*\.\s*\.)?/g, (m, n, b) => ' ' + n + (b ? '...' : '.') + ' ');
+    const toks = [];
+    for (let raw of t.split(/\s+/)) {
+      if (!raw) continue;
+      const num = raw.match(/^(\d{1,3})\.(\.\.)?$/);
+      if (num) { toks.push({ k: 'n', n: +num[1], black: !!num[2] }); continue; }
+      const s = raw.replace(/^[(\["'“]+/, '').replace(/[!?,;:.)\]"'”±∓=+∞-]*$/, m => (m.startsWith('+') || m.startsWith('#')) ? m[0] : '')
+        .replace(/[!?]+$/, '');
+      if (SAN_RE.test(s)) toks.push({ k: 's', san: s });
+      else if (/^(1-0|0-1|1\/2-1\/2|½-½)$/.test(raw)) toks.push({ k: 'r' });
+      else toks.push({ k: 't' });
+    }
+    return toks;
+  }
+  function entries(toks) {
+    const out = [];
+    let exp = null; // {n,color}
+    for (const tk of toks) {
+      if (tk.k === 'n') { exp = { n: tk.n, color: tk.black ? 'b' : 'w', numbered: true }; continue; }
+      if (tk.k === 's') {
+        if (!exp) continue;
+        out.push({ n: exp.n, color: exp.color, san: tk.san });
+        exp = exp.color === 'w' ? { n: exp.n, color: 'b', numbered: false } : null;
+        continue;
+      }
+      if (tk.k === 'r') { out.push({ end: true }); exp = null; continue; }
+      exp = null;
+    }
+    return out;
+  }
+  function sequences(ents) {
+    const seqs = [];
+    let cur = null, skip = false;
+    const next = e => e.color === 'w' ? { n: e.n, color: 'b' } : { n: e.n + 1, color: 'w' };
+    for (const e of ents) {
+      if (e.end) { cur = null; skip = false; continue; }
+      if (!cur) { cur = { n: e.n, color: e.color, sans: [e.san], exp: next(e) }; seqs.push(cur); skip = false; continue; }
+      const he = halfOf(e.n, e.color), hx = halfOf(cur.exp.n, cur.exp.color);
+      if (he === hx) { cur.sans.push(e.san); cur.exp = next(e); skip = false; }
+      else if (he < hx) { skip = true; }
+      else { cur = { n: e.n, color: e.color, sans: [e.san], exp: next(e) }; seqs.push(cur); skip = false; }
+    }
+    return seqs;
+  }
+  function findFens(text) {
+    const out = [];
+    const re = /([rnbqkpRNBQKP1-8]{1,8}\/){7}[rnbqkpRNBQKP1-8]{1,8}(\s+[wb]\s+(?:[KQkq]{1,4}|-)\s+(?:[a-h][36]|-)(?:\s+\d+\s+\d+)?)?/g;
+    let m;
+    while ((m = re.exec(text))) {
+      let f = m[0].trim();
+      if (!m[2]) f += ' w - - 0 1';
+      else if (f.split(/\s+/).length === 4) f += ' 0 1';
+      if (validFen(f) && !out.includes(f)) out.push(f);
+    }
+    return out;
+  }
+  // Returns [{type:'game', moves, label}] and [{type:'frag', n,color,sans,label}] and [{type:'fen', fen}]
+  function detectGames(text) {
+    if (!text || text.length < 4) return [];
+    const res = [];
+    const seqs = sequences(entries(tokenize(text)));
+    for (const s of seqs) {
+      if (s.sans.length < 2) continue;
+      if (s.n === 1 && s.color === 'w') {
+        const p = playMoves(START, s.sans);
+        if (p.moves.length >= 2) res.push({ type: 'game', startFen: START, moves: p.moves, label: sanText(START, p.moves, 0, 4) });
+      } else {
+        res.push({ type: 'frag', n: s.n, color: s.color, sans: s.sans, label: sanText('8/8/8/8/8/8/8/8 ' + s.color + ' - - 0 ' + s.n, s.sans, 0, 3) });
+      }
+    }
+    for (const f of findFens(text)) res.push({ type: 'fen', fen: f });
+    return res;
+  }
+
+  /* ---------- PGN ---------- */
+  function cleanMovetext(t) {
+    t = t.replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+    for (let i = 0; i < 20; i++) { const n = t.replace(/\([^()]*\)/g, ' '); if (n === t) break; t = n; }
+    return t.replace(/\$\d+/g, ' ').replace(/\d+\s*\.(\s*\.\s*\.)?/g, ' ').replace(/(1-0|0-1|1\/2-1\/2|\*)\s*$/, ' ');
+  }
+  function splitPgn(text) {
+    const lines = text.replace(/^﻿/, '').replace(/\r/g, '').split('\n');
+    const out = [];
+    let cur = null;
+    for (const ln of lines) {
+      const t = ln.trim();
+      if (/^\[\w+\s+"[^"]*"\]$/.test(t)) {
+        if (!cur || cur.mt.trim()) { cur = { h: [], mt: '' }; out.push(cur); }
+        cur.h.push(t);
+      } else {
+        if (!cur) { cur = { h: [], mt: '' }; out.push(cur); }
+        cur.mt += ln + '\n';
+      }
+    }
+    return out.filter(g => g.h.length || g.mt.trim());
+  }
+  function parsePgn(text) {
+    const games = [];
+    for (const g of splitPgn(text)) {
+      const headers = {};
+      for (const h of g.h) { const m = h.match(/^\[(\w+)\s+"([^"]*)"\]$/); if (m) headers[m[1]] = m[2]; }
+      let fen = START;
+      if (headers.FEN && validFen(headers.FEN)) fen = headers.FEN;
+      const toks = normalizeText(cleanMovetext(g.mt)).split(/\s+/)
+        .map(s => s.replace(/[!?]+$/, '').replace(/^\.+/, '')).filter(s => s && s !== 'e.p.');
+      const c = new Chess(fen);
+      const moves = [];
+      for (const tk of toks) {
+        const r = c.move(tk, { sloppy: true });
+        if (!r) { if (SAN_RE.test(tk.replace(/[+#]$/, '') + '')) break; continue; }
+        moves.push(r.san);
+      }
+      if (!moves.length && !g.h.length) continue;
+      games.push({ headers, startFen: fen, moves, finalFen: c.fen() });
+    }
+    return games;
+  }
+  function toPgn(g) {
+    const h = Object.assign({ Event: '?', Site: '?', Date: '????.??.??', Round: '?', White: '?', Black: '?', Result: '*' }, g.headers || {});
+    if (g.startFen && g.startFen !== START) { h.SetUp = '1'; h.FEN = g.startFen; }
+    let out = Object.keys(h).map(k => `[${k} "${String(h[k]).replace(/"/g, "'")}"]`).join('\n') + '\n\n';
+    const fen = g.startFen || START;
+    let line = '', body = '';
+    (g.moves || []).forEach((m, i) => {
+      const l = moveLabel(fen, i);
+      const tok = (!l.black ? l.n + '. ' : (i === 0 ? l.n + '... ' : '')) + m;
+      if ((line + ' ' + tok).length > 78) { body += line.trim() + '\n'; line = ''; }
+      line += ' ' + tok;
+    });
+    line += ' ' + h.Result;
+    body += line.trim();
+    return out + body + '\n';
+  }
+
+  /* ---------- Board UI ---------- */
+  const IC = {
+    first: '<path d="M18 18l-6-6 6-6M7 6v12"/>', prev: '<path d="M15 18l-6-6 6-6"/>',
+    next: '<path d="M9 18l6-6-6-6"/>', last: '<path d="M6 18l6-6-6-6M17 6v12"/>',
+    flip: '<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',
+    more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
+  };
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+  class BoardUI {
+    constructor(host, opts) {
+      this.host = host; this.opts = opts || {};
+      this.flipped = false; this.sel = null; this.drag = null;
+      this.startFen = START; this.main = []; this.line = this.main; this.branch = -1; this.ply = 0; this.meta = {}; this.marks = null; this.arrows = [];
+      this.build(); this.compute(); this.render();
+    }
+    build() {
+      const h = this.host;
+      h.innerHTML = `<div class="cb" role="application" aria-label="Chessboard"></div>
+        <div class="status-line" aria-live="polite"></div>
+        <div class="ctrl">
+          <button data-a="first" aria-label="First move">${svg(IC.first)}</button>
+          <button data-a="prev" aria-label="Previous move">${svg(IC.prev)}</button>
+          <button data-a="flip" aria-label="Flip board">${svg(IC.flip)}</button>
+          <button data-a="next" aria-label="Next move">${svg(IC.next)}</button>
+          <button data-a="last" aria-label="Last move">${svg(IC.last)}</button>
+          ${this.opts.onMore ? `<button data-a="more" class="more-btn" aria-label="More board actions">${svg(IC.more)}</button>` : ''}
+        </div>
+        <div class="explore" hidden><span class="grow">Exploring your own moves</span><button class="btn sm" data-a="main">Back to game</button></div>
+        <div class="moves" role="list" aria-label="Moves"></div>
+        ${this.opts.footer || ''}`;
+      this.cb = h.querySelector('.cb');
+      this.sqs = {};
+      for (let f = 0; f < 8; f++) for (let r = 1; r <= 8; r++) {
+        const d = document.createElement('div');
+        const sq = FILES[f] + r;
+        d.className = 'cb-sq ' + ((f + r) % 2 ? 'l' : 'd');
+        d.dataset.sq = sq;
+        this.cb.appendChild(d);
+        this.sqs[sq] = d;
+      }
+      this.placeSquares();
+      h.querySelector('.ctrl').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const a = b.dataset.a;
+        if (a === 'first') this.go(0); else if (a === 'prev') this.go(this.ply - 1);
+        else if (a === 'next') this.go(this.ply + 1, true); else if (a === 'last') this.go(this.line.length);
+        else if (a === 'flip') this.flip();
+        else if (a === 'more' && this.opts.onMore) this.opts.onMore(this);
+      });
+      h.querySelector('[data-a=main]').addEventListener('click', () => this.backToMain());
+      h.querySelector('.moves').addEventListener('click', e => {
+        const b = e.target.closest('button[data-i]'); if (b) this.go(+b.dataset.i + 1);
+      });
+      this.cb.addEventListener('pointerdown', e => this.down(e));
+      this.cb.addEventListener('pointermove', e => this.moveDrag(e));
+      this.cb.addEventListener('pointerup', e => this.up(e));
+      this.cb.addEventListener('pointercancel', () => { this.drag = null; this.render(); });
+    }
+    placeSquares() {
+      for (const sq in this.sqs) {
+        const d = this.sqs[sq];
+        const f = FILES.indexOf(sq[0]), r = +sq[1];
+        const x = this.flipped ? 7 - f : f, y = this.flipped ? r - 1 : 8 - r;
+        d.style.left = x * 12.5 + '%'; d.style.top = y * 12.5 + '%';
+        let c = '';
+        if (y === 7) c += `<span class="cb-coord f">${sq[0]}</span>`;
+        if (x === 0) c += `<span class="cb-coord r">${r}</span>`;
+        d.innerHTML = c;
+      }
+    }
+    xy(sq) { const f = FILES.indexOf(sq[0]), r = +sq[1]; return this.flipped ? [7 - f, r - 1] : [f, 8 - r]; }
+    sqAt(e) {
+      const b = this.cb.getBoundingClientRect();
+      const x = Math.floor((e.clientX - b.left) / b.width * 8), y = Math.floor((e.clientY - b.top) / b.height * 8);
+      if (x < 0 || x > 7 || y < 0 || y > 7) return null;
+      return this.flipped ? FILES[7 - x] + (y + 1) : FILES[x] + (8 - y);
+    }
+    load(g) {
+      g = g || {};
+      this.startFen = g.startFen && validFen(g.startFen) ? g.startFen : START;
+      this.main = (g.moves || []).slice();
+      this.line = this.main; this.branch = -1; this.meta = g.meta || {};
+      this.compute();
+      this.main = this.line;
+      if (g.flipped !== undefined) { this.flipped = !!g.flipped; this.placeSquares(); }
+      this.go(g.ply === undefined ? 0 : g.ply);
+      this.changed();
+    }
+    state() { return { startFen: this.startFen, moves: this.main.slice(), ply: Math.min(this.ply, this.main.length), meta: this.meta, flipped: this.flipped, line: this.line.slice(), linePly: this.ply, branch: this.branch }; }
+    restore(s) {
+      this.startFen = s.startFen; this.main = s.moves.slice(); this.meta = s.meta || {};
+      this.flipped = !!s.flipped; this.placeSquares();
+      if (s.branch >= 0 && s.line) { this.line = s.line.slice(); this.branch = s.branch; } else { this.line = this.main; this.branch = -1; }
+      this.compute(); if (this.branch < 0) this.main = this.line;
+      this.go(s.linePly ?? s.ply ?? 0);
+    }
+    compute() {
+      const c = new Chess(this.startFen);
+      this.fens = [c.fen()]; this.vm = [null];
+      const ok = [];
+      for (const san of this.line) {
+        const m = c.move(san, { sloppy: true });
+        if (!m) break;
+        ok.push(m.san); this.fens.push(c.fen()); this.vm.push(m);
+      }
+      this.line = ok;
+    }
+    exploring() { return this.branch >= 0; }
+    go(p, anim) {
+      const np = clamp(p, 0, this.line.length);
+      const doAnim = anim && np === this.ply + 1;
+      this.ply = np; this.sel = null;
+      this.render(doAnim ? this.vm[np] : null);
+    }
+    flip() { this.flipped = !this.flipped; this.placeSquares(); this.render(); this.changed(); }
+    backToMain() {
+      if (!this.exploring()) return;
+      const b = this.branch;
+      this.line = this.main; this.branch = -1; this.compute(); this.main = this.line;
+      this.go(b); this.changed();
+    }
+    pos() { return new Chess(this.fens[this.ply]); }
+    targets(sq) { return this.pos().moves({ square: sq, verbose: true }); }
+    down(e) {
+      if (this.promoEl) return;
+      const sq = this.sqAt(e); if (!sq) return;
+      e.preventDefault();
+      if (this.sel && this.sel !== sq) {
+        const t = this.targets(this.sel).filter(m => m.to === sq);
+        if (t.length) { this.tryMove(this.sel, sq, t); return; }
+      }
+      const c = this.pos(); const p = c.get(sq);
+      if (p && p.color === c.turn()) {
+        const was = this.sel === sq;
+        this.sel = sq; this.render();
+        const el = this.cb.querySelector(`.pc[data-sq="${sq}"]`);
+        if (el) {
+          this.drag = { sq, el, x: e.clientX, y: e.clientY, moved: false, was };
+          try { this.cb.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        }
+      } else { this.sel = null; this.render(); }
+    }
+    moveDrag(e) {
+      const d = this.drag; if (!d) return;
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+      d.moved = true;
+      const b = this.cb.getBoundingClientRect(), s = b.width / 8;
+      d.el.classList.add('drag');
+      d.el.style.transform = `translate(${e.clientX - b.left - s / 2}px,${e.clientY - b.top - s / 2}px) scale(1.12)`;
+    }
+    up(e) {
+      const d = this.drag; this.drag = null;
+      if (!d) return;
+      if (d.moved) {
+        const sq = this.sqAt(e);
+        const t = sq && sq !== d.sq ? this.targets(d.sq).filter(m => m.to === sq) : [];
+        if (t.length) { this.tryMove(d.sq, sq, t, true); return; }
+        this.render();
+      } else if (d.was) { this.sel = null; this.render(); }
+    }
+    tryMove(from, to, cands, dragged) {
+      if (cands.some(m => m.promotion)) { this.askPromo(from, to); return; }
+      this.apply(from, to, undefined, !dragged);
+    }
+    askPromo(from, to) {
+      const color = this.pos().turn();
+      const el = document.createElement('div');
+      el.className = 'cb-promo';
+      el.innerHTML = '<div>' + ['q', 'r', 'b', 'n'].map(p => `<button class="pc-${color}${p}" data-p="${p}" aria-label="Promote to ${({ q: 'queen', r: 'rook', b: 'bishop', n: 'knight' })[p]}"></button>`).join('') + '</div>';
+      el.addEventListener('pointerdown', ev => ev.stopPropagation());
+      el.addEventListener('click', ev => {
+        const b = ev.target.closest('button');
+        el.remove(); this.promoEl = null;
+        if (b) this.apply(from, to, b.dataset.p, false); else { this.sel = null; this.render(); }
+      });
+      this.cb.appendChild(el); this.promoEl = el;
+    }
+    apply(from, to, promo, anim) {
+      const c = this.pos();
+      const m = c.move({ from, to, promotion: promo || 'q' });
+      if (!m) return;
+      this.sel = null;
+      if (this.line[this.ply] === m.san) { this.go(this.ply + 1, anim); return; }
+      if (this.ply === this.line.length && !this.exploring()) {
+        this.main.push(m.san); this.line = this.main;
+      } else {
+        if (!this.exploring()) { this.branch = this.ply; this.main = this.line.slice(); }
+        this.line = this.line.slice(0, this.ply).concat(m.san);
+      }
+      this.fens = this.fens.slice(0, this.ply + 1); this.vm = this.vm.slice(0, this.ply + 1);
+      this.fens.push(c.fen()); this.vm.push(m);
+      this.ply++;
+      this.render(anim ? m : null);
+      this.changed();
+    }
+    // append SAN moves at a given ply of the main line (used for book fragments / typed moves)
+    extendAt(ply, sans) {
+      if (this.exploring()) { this.line = this.main; this.branch = -1; }
+      const base = this.main.slice(0, ply);
+      const p = playMoves(this.startFen, base);
+      if (p.moves.length !== base.length) return 0;
+      const q = playMoves(p.fen, sans);
+      if (!q.moves.length) return 0;
+      this.line = base.concat(q.moves); this.compute(); this.main = this.line;
+      this.go(ply); this.changed();
+      return q.moves.length;
+    }
+    changed() { if (this.opts.onChange) this.opts.onChange(this); }
+    // move-quality marks for the main line: marks[i] = {cls, sym, label}
+    setMarks(m) { this.marks = m; this.render(); }
+    markAt(i) { return this.marks && (!this.exploring() || i < this.branch) ? this.marks[i] : null; }
+    playUci(u) { if (!u || u.length < 4) return; this.apply(u.slice(0, 2), u.slice(2, 4), u[4], true); }
+    curFen() { return this.fens[this.ply]; }
+    setArrows(list) {
+      this.arrows = list || [];
+      let g = this.cb.querySelector('.cb-arrows');
+      if (!this.arrows.length) { if (g) g.remove(); return; }
+      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('class', 'cb-arrows'); g.setAttribute('viewBox', '0 0 8 8'); g.setAttribute('aria-hidden', 'true'); }
+      this.cb.appendChild(g);
+      g.innerHTML = this.arrows.map(a => {
+        const [x1, y1] = this.xy(a.from), [x2, y2] = this.xy(a.to);
+        const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5;
+        const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+        const ex = bx - ux * .42, ey = by - uy * .42, hw = .26;
+        const op = a.opacity ?? .8;
+        return `<g fill="${a.color}" stroke="${a.color}" opacity="${op}"><line x1="${ax + ux * .1}" y1="${ay + uy * .1}" x2="${ex}" y2="${ey}" stroke-width="${a.w || .17}" stroke-linecap="round"/>` +
+          `<polygon points="${bx - ux * .08},${by - uy * .08} ${ex - uy * hw},${ey + ux * hw} ${ex + uy * hw},${ey - ux * hw}" stroke="none"/></g>`;
+      }).join('');
+    }
+    render(anim) {
+      const fen = this.fens[this.ply];
+      const c = new Chess(fen);
+      const last = this.vm[this.ply];
+      for (const sq in this.sqs) this.sqs[sq].classList.remove('last', 'sel', 'chk');
+      this.cb.querySelectorAll('.dot,.ring2,.cb-badge,.cb-arrows').forEach(n => n.remove());
+      this.cb.querySelectorAll('.pc').forEach(n => n.remove());
+      if (last) {
+        this.sqs[last.from].classList.add('last'); this.sqs[last.to].classList.add('last');
+        const mk = this.markAt(this.ply - 1);
+        if (mk && mk.sym) { const b = document.createElement('span'); b.className = 'cb-badge q-' + mk.cls; b.textContent = mk.sym; b.title = mk.label || ''; this.sqs[last.to].appendChild(b); }
+      }
+      if (this.sel) {
+        this.sqs[this.sel].classList.add('sel');
+        for (const m of c.moves({ square: this.sel, verbose: true })) {
+          const s = document.createElement('span');
+          s.className = c.get(m.to) ? 'ring2' : 'dot';
+          this.sqs[m.to].appendChild(s);
+        }
+      }
+      if (c.in_check()) {
+        const t = c.turn();
+        for (const sq in this.sqs) { const p = c.get(sq); if (p && p.type === 'k' && p.color === t) this.sqs[sq].classList.add('chk'); }
+      }
+      const frag = document.createDocumentFragment();
+      let animEl = null;
+      for (const sq in this.sqs) {
+        const p = c.get(sq); if (!p) continue;
+        const el = document.createElement('div');
+        el.className = `pc pc-${p.color}${p.type}`;
+        el.dataset.sq = sq;
+        const [x, y] = this.xy(sq);
+        if (anim && anim.to === sq) {
+          const [fx, fy] = this.xy(anim.from);
+          el.style.transition = 'none';
+          el.style.transform = `translate(${fx * 100}%,${fy * 100}%)`;
+          animEl = [el, x, y];
+        } else el.style.transform = `translate(${x * 100}%,${y * 100}%)`;
+        frag.appendChild(el);
+      }
+      this.cb.appendChild(frag);
+      if (animEl) {
+        const [el, x, y] = animEl;
+        void el.offsetWidth;
+        el.style.transition = '';
+        el.style.transform = `translate(${x * 100}%,${y * 100}%)`;
+      }
+      // status
+      let st = '';
+      if (c.in_checkmate()) st = 'Checkmate';
+      else if (c.in_stalemate()) st = 'Stalemate';
+      else if (c.in_draw()) st = 'Draw';
+      else st = (c.turn() === 'w' ? 'White' : 'Black') + ' to move' + (c.in_check() ? ' (check)' : '');
+      const tot = this.line.length;
+      this.host.querySelector('.status-line').textContent = st + (tot ? ` · move ${this.ply}/${tot}` : '');
+      this.host.querySelector('.explore').hidden = !this.exploring();
+      const ctrl = this.host.querySelectorAll('.ctrl button');
+      ctrl[0].disabled = ctrl[1].disabled = this.ply === 0;
+      ctrl[3].disabled = ctrl[4].disabled = this.ply >= tot;
+      this.renderMoves();
+      if (this.opts.onPos) this.opts.onPos(this);
+    }
+    renderMoves() {
+      const box = this.host.querySelector('.moves');
+      if (!this.line.length) { box.innerHTML = '<div class="empty-m">No moves yet. Drag or tap pieces to play, or load a game.</div>'; return; }
+      let h = '';
+      this.line.forEach((m, i) => {
+        const l = moveLabel(this.startFen, i);
+        const cur = i === this.ply - 1 ? ' cur' : '';
+        if (!l.black) h += `<span class="n">${l.n}.</span>`;
+        else if (i === 0) h += `<span class="n">${l.n}.</span><span class="n">…</span>`;
+        const mk = this.markAt(i);
+        h += `<button data-i="${i}" class="${cur}${mk ? ' q-' + mk.cls : ''}" role="listitem"${mk && mk.label ? ` aria-label="${esc(m + ', ' + mk.label)}"` : ''}>${esc(m)}${mk && mk.sym && mk.list ? `<sup>${esc(mk.sym)}</sup>` : ''}</button>`;
+      });
+      box.innerHTML = h;
+      const cur = box.querySelector('.cur');
+      if (cur) {
+        const t = cur.offsetTop; if (t < box.scrollTop || t > box.scrollTop + box.clientHeight - 30) box.scrollTop = t - box.clientHeight / 2;
+        const l = cur.offsetLeft; if (l < box.scrollLeft || l > box.scrollLeft + box.clientWidth - 60) box.scrollLeft = l - box.clientWidth / 2;
+      } else if (this.ply === 0) { box.scrollTop = 0; box.scrollLeft = 0; }
+    }
+  }
+
+  function miniBoardHTML(fen) {
+    const c = new Chess(fen || START);
+    let h = '<div style="display:grid;grid-template-columns:repeat(8,1fr);width:100%;height:100%">';
+    for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) {
+      const sq = FILES[f] + r; const p = c.get(sq);
+      h += `<span style="background:${(f + r) % 2 ? 'var(--light-sq)' : 'var(--dark-sq)'}"><span class="${p ? 'pc-' + p.color + p.type : ''}" style="display:block;width:100%;height:100%;background-size:100%"></span></span>`;
+    }
+    return h + '</div>';
+  }
+
+  window.ChessKit = { START, BoardUI, detectGames, parsePgn, toPgn, playMoves, validFen, sanText, moveLabel, startHalf, halfOf, miniBoardHTML, normalizeText };
+})();
