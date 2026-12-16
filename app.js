@@ -13,6 +13,9 @@ const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1
 
 /* ---------------- icons ---------------- */
 const P = {
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   shelf: '<path d="M3 20h18M3 4h18"/><path d="M5 7h3v13H5zM9 9h3v11H9z"/><path d="M14 9.5l3-.9 3.2 11.4-3 .9z"/>',
   star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>',
@@ -34,13 +37,13 @@ const P = {
   keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',
   grid: '<path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/>',
-  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
   play: '<path d="M7 4l13 8-13 8z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 function paintIcons(root = document) {
   $$('i[data-icon]', root).forEach(i => { if (!i.firstChild) i.innerHTML = icon(i.dataset.icon); });
-  const map = { btnSettings: 'gear', rdBack: 'back', rdTheme: 'sun', rdToc: 'toc', rdPrev: 'back', rdNext: 'fwd', rdZoomOut: 'zout', rdZoomIn: 'zin', bvBack: 'back', bvMenu: 'more' };
+  const map = { btnSettings: 'gear', rdBack: 'back', rdTheme: 'sun', rdToc: 'toc', rdNotes: 'note', rdPrev: 'back', rdNext: 'fwd', rdZoomOut: 'zout', rdZoomIn: 'zin', bvBack: 'back', bvMenu: 'more' };
   for (const id in map) { const el = document.getElementById(id); if (el && !el.firstChild) el.innerHTML = icon(map[id]); }
 }
 
@@ -87,7 +90,7 @@ const DB = {
 
 const S = {
   books: [], games: [], activity: {}, tasks: [], route: 'home',
-  settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'daily', planOpen: {} },
+  settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', boardTheme: 'green', pieces: 'cburnett', sound: true },
   ui: { shelfFilter: 'all', shelfSort: 'recent', recBand: null, recQuery: '', gameQuery: '' }
 };
 const saveBook = b => DB.put('books', b);
@@ -219,11 +222,11 @@ function renderHome() {
   const done = S.books.filter(b => b.done).length;
   const reading = S.books.filter(b => bookState(b) === 'reading');
   let all = 0; for (const d in S.activity) all += totalSecs(S.activity[d]);
-  const tab = st.homeTab || 'daily';
+  const tab = st.homeTab || 'plan';
   const v = $('#view');
   v.innerHTML = `${gradHTML()}
   <div class="profile">
-    <div class="avatar" aria-hidden="true">${esc((st.name || 'P').trim().charAt(0).toUpperCase())}</div>
+    <button class="av-btn" id="homeAv" aria-label="Change profile picture">${avatarHTML(st.avatar)}<span class="av-edit" aria-hidden="true">${icon('camera')}</span></button>
     <div class="grow"><h1>${esc(st.name || 'Player')}</h1><div class="band">${esc(st.band)}${st.rating != null ? ` · <span class="small">rated ${esc(st.rating)}</span>` : ''}</div></div>
     <button class="icon-btn" id="homeGear" aria-label="Profile and settings">${icon('gear')}</button>
   </div>
@@ -237,6 +240,7 @@ function renderHome() {
   </div>
   <div id="homeBody" style="margin-top:12px"></div>`;
   $('#homeGear').onclick = openSettings;
+  $('#homeAv').onclick = () => avatarSheet(false);
   $('#gradBar').onclick = ratingSheet;
   $$('[data-ht]', v).forEach(b => b.onclick = () => { st.homeTab = b.dataset.ht; saveSettings(); renderHome(); });
   const body = $('#homeBody');
@@ -373,11 +377,18 @@ async function openSettings() {
   let est = '';
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); est = `${fmtSize(e.usage || 0)} used of about ${fmtSize(e.quota || 0)}`; } } catch (e) { /* ignore */ }
   openSheet(`<h3>Profile and settings</h3>
+    <div class="set-av">${avatarHTML(st.avatar)}<div class="grow"><b>Profile picture</b><div class="mute small">A chess avatar or your own photo</div></div><button class="btn sm" id="setAv">Change</button></div>
     <label class="field"><span>Your name</span><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>
     <label class="field"><span>chess.com rating</span><input class="input" id="setRating" type="number" inputmode="numeric" min="0" max="3500" value="${st.rating ?? ''}" placeholder="Sets your band automatically"></label>
     <label class="field"><span>Rating band</span><select class="input" id="setBand">${BANDS.map(b => `<option ${b === st.band ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
     <label class="field"><span>Daily study goal</span><select class="input" id="setGoal">${[10, 15, 20, 30, 45, 60, 90, 120].map(m => `<option value="${m}" ${m === +st.goal ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label>
     <div class="acts"><button class="btn primary" id="setSave">Save</button></div>
+    <h3 style="margin-top:22px;font-size:18px">chess.com account</h3>
+    <div class="set-av"><span class="sync-ic">${icon('link')}</span><div class="grow small" id="setCcSt">${await ccStatusHTML()}</div><div class="set-btns">${st.ccUser ? '<button class="btn sm ghost" id="setCcNow">Check now</button>' : ''}<button class="btn sm" id="setCc">${st.ccUser ? 'Edit' : 'Connect'}</button></div></div>
+    <h3 style="margin-top:22px;font-size:18px">Look and sound</h3>
+    <div class="set-av"><span class="lk-mini" aria-hidden="true">${K.miniBoardHTML('4k3/8/8/8/8/8/8/4K2N w - - 0 1')}</span><div class="grow small">${esc((S.settings.theme || 'dark') === 'auto' ? 'Matches your device' : (S.settings.theme === 'light' ? 'Light' : 'Dark') + ' theme')} · ${esc((BOARDS.find(b => b[0] === (S.settings.boardTheme || 'green')) || BOARDS[0])[1])} board · ${esc((PIECE_SETS.find(p => p[0] === (S.settings.pieces || 'cburnett')) || PIECE_SETS[0])[1])} pieces · sounds ${S.settings.sound === false ? 'off' : 'on'}</div><button class="btn sm" id="setLook">Change</button></div>
+    <h3 style="margin-top:22px;font-size:18px">Sync across devices</h3>
+    <div class="set-av"><span class="sync-ic">${icon('sync')}</span><div class="grow small" id="setSyncSt">${syncStatusHTML()}</div><button class="btn sm" id="setSync">${syncOn() ? 'Manage' : 'Set up'}</button></div>
     <h3 style="margin-top:22px;font-size:18px">Your data</h3>
     <p class="mute small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'}${est ? ' ' + esc(est) + '.' : ''}</p>
     <div class="acts">
@@ -398,6 +409,11 @@ async function openSettings() {
       else setBand(pickedBand);
       if (!$('.grad-fx')) toast('Settings saved');
     };
+    $('#setCc', s).onclick = () => { closeSheet(); ccSheet(true); };
+    if ($('#setCcNow', s)) $('#setCcNow', s).onclick = async e => { e.target.disabled = true; e.target.textContent = 'Checking…'; await ccCheck({ games: true }); if ($('#setCcSt')) { $('#setCcSt').innerHTML = await ccStatusHTML(); e.target.disabled = false; e.target.textContent = 'Check now'; } };
+    $('#setLook', s).onclick = () => { closeSheet(); lookSheet(true); };
+    $('#setSync', s).onclick = () => { closeSheet(); syncSheet(); };
+    $('#setAv', s).onclick = () => { closeSheet(); avatarSheet(true); };
     $('#setPgn', s).onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
     $('#setExport', s).onclick = exportBackup;
     $('#setImport', s).onclick = () => $('#fileBackup').click();
@@ -705,7 +721,7 @@ function cleanupReader() {
   R.epub = null; R.zipImgs = null; R.htmlDoc = null;
 }
 function closeReader() {
-  saveBoardToBook();
+  saveBoardToBook(); hideHlBar();
   $('#reader').hidden = true; clearTimeout(scrollT); R.token++; cleanupReader(); R.book = null; lockScroll(); rerender();
 }
 async function pdfToc(pdf) {
@@ -767,9 +783,13 @@ async function goPage_(n) {
     const ctx = c.getContext('2d');
     await page.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
     if (tok !== R.token) return;
-    box.innerHTML = ''; box.appendChild(c); box.scrollTop = 0;
+    const wrap = document.createElement('div'); wrap.className = 'pdf-wrap';
+    wrap.style.width = c.style.width; wrap.style.height = c.style.height;
+    wrap.appendChild(c);
+    box.innerHTML = ''; box.appendChild(wrap); box.scrollTop = 0;
     let text = '';
-    try { const tc = await page.getTextContent(); text = tc.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join(''); } catch (e) { /* ignore */ }
+    const tc = await pdfTextLayer(page, vp, wrap, tok);
+    if (tc) text = tc.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('');
     if (tok !== R.token) return;
     onPageText(text);
   } else if (R.kind === 'cbz') {
@@ -785,6 +805,7 @@ async function goPage_(n) {
     onPageText(R.pages[n - 1]);
   }
   if (tok !== R.token || !R.book) return;
+  hideHlBar(); hlApply();
   R.book.pos = { page: n };
   setProgress(R.book, R.total <= 1 ? 100 : n / R.total * 100);
   saveBook(R.book);
@@ -825,12 +846,15 @@ async function goChapter_(i, frac) {
   requestAnimationFrame(() => { box.scrollTop = frac ? frac * (box.scrollHeight - box.clientHeight) : 0; });
   onPageText(d.innerText || d.textContent);
   if (tok !== R.token || !R.book) return;
+  hideHlBar(); hlApply();
   R.book.pos = { ch: i, frac: frac || 0 };
   setProgress(R.book, R.spine.length ? (i + (frac || 0)) / R.spine.length * 100 : 0);
   saveBook(R.book);
   updateBottom();
 }
 function onContentClick(e) {
+  const hm = e.target.closest('mark[data-hl],[data-pn]');
+  if (hm && getSelection().isCollapsed) { noteSheet(hm.dataset.hl || hm.dataset.pn); return; }
   const cn = e.target.closest('[data-chap]');
   if (cn) { goChapter(R.ch + +cn.dataset.chap, 0); return; }
   const a = e.target.closest('a[data-ilink]');
@@ -899,6 +923,205 @@ function openToc() {
     });
     $('#tocMark', s).onclick = () => { closeSheet(); openBookSheet(R.book.id); };
   });
+}
+
+/* ---------------- notes and highlights in books ---------------- */
+const HL_COLORS = [['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], ['pink', 'Pink']];
+const HL = { sel: null, t: 0 };
+const curLoc = () => R.kind === 'epub' || R.kind === 'html' ? { ch: R.ch } : { page: R.page };
+const sameLoc = (a, b) => a && b && (a.page != null ? a.page === b.page : a.ch === b.ch);
+const locLabel = l => l.page != null ? `Page ${l.page}` : (R.kind === 'html' || (R.book && R.book.total === 1) ? 'Book' : `Chapter ${l.ch + 1}`);
+// the element holding the readable text for the current page, or null (images only)
+function hlRoot() {
+  const box = $('#rdContent');
+  return box.querySelector('.textLayer') || box.querySelector('.doc');
+}
+function textNodesOf(root) {
+  const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.chap-nav,.pg-notes') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  let n; while ((n = w.nextNode())) out.push(n);
+  return out;
+}
+function rootText(root) { return textNodesOf(root).map(n => n.data).join(''); }
+function offsetIn(root, node, off) {
+  let pos = 0;
+  for (const t of textNodesOf(root)) {
+    if (t === node) return pos + off;
+    if (node.nodeType !== 3) {
+      // container + child index: the first text node at or after that point
+      const r = document.createRange(); r.setStart(node, off); r.collapse(true);
+      if (r.comparePoint(t, 0) >= 0) return pos;
+    }
+    pos += t.data.length;
+  }
+  return pos;
+}
+function wrapRange(root, s, e, note) {
+  let pos = 0; const marks = [];
+  for (const t of textNodesOf(root)) {
+    const a = pos, b = pos + t.data.length; pos = b;
+    if (b <= s || a >= e) continue;
+    let node = t;
+    const from = Math.max(s, a) - a, to = Math.min(e, b) - a;
+    if (to <= from) continue;
+    if (from > 0) node = node.splitText(from);
+    if (to - from < node.data.length) node.splitText(to - from);
+    if (!node.data.trim()) continue;
+    const m = document.createElement('mark');
+    m.className = 'hl hl-' + (note.color || 'yellow') + (note.note ? ' has-note' : '');
+    m.dataset.hl = note.id;
+    node.parentNode.insertBefore(m, node); m.appendChild(node);
+    marks.push(m);
+  }
+  return marks;
+}
+function hlApply() {
+  const box = $('#rdContent');
+  $$('.pg-notes', box).forEach(x => x.remove());
+  if (!R.book) return;
+  const notes = (R.book.notes || []).filter(n => sameLoc(n.loc, curLoc()));
+  updateNotesBtn();
+  const root = hlRoot();
+  if (root) {
+    let text = rootText(root);
+    for (const n of notes) {
+      if (!n.quote) continue;
+      let at = -1, from = 0;
+      for (let k = 0; k <= (n.occ || 0); k++) { const i = text.indexOf(n.quote, from); if (i < 0) break; at = i; from = i + 1; }
+      if (at < 0) at = text.indexOf(n.quote);
+      if (at < 0) continue;
+      wrapRange(root, at, at + n.quote.length, n);
+    }
+  }
+  const pn = notes.filter(n => !n.quote || !root);
+  if (pn.length) {
+    const d = document.createElement('div'); d.className = 'pg-notes';
+    d.innerHTML = pn.map(n => `<button class="pg-note hlc-${esc(n.color || 'yellow')}" data-pn="${esc(n.id)}">${icon('edit')}<span>${esc(n.note || n.quote || 'Note')}</span></button>`).join('');
+    box.insertBefore(d, box.firstChild);
+  }
+}
+function updateNotesBtn() {
+  const btn = $('#rdNotes'); if (!btn) return;
+  const all = (R.book && R.book.notes) || [];
+  const here = all.filter(n => sameLoc(n.loc, curLoc())).length;
+  btn.querySelector('.badge')?.remove();
+  if (all.length) { const b = document.createElement('span'); b.className = 'badge' + (here ? '' : ' dim'); b.textContent = all.length; btn.appendChild(b); }
+  btn.setAttribute('aria-label', all.length ? `Notes and highlights, ${all.length}` : 'Notes and highlights');
+}
+// selection toolbar
+function readSelection() {
+  const sel = getSelection(), root = hlRoot();
+  if (!root || !sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const r = sel.getRangeAt(0);
+  if (!root.contains(r.commonAncestorContainer) && r.commonAncestorContainer !== root) return null;
+  let s = offsetIn(root, r.startContainer, r.startOffset), e = offsetIn(root, r.endContainer, r.endOffset);
+  const text = rootText(root);
+  while (s < e && /\s/.test(text[s])) s++;
+  while (e > s && /\s/.test(text[e - 1])) e--;
+  if (e - s < 2) return null;
+  const quote = text.slice(s, e).slice(0, 2000);
+  let occ = 0, i = text.indexOf(quote);
+  while (i >= 0 && i < s) { occ++; i = text.indexOf(quote, i + 1); }
+  return { quote, occ, rect: r.getBoundingClientRect() };
+}
+function onSelChange() {
+  clearTimeout(HL.t);
+  HL.t = setTimeout(() => {
+    if ($('#reader').hidden) return hideHlBar();
+    const s = readSelection();
+    if (!s) { if (!getSelection().isCollapsed) return; return hideHlBar(); }
+    HL.sel = s; showHlBar(s.rect);
+  }, 180);
+}
+function showHlBar(rect) {
+  let bar = $('#hlBar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'hlBar'; bar.className = 'hl-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Highlight');
+    bar.innerHTML = HL_COLORS.map(([k, l]) => `<button class="hl-dot hlc-${k}" data-hc="${k}" aria-label="Highlight ${l.toLowerCase()}"></button>`).join('') + `<button class="hl-act" data-hc="note">${icon('edit')}<span>Note</span></button><button class="hl-act" data-hc="copy" aria-label="Copy">${icon('copy')}</button>`;
+    bar.addEventListener('pointerdown', e => e.preventDefault());
+    bar.addEventListener('mousedown', e => e.preventDefault());
+    bar.onclick = e => {
+      const b = e.target.closest('[data-hc]'); if (!b || !HL.sel) return;
+      const k = b.dataset.hc, s = HL.sel;
+      if (k === 'copy') { copyText(s.quote, 'Copied'); hideHlBar(); getSelection().removeAllRanges(); return; }
+      const n = addNote({ quote: s.quote, occ: s.occ, color: k === 'note' ? 'yellow' : k });
+      getSelection().removeAllRanges(); hideHlBar();
+      if (k === 'note') noteSheet(n.id, true); else toast('Highlighted');
+    };
+    document.body.appendChild(bar);
+  }
+  bar.hidden = false;
+  const bw = bar.offsetWidth || 260, bh = bar.offsetHeight || 44;
+  let top = rect.bottom + 12;
+  if (top + bh > innerHeight - 70) top = Math.max(60, rect.top - bh - 12);
+  bar.style.top = top + 'px';
+  bar.style.left = clamp(rect.left + rect.width / 2 - bw / 2, 8, innerWidth - bw - 8) + 'px';
+}
+function hideHlBar() { const b = $('#hlBar'); if (b) b.hidden = true; HL.sel = null; }
+function addNote(o) {
+  const b = R.book; if (!b) return null;
+  const n = { id: uid(), loc: curLoc(), quote: o.quote || '', occ: o.occ || 0, color: o.color || 'yellow', note: o.note || '', at: Date.now() };
+  b.notes = (b.notes || []).concat(n); saveBook(b);
+  hlRefresh();
+  return n;
+}
+function hlRefresh() {
+  // re-render marks without reloading the page
+  const box = $('#rdContent');
+  $$('mark[data-hl]', box).forEach(m => { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); m.remove(); p.normalize(); });
+  hlApply();
+}
+function noteSheet(id, fresh) {
+  const b = R.book, n = b && (b.notes || []).find(x => x.id === id); if (!n) return;
+  let color = n.color || 'yellow';
+  openSheet(`<h3>${n.quote ? (fresh ? 'Add a note' : 'Highlight') : 'Page note'}</h3>
+    <p class="mute small">${esc(locLabel(n.loc))}</p>
+    ${n.quote ? `<blockquote class="nt-quote hlb-${esc(color)}">${esc(n.quote.length > 400 ? n.quote.slice(0, 400) + '…' : n.quote)}</blockquote>` : ''}
+    <div class="field"><span>Colour</span><div class="row" role="radiogroup" aria-label="Colour">${HL_COLORS.map(([k, l]) => `<button type="button" role="radio" class="hl-dot big hlc-${k}" data-nc="${k}" aria-label="${l}"></button>`).join('')}</div></div>
+    <label class="field"><span>Note</span><textarea class="input" id="ntText" rows="4" maxlength="4000" placeholder="Your thoughts, a plan, a question for your coach…">${esc(n.note || '')}</textarea></label>
+    <div class="acts"><button class="btn ghost danger" id="ntDel">${icon('trash')} Delete</button><button class="btn primary" id="ntSave">Save</button></div>`, s => {
+    const draw = () => { $$('[data-nc]', s).forEach(x => { const on = x.dataset.nc === color; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); const q = $('.nt-quote', s); if (q) q.className = 'nt-quote hlb-' + color; };
+    $$('[data-nc]', s).forEach(x => x.onclick = () => { color = x.dataset.nc; draw(); });
+    draw();
+    if (fresh) setTimeout(() => $('#ntText', s)?.focus(), 80);
+    $('#ntSave', s).onclick = () => {
+      const t = $('#ntText', s).value.trim();
+      if (!n.quote && !t) { toast('Write a note first'); return; }
+      n.note = t; n.color = color; n.at = Date.now(); saveBook(b); closeSheet(); hlRefresh(); toast('Note saved');
+    };
+    $('#ntDel', s).onclick = () => { b.notes = b.notes.filter(x => x.id !== id); saveBook(b); closeSheet(); hlRefresh(); toast(n.quote ? 'Highlight deleted' : 'Note deleted'); };
+  });
+}
+function notesSheet() {
+  const b = R.book; if (!b) return;
+  const all = (b.notes || []).slice().sort((x, y) => (x.loc.page ?? x.loc.ch) - (y.loc.page ?? y.loc.ch) || x.at - y.at);
+  openSheet(`<h3>Notes and highlights</h3>
+    <p class="mute small">Select text on a page to highlight it, or add a note to the page you're on.</p>
+    <div class="acts"><button class="btn primary" id="ntAdd">${icon('plus')} Add note to ${esc(locLabel(curLoc()).toLowerCase())}</button>${all.length ? `<button class="btn ghost" id="ntCopy">${icon('copy')} Copy all</button>` : ''}</div>
+    <div class="nt-list">${all.map(n => `<button class="nt-item" data-nj="${esc(n.id)}"><span class="nt-dot hlc-${esc(n.color || 'yellow')}"></span><span class="grow"><span class="mute small">${esc(locLabel(n.loc))}${sameLoc(n.loc, curLoc()) ? ' · this page' : ''}</span>${n.quote ? `<q>${esc(n.quote.length > 160 ? n.quote.slice(0, 160) + '…' : n.quote)}</q>` : ''}${n.note ? `<span class="nt-n">${esc(n.note)}</span>` : ''}</span></button>`).join('') || '<p class="mute small" style="text-align:center;padding:16px 0">No notes in this book yet.</p>'}</div>`, s => {
+    $('#ntAdd', s).onclick = () => { const n = addNote({}); closeSheet(); noteSheet(n.id, true); };
+    if ($('#ntCopy', s)) $('#ntCopy', s).onclick = () => copyText(`${b.title}\n\n` + all.map(n => `${locLabel(n.loc)}${n.quote ? `\n"${n.quote}"` : ''}${n.note ? '\n' + n.note : ''}`).join('\n\n'), `Copied ${all.length} notes`);
+    $$('[data-nj]', s).forEach(x => x.onclick = async () => {
+      const n = all.find(y => y.id === x.dataset.nj); closeSheet();
+      if (!sameLoc(n.loc, curLoc())) { if (n.loc.page != null) await goPage(n.loc.page); else await goChapter(n.loc.ch, 0); }
+      setTimeout(() => {
+        const m = $(`[data-hl="${CSS.escape(n.id)}"],[data-pn="${CSS.escape(n.id)}"]`, $('#rdContent'));
+        if (m) { m.scrollIntoView({ block: 'center' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1400); }
+        else if (n.quote) noteSheet(n.id);
+      }, 120);
+    });
+  });
+}
+async function pdfTextLayer(page, vp, wrap, tok) {
+  try {
+    const tc = await page.getTextContent();
+    if (tok !== R.token) return tc;
+    const tl = document.createElement('div'); tl.className = 'textLayer';
+    wrap.style.setProperty('--scale-factor', vp.scale);
+    wrap.appendChild(tl);
+    const task = pdfjsLib.renderTextLayer({ textContentSource: tc, container: tl, viewport: vp });
+    await task.promise;
+    return tc;
+  } catch (e) { console.warn(e); return null; }
 }
 
 /* ----- games found on the page ----- */
@@ -1015,7 +1238,7 @@ async function saveBoardGame(bd, quiet) {
     g = { id: uid(), name: fromBook, headers: { Event: book ? book.title : 'Analysis', Date: new Date().toISOString().slice(0, 10).replace(/-/g, '.'), Result: '*' }, createdAt: Date.now(), bookId: book ? book.id : null, pos: src ? src.pos : null };
     S.games.unshift(g);
   }
-  g.startFen = st.startFen; g.moves = st.moves; g.finalFen = K.playMoves(st.startFen, st.moves).fen; g.updatedAt = Date.now();
+  g.startFen = st.startFen; g.moves = st.moves; g.finalFen = K.playMoves(st.startFen, st.moves).fen; g.updatedAt = Date.now(); g.ann = st.ann || g.ann || null;
   bd.meta.gameId = g.id;
   await saveGame(g);
   if (!quiet) toast('Saved to Games');
@@ -1168,7 +1391,7 @@ function gradHTML() {
   const r = st.rating;
   let pct = 0, left = '', right = '';
   if (!next) { pct = 100; left = `${esc(st.band)} · top level`; right = r ? `Rating ${r}` : 'Add rating'; }
-  else if (r == null || r === '') { left = `${esc(st.band)} → ${esc(next)}`; right = 'Add your chess.com rating'; }
+  else if (r == null || r === '') { left = `${esc(st.band)} → ${esc(next)}`; right = 'Add your rating'; }
   else { pct = clamp((r - lo) / (hi - lo) * 100, 0, 100); left = `${esc(st.band)} → ${esc(next)}`; right = r >= hi ? 'Ready to graduate!' : `${r} · ${hi - r} to go`; }
   return `<button class="grad" id="gradBar" aria-label="Graduation progress: ${left.replace(/<[^>]*>/g, '')}. ${right}. Tap to update your rating.">
     <span class="grad-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${CAP}</svg><span class="grow">${left}</span><span class="grad-r">${right}</span></span>
@@ -1302,12 +1525,14 @@ function openBoardView(state, opts = {}) {
   $('#boardView').hidden = false; lockScroll();
   const body = $('#bvBody');
   body.innerHTML = `<div><div class="bv-board"><div class="eng" id="bvEng"></div><div id="bvBoardHost"></div></div></div><div id="bvSide"></div>`;
-  AN.review = null; AN.running = false;
+  body.scrollTop = 0; $('#boardView').scrollTop = 0;
+  AN.review = null; AN.running = false; Object.assign(GM, { on: false });
   BV.board = new K.BoardUI($('#bvBoardHost'), {
     footer: `<div class="bv-actions">
       <button class="btn sm primary" data-bv="review">${icon('spark')} Review</button>
       <button class="btn sm" data-bv="save">${icon('save')} Save</button>
       <button class="btn sm" data-bv="type">${icon('keys')} Type moves</button>
+      <button class="btn sm" data-bv="guess">${icon('target')} Guess the move</button>
       <button class="btn sm" data-bv="fen">${icon('grid')} Set up board</button>
       <button class="btn sm" data-bv="pgn">${icon('copy')} Copy PGN</button>
       <button class="btn sm" data-bv="book" hidden>${icon('book')} Back to book</button></div>`,
@@ -1321,6 +1546,7 @@ function openBoardView(state, opts = {}) {
     const a = b.dataset.bv, bd = BV.board;
     if (a === 'save') saveBoardGame(bd).then(g => { if (g) { BV.game = g; keepReview(g); renderBVSide(); } });
     else if (a === 'review') { const c = $('#bvReview'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!AN.review && !AN.running && bd.main.length) runReview(S.settings.revDepth || 14); }
+    else if (a === 'guess') { if (GM.on) exitGuess(); guessSheet(); }
     else if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
     else if (a === 'pgn') copyText(K.toPgn({ headers: BV.game ? BV.game.headers : {}, startFen: bd.startFen, moves: bd.main }), 'PGN copied');
@@ -1349,6 +1575,7 @@ function renderBVSide() {
 }
 function closeBoardView() {
   if (BV.opts.fromReader && R.board && BV.board) { R.board.restore(BV.board.state()); renderFound(); }
+  if (GM.on) exitGuess();
   stopAnalysis();
   $('#boardView').hidden = true; BV.board = null; lockScroll();
   if ($('#reader').hidden) rerender();
@@ -1365,7 +1592,7 @@ function backToBook() {
 function openGame(id) {
   const g = S.games.find(x => x.id === id); if (!g) return;
   g.openedAt = Date.now(); saveGame(g);
-  openBoardView({ startFen: g.startFen, moves: g.moves, ply: 0, meta: { gameId: g.id, src: g.bookId ? { bookId: g.bookId, pos: g.pos } : null } });
+  openBoardView({ startFen: g.startFen, moves: g.moves, ann: g.ann || null, ply: 0, meta: { gameId: g.id, src: g.bookId ? { bookId: g.bookId, pos: g.pos } : null } });
 }
 function gameMenu() {
   const g = BV.game;
@@ -1378,6 +1605,388 @@ function gameMenu() {
   });
 }
 async function deleteGame(id) { S.games = S.games.filter(x => x.id !== id); await DB.del('games', id); }
+
+/* ---------------- look: theme, board colours, piece styles ---------------- */
+const BOARDS = [['green', 'Green', '#ebecd0', '#779556'], ['brown', 'Brown', '#f0d9b5', '#b58863'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['grey', 'Grey', '#e2e2df', '#9e9c97'], ['purple', 'Purple', '#efe9f7', '#8e78b8'], ['coral', 'Coral', '#f6e7d8', '#cf8a6d'], ['ice', 'Ice', '#eef4f8', '#7fa6c4']];
+const PIECE_SETS = [['cburnett', 'Classic'], ['merida', 'Merida'], ['chessnut', 'Chessnut'], ['fantasy', 'Fantasy'], ['celtic', 'Celtic'], ['spatial', 'Spatial'], ['papercut', 'Papercut']];
+const pieceCss = {};
+function loadPieceSet(set) {
+  if (!set || set === 'cburnett') return Promise.resolve(true);
+  if (pieceCss[set]) return pieceCss[set];
+  pieceCss[set] = new Promise(res => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'pieces/' + set + '.css';
+    l.onload = () => res(true); l.onerror = () => { l.remove(); delete pieceCss[set]; res(false); };
+    document.head.appendChild(l);
+  });
+  return pieceCss[set];
+}
+const mqLight = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+function applyLook() {
+  const st = S.settings, root = document.documentElement;
+  const th = st.theme === 'auto' ? (mqLight && mqLight.matches ? 'light' : 'dark') : (st.theme || 'dark');
+  root.dataset.theme = th;
+  root.dataset.board = st.boardTheme || 'green';
+  const set = st.pieces || 'cburnett';
+  if (set === 'cburnett') delete root.dataset.pieces;
+  else loadPieceSet(set).then(ok => {
+    if (ok) { if ((S.settings.pieces || 'cburnett') === set) root.dataset.pieces = set; }
+    else if ((S.settings.pieces || 'cburnett') === set) { delete root.dataset.pieces; toast("That piece style isn't available here, so the classic pieces are shown"); }
+  });
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = th === 'light' ? '#ffffff' : '#262421';
+}
+if (mqLight) { try { mqLight.addEventListener('change', () => { if (S.settings.theme === 'auto') applyLook(); }); } catch (e) { /* old browsers */ } }
+function lookSheet(back) {
+  const st = S.settings;
+  PIECE_SETS.forEach(([k]) => loadPieceSet(k));
+  const prevFen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5';
+  const draw = s => {
+    const t = st.theme || 'dark';
+    $('#lkPrev', s).innerHTML = K.miniBoardHTML(prevFen);
+    $$('[data-th]', s).forEach(b => { const on = b.dataset.th === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $$('[data-bt]', s).forEach(b => { const on = b.dataset.bt === (st.boardTheme || 'green'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $$('[data-ps]', s).forEach(b => { const on = b.dataset.ps === (st.pieces || 'cburnett'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $('#lkSound', s).checked = st.sound !== false;
+  };
+  openSheet(`<h3>Look and sound</h3>
+    <div class="lk-prev" id="lkPrev" aria-hidden="true"></div>
+    <div class="field"><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme">${[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']].map(([k, l]) => `<button type="button" role="radio" data-th="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><span>Board colours</span><div class="lk-grid" role="radiogroup" aria-label="Board colours">${BOARDS.map(([k, l, a, b]) => `<button type="button" role="radio" class="lk-opt" data-bt="${k}" aria-label="${l}"><span class="lk-sw" style="background:conic-gradient(${b} 0 25%,${a} 0 50%,${b} 0 75%,${a} 0)"></span><span>${l}</span></button>`).join('')}</div></div>
+    <div class="field"><span>Piece style</span><div class="lk-grid" role="radiogroup" aria-label="Piece style">${PIECE_SETS.map(([k, l]) => `<button type="button" role="radio" class="lk-opt" data-ps="${k}" aria-label="${l}"><span class="lk-pcs"><i class="pc-wn ps-${k}"></i><i class="pc-bq ps-${k}"></i></span><span>${l}</span></button>`).join('')}</div></div>
+    <label class="check-row"><input type="checkbox" id="lkSound"> Move sounds</label>
+    <div class="acts"><button class="btn ghost" id="lkTest">Play a test sound</button><button class="btn primary" id="lkDone">${back ? 'Back to settings' : 'Done'}</button></div>
+    <p class="mute small">Piece sets: Classic by Colin M.L. Burnett (CC BY-SA 3.0), Merida by Armando Hernandez Marroquin (GPLv2+), Chessnut by Alexis Luengas (Apache 2.0), Fantasy, Celtic and Spatial by Maurizio Monge (MIT), Papercut by Nikolay Anzarov (CC BY 4.0).</p>`, s => {
+    const set = (k, v) => { st[k] = v; saveSettings(); applyLook(); draw(s); };
+    $$('[data-th]', s).forEach(b => b.onclick = () => set('theme', b.dataset.th));
+    $$('[data-bt]', s).forEach(b => b.onclick = () => set('boardTheme', b.dataset.bt));
+    $$('[data-ps]', s).forEach(b => b.onclick = () => set('pieces', b.dataset.ps));
+    $('#lkSound', s).onchange = e => { st.sound = e.target.checked; saveSettings(); if (st.sound) Sound.play('move'); };
+    $('#lkTest', s).onclick = () => { const was = st.sound; st.sound = true; Sound.play('capture'); setTimeout(() => Sound.play('check'), 350); st.sound = was; };
+    $('#lkDone', s).onclick = () => { closeSheet(); if (back) openSettings(); };
+    draw(s);
+  });
+}
+
+/* ---------------- chess.com account (public API, username only) ---------------- */
+const CC = { busy: false };
+const CC_TYPES = [['rapid', 'Rapid'], ['blitz', 'Blitz'], ['bullet', 'Bullet'], ['daily', 'Daily']];
+async function ccGet(path) {
+  let r;
+  try { r = await fetch('https://api.chess.com/pub/' + path, { headers: { Accept: 'application/json' } }); }
+  catch (e) { const er = new Error(isArtifact() ? "This preview can't reach chess.com. Open the installed app or the GitHub Pages site to connect." : "Couldn't reach chess.com. Check your connection and try again."); er.net = true; throw er; }
+  if (r.status === 404) { const er = new Error('No chess.com player with that username'); er.notFound = true; throw er; }
+  if (r.status === 429) throw new Error('chess.com is busy, try again in a minute');
+  if (!r.ok) throw new Error('chess.com answered with an error (' + r.status + ')');
+  return r.json();
+}
+function isArtifact() { return /claude\.ai|claudeusercontent|anthropic/.test(location.hostname); }
+function ccRatingOf(stats, type) {
+  const o = stats && stats['chess_' + type];
+  return o && o.last && typeof o.last.rating === 'number' ? o.last.rating : null;
+}
+function ccName(g, me) {
+  const w = g.white.username, b = g.black.username, d = new Date(g.end_time * 1000);
+  return `${w} vs ${b} (${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})`;
+}
+// games: newest first, only standard chess
+async function ccRecentGames(user, since, limit) {
+  const arch = await ccGet('player/' + encodeURIComponent(user) + '/games/archives');
+  const months = (arch.archives || []).slice().reverse();
+  const out = [];
+  for (let i = 0; i < months.length && i < 3 && out.length < limit; i++) {
+    const path = months[i].replace(/^https:\/\/api\.chess\.com\/pub\//, '');
+    const data = await ccGet(path);
+    const gs = (data.games || []).filter(g => g.rules === 'chess' && g.pgn && g.end_time > since).sort((a, b) => b.end_time - a.end_time);
+    out.push(...gs);
+    if (gs.length && gs[gs.length - 1].end_time <= since) break;
+    if (since && !gs.length) break;
+  }
+  return out.slice(0, limit);
+}
+async function ccImport(user, since, limit) {
+  const gs = await ccRecentGames(user, since, limit);
+  let n = 0, newest = since;
+  for (const g of gs.reverse()) {
+    newest = Math.max(newest, g.end_time);
+    const id = 'cc-' + (g.uuid || g.end_time + '-' + g.white.username);
+    if (S.games.some(x => x.id === id)) continue;
+    let p; try { p = K.parsePgn(g.pgn)[0]; } catch (e) { p = null; }
+    if (!p || !p.moves.length) continue;
+    const rec = { id, name: ccName(g), headers: p.headers, startFen: p.startFen, moves: p.moves, finalFen: p.finalFen, ann: p.ann || null, createdAt: g.end_time * 1000, bookId: null, pos: null, src: 'chesscom', url: g.url || null };
+    S.games.push(rec); saveGame(rec); n++;
+  }
+  S.games.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return { n, newest };
+}
+// one check: rating + new games. quiet = no toast unless something changed
+async function ccCheck(opts = {}) {
+  const st = S.settings, user = st.ccUser;
+  if (!user || CC.busy) return null;
+  CC.busy = true;
+  try {
+    const local = (await DB.get('kv', 'cc')) || {};
+    if (local.user !== user) { local.user = user; local.last = 0; }
+    const stats = await ccGet('player/' + encodeURIComponent(user) + '/stats');
+    const type = st.ccType || 'rapid';
+    const r = ccRatingOf(stats, type);
+    let msg = [];
+    if (r !== null && r !== st.rating) { setRatingQuiet(r); msg.push(`${type} rating ${r}`); }
+    let n = 0;
+    if (st.ccAuto !== false || opts.games) {
+      const res = await ccImport(user, local.last || 0, local.last ? 50 : 10);
+      n = res.n; local.last = res.newest;
+      if (n) msg.push(`${n} new game${n > 1 ? 's' : ''}`);
+    }
+    local.checked = Date.now(); local.err = null;
+    await DB.put('kv', local, 'cc');
+    if (n) rerender();
+    if (msg.length && !$('.grad-fx')) toast('chess.com: ' + msg.join(', '));
+    else if (!opts.quiet && !$('.grad-fx')) toast('chess.com: everything is up to date');
+    return { rating: r, games: n };
+  } catch (e) {
+    try { const local = (await DB.get('kv', 'cc')) || {}; local.err = e.message; local.checked = Date.now(); await DB.put('kv', local, 'cc'); } catch (e2) { /* ignore */ }
+    if (!opts.quiet) toast(e.message);
+    if (opts.throw) throw e;
+    return null;
+  } finally { CC.busy = false; }
+}
+function setRatingQuiet(r) {
+  S.settings.rating = r; saveSettings();
+  setBand(bandOfRating(r));
+}
+async function ccStatusHTML() {
+  const st = S.settings;
+  if (!st.ccUser) return 'Not connected. Add your username to update your rating and import your games automatically.';
+  const local = (await DB.get('kv', 'cc')) || {};
+  const when = local.checked ? new Date(local.checked).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not yet';
+  return `<b>${esc(st.ccUser)}</b> · ${esc((CC_TYPES.find(t => t[0] === (st.ccType || 'rapid')) || CC_TYPES[0])[1])} rating${st.ccAuto === false ? '' : ' · games auto-import'}<br><span class="mute">Last checked ${esc(when)}${local.err ? ' · ' + esc(local.err) : ''}</span>`;
+}
+function ccSheet(back) {
+  const st = S.settings;
+  openSheet(`<h3>Connect chess.com</h3>
+    <p class="mute small">Only your public username is needed; no password. Your rating keeps your graduation bar up to date and your latest games land in Games, ready for a Stockfish review.</p>
+    <label class="field"><span>chess.com username</span><input class="input" id="ccUser" value="${esc(st.ccUser || '')}" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. hikaru"></label>
+    <div class="field"><span>Rating to follow</span><div class="seg" role="radiogroup" aria-label="Rating to follow">${CC_TYPES.map(([k, l]) => `<button type="button" role="radio" data-cct="${k}">${l}</button>`).join('')}</div></div>
+    <label class="check-row"><input type="checkbox" id="ccAuto" ${st.ccAuto === false ? '' : 'checked'}> Import my new games automatically</label>
+    <p class="mute small" id="ccMsg" role="status"></p>
+    <div class="acts">${st.ccUser ? '<button class="btn ghost" id="ccOff">Disconnect</button>' : `<button class="btn ghost" id="ccCancel">${back ? 'Back' : 'Cancel'}</button>`}<button class="btn primary" id="ccGo">${st.ccUser ? 'Save and check now' : 'Connect'}</button></div>`, s => {
+    let type = st.ccType || 'rapid';
+    const draw = () => $$('[data-cct]', s).forEach(b => { const on = b.dataset.cct === type; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $$('[data-cct]', s).forEach(b => b.onclick = () => { type = b.dataset.cct; draw(); });
+    draw();
+    const done = () => { closeSheet(); if (back) openSettings(); };
+    if ($('#ccCancel', s)) $('#ccCancel', s).onclick = done;
+    if ($('#ccOff', s)) $('#ccOff', s).onclick = async () => { st.ccUser = null; saveSettings(); await DB.del('kv', 'cc'); toast('chess.com disconnected. Imported games stay in Games.'); done(); };
+    $('#ccGo', s).onclick = async () => {
+      const u = $('#ccUser', s).value.trim().replace(/^@/, '');
+      if (!/^[A-Za-z0-9_-]{2,40}$/.test(u)) { $('#ccMsg', s).textContent = 'Enter your chess.com username (letters, numbers, - and _).'; return; }
+      const btn = $('#ccGo', s); btn.disabled = true; btn.textContent = 'Checking…'; $('#ccMsg', s).textContent = '';
+      try { await ccGet('player/' + encodeURIComponent(u.toLowerCase())); }
+      catch (e) { $('#ccMsg', s).textContent = e.message; btn.disabled = false; btn.textContent = st.ccUser ? 'Save and check now' : 'Connect'; return; }
+      st.ccUser = u.toLowerCase(); st.ccType = type; st.ccAuto = $('#ccAuto', s).checked; saveSettings();
+      closeSheet();
+      await ccCheck({ games: true });
+      if (back && !$('.grad-fx')) openSettings();
+    };
+  });
+}
+function bootCC() {
+  const due = async () => {
+    if (!S.settings.ccUser || document.hidden || !navigator.onLine) return;
+    const local = (await DB.get('kv', 'cc')) || {};
+    if (local.user !== S.settings.ccUser || Date.now() - (local.checked || 0) > 3 * 3600 * 1000) ccCheck({ quiet: true });
+  };
+  document.addEventListener('visibilitychange', due);
+  setTimeout(due, 2500);
+}
+
+/* ---------------- sounds (synthesised, no audio files) ---------------- */
+const Sound = {
+  ctx: null,
+  on() { return S.settings.sound !== false; },
+  ac() {
+    try {
+      if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; this.ctx = new A(); }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return this.ctx;
+    } catch (e) { return null; }
+  },
+  tone(f, t, dur, type, vol, f2) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  knock(t, vol, pitch) { // a wooden "tock": a short filtered click plus a low thump
+    const c = this.ctx, n = Math.floor(c.sampleRate * 0.05), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+    const src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 1500 * pitch; bp.Q.value = 1.4;
+    g.gain.value = vol; src.connect(bp).connect(g).connect(c.destination); src.start(t);
+    this.tone(190 * pitch, t, 0.09, 'sine', vol * 0.5, 120 * pitch);
+  },
+  play(kind) {
+    if (!this.on()) return;
+    const c = this.ac(); if (!c) return;
+    const t = c.currentTime + 0.01;
+    try {
+      if (kind === 'move') this.knock(t, 0.55, 1);
+      else if (kind === 'capture') { this.knock(t, 0.9, 0.8); this.knock(t + 0.05, 0.45, 1.25); }
+      else if (kind === 'castle') { this.knock(t, 0.5, 1); this.knock(t + 0.12, 0.5, 1.08); }
+      else if (kind === 'check') { this.knock(t, 0.55, 1); this.tone(880, t + 0.03, 0.22, 'sine', 0.1); }
+      else if (kind === 'promote') { this.knock(t, 0.5, 1); this.tone(660, t + 0.04, 0.14, 'triangle', 0.12); this.tone(990, t + 0.15, 0.24, 'triangle', 0.12); }
+      else if (kind === 'end') { [523, 659, 784].forEach((f, i) => this.tone(f, t + i * 0.09, 0.6, 'sine', 0.08)); }
+      else if (kind === 'correct') { this.tone(784, t, 0.12, 'sine', 0.1); this.tone(1175, t + 0.1, 0.22, 'sine', 0.1); }
+      else if (kind === 'wrong') this.tone(240, t, 0.22, 'triangle', 0.09, 170);
+    } catch (e) { /* audio is optional */ }
+  }
+};
+window.ChessSound = {
+  move(m, c) {
+    if (!m) return;
+    Sound.play(c.in_checkmate() ? 'end' : c.in_check() ? 'check' : m.flags.includes('p') ? 'promote' : /[kq]/.test(m.flags) ? 'castle' : /[ce]/.test(m.flags) ? 'capture' : 'move');
+  }
+};
+
+/* ---------------- guess the move ---------------- */
+const GM = { on: false };
+function guessSheet() {
+  const bd = BV.board; if (!bd) return;
+  if (bd.main.length < 2) { toast('Load a game with some moves first'); return; }
+  const h = (BV.game && BV.game.headers) || {};
+  const me = (S.settings.name || '').toLowerCase(), cc = (S.settings.ccUser || '').toLowerCase();
+  const isMe = n => n && n !== '?' && (n.toLowerCase() === me || (cc && n.toLowerCase() === cc));
+  const def = isMe(h.Black) && !isMe(h.White) ? 'b' : h.Result === '0-1' ? 'b' : 'w';
+  const ply = bd.exploring() ? bd.branch : bd.ply;
+  openSheet(`<h3>Guess the move</h3>
+    <p class="mute small">Play through the game as one side. At each move, find what was actually played before it's revealed. Stockfish scores moves that differ, so a strong alternative still earns points.</p>
+    <div class="field"><span>You play</span><div class="seg" role="radiogroup" aria-label="Side">${[['w', h.White && h.White !== '?' ? 'White · ' + h.White : 'White'], ['b', h.Black && h.Black !== '?' ? 'Black · ' + h.Black : 'Black'], ['both', 'Both sides']].map(([k, l]) => `<button type="button" role="radio" data-side="${k}" aria-checked="${k === def}" class="${k === def ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>
+    ${ply > 0 && ply < bd.main.length ? `<label class="check-row"><input type="checkbox" id="gmHere" checked> Start from the current move (${esc(K.sanText(bd.startFen, bd.main, ply - 1, 1) || '')})</label>` : ''}
+    ${BV.game && BV.game.guess ? `<p class="small">Your best on this game: <b>${BV.game.guess.best}%</b></p>` : ''}
+    <div class="acts"><button class="btn ghost" id="gmCancel">Cancel</button><button class="btn primary" id="gmGo">${icon('target')} Start</button></div>`, s => {
+    let side = def;
+    $$('[data-side]', s).forEach(b => b.onclick = () => { side = b.dataset.side; $$('[data-side]', s).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); }); });
+    $('#gmCancel', s).onclick = closeSheet;
+    $('#gmGo', s).onclick = () => { const here = $('#gmHere', s); closeSheet(); startGuess(side, here && here.checked ? ply : 0); };
+  });
+}
+function startGuess(side, from) {
+  const bd = BV.board; if (!bd) return;
+  stopAnalysis(); AN.cancel = false;
+  bd.backToMain();
+  Object.assign(GM, { on: true, side, from, results: [], busy: false, hint: false, fb: null, done: false, marks: bd.marks, t: 0 });
+  bd.marks = null; bd.opts.noAnn = true; bd.maxPly = from; bd.intercept = m => guessMove(m);
+  bd.setArrows([]); bd.go(from);
+  gmNext();
+}
+const gmTurnIsMine = (bd, p) => GM.side === 'both' || bd.fens[p].split(' ')[1] === GM.side;
+function gmReveal(p) { const bd = BV.board; if (!bd) return; bd.maxPly = p + 1; bd.go(p + 1, true); }
+function gmNext() {
+  const bd = BV.board; if (!bd || !GM.on) return;
+  clearTimeout(GM.t);
+  const p = bd.maxPly;
+  if (p >= bd.main.length) { finishGuess(); return; }
+  GM.hint = false;
+  if (!gmTurnIsMine(bd, p)) { drawGM(); GM.t = setTimeout(() => { if (GM.on && BV.board === bd && bd.maxPly === p) { gmReveal(p); gmNext(); } }, 650); return; }
+  if (bd.ply !== p) bd.go(p);
+  drawGM();
+}
+async function guessMove(m) {
+  const bd = BV.board; if (!bd || !GM.on || GM.done) return;
+  const p = bd.maxPly;
+  if (bd.ply !== p) { toast('Go to the latest move to make your guess'); bd.go(p); return; }
+  if (GM.busy || !gmTurnIsMine(bd, p)) return;
+  const game = bd.main[p], fenBefore = bd.fens[p], n = K.sanText(bd.startFen, bd.main, p, 1);
+  const res = { ply: p, san: m.san, game, hint: GM.hint };
+  if (m.san === game) {
+    res.score = GM.hint ? 50 : 100; res.cls = 'best';
+    GM.fb = { cls: 'best', text: `Correct! ${n} is the move that was played.` };
+    Sound.play('correct');
+  } else {
+    GM.busy = true;
+    GM.fb = { cls: 'wait', text: `You played ${m.san}. Checking it with Stockfish…` };
+    bd.setArrows([{ from: m.from, to: m.to, color: '#e06c5a', opacity: .85 }]);
+    drawGM();
+    let diff = null;
+    try {
+      const E = EV(), d = E && E.state.slow ? 9 : 13;
+      if (E) {
+        const c = new Chess(fenBefore); c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
+        const ru = await E.analyse(c.fen(), { depth: d, multipv: 1 });
+        const rg = await E.analyse(bd.fens[p + 1], { depth: d, multipv: 1 });
+        if (!ru.cancelled && !rg.cancelled) {
+          const pov = x => fenBefore.split(' ')[1] === 'w' ? x : 100 - x;
+          diff = pov(E.winPct(rg.lines[0])) - pov(E.winPct(ru.lines[0]));
+        }
+      }
+    } catch (e) { diff = null; }
+    if (!GM.on || BV.board !== bd) return;
+    GM.busy = false;
+    let sc = diff == null ? 0 : diff <= 1.5 ? 100 : Math.max(0, Math.round(100 - diff * 4));
+    if (GM.hint) sc = Math.round(sc / 2);
+    res.score = sc; res.diff = diff;
+    res.cls = diff == null ? 'miss' : sc >= 90 ? 'excellent' : sc >= 60 ? 'good' : sc >= 30 ? 'inaccuracy' : 'blunder';
+    const verdict = diff == null ? "Stockfish isn't available, so only exact matches score." : sc >= 90 ? 'Just as good as the game move!' : sc >= 60 ? 'A good alternative.' : sc >= 30 ? 'Playable, but weaker.' : 'That one loses ground.';
+    GM.fb = { cls: res.cls, text: `You played ${m.san}. ${verdict} The game went ${n}.`, pts: sc };
+    Sound.play(sc >= 60 ? 'correct' : 'wrong');
+  }
+  GM.results.push(res);
+  const userMove = m.san !== game ? { from: m.from, to: m.to } : null;
+  gmReveal(p);
+  if (userMove) bd.setArrows([{ from: userMove.from, to: userMove.to, color: '#e06c5a', opacity: .45, w: .12 }]);
+  gmNext();
+}
+function gmHint() {
+  const bd = BV.board; if (!bd || !GM.on || GM.busy) return;
+  const p = bd.maxPly, c = new Chess(bd.fens[p]), mv = c.move(bd.main[p], { sloppy: true }); if (!mv) return;
+  GM.hint = true; bd.sel = mv.from; bd.render();
+  GM.fb = { cls: 'wait', text: `Hint: move the piece on ${mv.from}. A correct guess now earns half points.` };
+  drawGM();
+}
+function gmShow() {
+  const bd = BV.board; if (!bd || !GM.on || GM.busy) return;
+  const p = bd.maxPly;
+  GM.results.push({ ply: p, san: '', game: bd.main[p], score: 0, cls: 'miss', shown: true });
+  GM.fb = { cls: 'miss', text: `The game move was ${K.sanText(bd.startFen, bd.main, p, 1)}.` };
+  gmReveal(p); gmNext();
+}
+const gmPct = () => GM.results.length ? Math.round(GM.results.reduce((a, r) => a + r.score, 0) / GM.results.length) : 0;
+function finishGuess() {
+  const bd = BV.board; GM.done = true; clearTimeout(GM.t);
+  const pct = gmPct(), got = GM.results.filter(r => r.san && r.san === r.game).length;
+  const g = BV.game;
+  if (g && GM.results.length) { const prev = g.guess || {}; g.guess = { best: Math.max(prev.best || 0, pct), last: pct, side: GM.side, at: Date.now() }; saveGame(g); }
+  GM.fb = { cls: 'done', text: `Finished! You scored ${pct}% and found ${got} of ${GM.results.length} moves exactly.` };
+  Sound.play('end');
+  drawGM();
+  if (bd) bd.setArrows([]);
+}
+function exitGuess() {
+  const bd = BV.board; clearTimeout(GM.t);
+  const marks = GM.marks;
+  Object.assign(GM, { on: false, done: false, busy: false });
+  if (bd) { bd.intercept = null; bd.maxPly = Infinity; bd.opts.noAnn = false; bd.marks = marks || null; bd.setArrows([]); bd.render(); renderBVSide(); anPos(bd); }
+}
+function drawGM() {
+  const el = $('#bvEng'), bd = BV.board; if (!el || !bd || !GM.on) return;
+  el.dataset.mode = 'gm';
+  const p = bd.maxPly, n = GM.results.length, pct = gmPct();
+  const mine = !GM.done && p < bd.main.length && gmTurnIsMine(bd, p);
+  const label = p < bd.main.length ? K.moveLabel(bd.startFen, p) : null;
+  const who = label ? (label.black ? 'Black' : 'White') : '';
+  const fb = GM.fb;
+  el.innerHTML = `<div class="gm">
+    <div class="gm-top"><span class="gm-ic">${icon('target')}</span><b class="grow">Guess the move</b><span class="gm-score" aria-label="Score">${n ? pct + '%' : '–'}<small>${n ? ` · ${n} move${n > 1 ? 's' : ''}` : ''}</small></span><button class="btn sm ghost" id="gmExit">${GM.done ? 'Done' : 'Stop'}</button></div>
+    ${fb ? `<div class="gm-fb gm-${fb.cls}">${fb.pts != null ? `<b class="gm-pts">+${fb.pts}</b>` : ''}${esc(fb.text)}</div>` : ''}
+    ${GM.done ? `<div class="gm-acts"><button class="btn primary" id="gmAgain">${icon('target')} Try again</button></div>`
+      : mine ? `<div class="gm-prompt">${GM.busy ? 'Thinking…' : `Your move: what did <b>${who}</b> play on move ${label.n}?`}</div>
+        <div class="gm-acts"><button class="btn sm" id="gmHint" ${GM.busy || GM.hint ? 'disabled' : ''}>Hint</button><button class="btn sm ghost" id="gmShow" ${GM.busy ? 'disabled' : ''}>Show the move</button></div>`
+      : `<div class="gm-prompt mute">${who} replies…</div>`}
+  </div>`;
+  $('#gmExit', el).onclick = exitGuess;
+  const a = $('#gmAgain', el); if (a) a.onclick = () => { const s = GM.side, f = GM.from; exitGuess(); startGuess(s, f); };
+  const hb = $('#gmHint', el); if (hb) hb.onclick = gmHint;
+  const sb = $('#gmShow', el); if (sb) sb.onclick = gmShow;
+}
 
 /* ---------------- Stockfish: live analysis + game review ---------------- */
 const AN = { t: 0, fen: '', res: null, review: null, running: false, cancel: false, prog: 0 };
@@ -1394,6 +2003,7 @@ const EV = () => window.Engine;
 function anPos(bd) {
   if (bd !== BV.board) return;
   clearTimeout(AN.t);
+  if (GM.on) { drawGM(); return; }
   drawEval(bd);
   renderVerdict();
   if (!engOn() || AN.running || !EV()) return;
@@ -1419,38 +2029,56 @@ function pvText(fen, pv, n) {
 }
 function drawEval(bd) {
   const el = $('#bvEng'); if (!el || bd !== BV.board) return;
+  if (GM.on) { drawGM(); return; }
   const E = EV();
   if (!E) { el.innerHTML = ''; return; }
   const fen = bd.curFen();
-  const tog = `<button class="eng-tog${engOn() ? ' on' : ''}" id="engTog" role="switch" aria-checked="${engOn()}" aria-label="Stockfish analysis"><span></span></button>`;
-  if (!engOn()) {
-    el.innerHTML = `<div class="eng-top">${tog}<span class="mute small grow">Stockfish is off. Turn it on to see the best moves.</span></div>`;
-    bd.setArrows([]);
-  } else if (E.state.failed) {
-    el.innerHTML = `<div class="eng-top">${tog}<span class="small grow" style="color:var(--red)">Stockfish couldn't start in this browser. Try again after reopening the app.</span></div>`;
-  } else {
+  const mode = !engOn() ? 'off' : E.state.failed ? 'failed' : 'on';
+  // The panel is built once per mode and then updated in place, so a tap on a line is never
+  // lost to a redraw while Stockfish is still thinking.
+  if (el.dataset.mode !== mode) {
+    el.dataset.mode = mode;
+    const tog = `<button class="eng-tog" id="engTog" role="switch" aria-label="Stockfish analysis"><span></span></button>`;
+    el.innerHTML = mode === 'off' ? `<div class="eng-top">${tog}<span class="mute small grow">Stockfish is off. Turn it on to see the best moves.</span></div>`
+      : mode === 'failed' ? `<div class="eng-top">${tog}<span class="small grow" style="color:var(--red)">Stockfish couldn't start in this browser. Try again after reopening the app.</span></div>`
+      : `<div class="eng-top">${tog}<div class="ebar" role="img"><div class="ebar-w" style="width:50%"></div><span class="ebar-v"></span></div><span class="eng-d"></span></div>
+         <div class="eng-lines">${[0, 1].map(k => `<button class="eng-line" data-pv="${k}"><b class="ev"></b><span></span></button>`).join('')}</div>`;
+    $('#engTog', el).onclick = () => {
+      S.settings.engine = !engOn(); saveSettings();
+      if (!engOn()) { stopAnalysis(); BV.board && BV.board.setArrows([]); }
+      if (BV.board) anPos(BV.board);
+    };
+    el.onclick = e => { const b = e.target.closest('[data-pv]'); if (!b || b.classList.contains('ph') || !BV.board) return; const l = (AN.shown || [])[+b.dataset.pv]; if (l && l.pv && l.pv[0]) BV.board.playUci(l.pv[0]); };
+  }
+  const tg = $('#engTog', el); tg.classList.toggle('on', engOn()); tg.setAttribute('aria-checked', String(engOn()));
+  if (mode !== 'on') { AN.shown = []; bd.setArrows([]); }
+  else {
     const rv = AN.review && !bd.exploring() ? AN.review.evals[bd.ply] : null;
     const live = AN.res && AN.res.fen === fen ? AN.res : null;
-    const lines = live ? live.lines : (rv ? [rv] : []);
+    let over = '', fin = null;
+    try { const c = new Chess(fen); if (c.in_checkmate()) { over = 'Checkmate'; fin = { mated: c.turn(), cp: null, mate: null, pv: [] }; } else if (c.in_draw() || c.in_stalemate()) { over = 'Draw'; fin = { cp: 0, mate: null, pv: [] }; } } catch (e) { /* */ }
+    const lines = fin ? [fin] : live ? live.lines : (rv ? [rv] : []);
+    AN.shown = lines;
     const top = lines[0];
-    const over = (() => { try { const c = new Chess(fen); return c.in_checkmate() ? 'Checkmate' : c.in_draw() || c.in_stalemate() ? 'Draw' : ''; } catch (e) { return ''; } })();
-    const status = AN.running ? 'Reviewing…' : !E.state.ready ? 'Starting Stockfish…' : live ? `Depth ${live.depth}` : 'Thinking…';
-    el.innerHTML = `<div class="eng-top">${tog}${top ? evalBar(top) : '<div class="ebar idle"><div class="ebar-w" style="width:50%"></div></div>'}<span class="eng-d">${esc(over || status)}</span></div>
-      <div class="eng-lines">${[0, 1].map(k => {
-        const l = lines[k];
-        if (!l || !l.pv || !l.pv.length) return over || (k === 1 && top && !live) ? '' : `<div class="eng-line ph"><b class="ev">…</b><span></span></div>`;
-        return `<button class="eng-line" data-pv="${k}"><b class="ev ${E.cpOf(l) >= 0 ? 'w' : 'b'}">${esc(E.fmt(l))}</b><span>${esc(pvText(fen, l.pv, 10))}</span></button>`;
-      }).join('')}</div>`;
+    const bar = $('.ebar', el), v = $('.ebar-v', el);
+    bar.classList.toggle('idle', !top);
+    const wp = top ? E.winPct(top) : 50;
+    $('.ebar-w', bar).style.width = wp.toFixed(1) + '%';
+    v.textContent = top ? E.fmt(top) : ''; v.className = 'ebar-v ' + (wp >= 50 ? 'r' : 'l');
+    bar.setAttribute('aria-label', top ? 'Evaluation ' + E.fmt(top) : 'Evaluation pending');
+    $('.eng-d', el).textContent = over || (AN.running ? 'Reviewing…' : !E.state.ready ? 'Starting Stockfish…' : live ? `Depth ${live.depth}` : 'Thinking…');
+    $$('[data-pv]', el).forEach((b, k) => {
+      const l = lines[k], has = l && l.pv && l.pv.length;
+      b.hidden = !has && (!!over || (k === 1 && !!top && !live));
+      b.classList.toggle('ph', !has);
+      const ev = $('.ev', b), sp = $('span', b);
+      ev.textContent = has ? E.fmt(l) : '…'; ev.className = 'ev' + (has ? (E.cpOf(l) >= 0 ? ' w' : ' b') : '');
+      sp.textContent = has ? pvText(fen, l.pv, 10) : '';
+    });
     const arrows = [];
     lines.slice(0, 2).forEach((l, k) => { if (l && l.pv && l.pv[0]) arrows.push({ from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4), color: k ? '#8db4e8' : '#4c94f0', opacity: k ? .55 : .85, w: k ? .12 : .17 }); });
     bd.setArrows(arrows);
-    $$('[data-pv]', el).forEach(b => b.onclick = () => { const l = lines[+b.dataset.pv]; if (l && l.pv[0]) bd.playUci(l.pv[0]); });
   }
-  $('#engTog', el).onclick = () => {
-    S.settings.engine = !engOn(); saveSettings();
-    if (!engOn()) { stopAnalysis(); bd.setArrows([]); }
-    anPos(bd);
-  };
   if (engOn() && !E.state.ready && !E.state.failed && !E.state.starting) E.start().then(() => { if (BV.board === bd) anPos(bd); });
 }
 
@@ -1494,6 +2122,7 @@ function applyReview(rv) {
 }
 async function runReview(depth) {
   const bd = BV.board; if (!bd || AN.running) return;
+  if (GM.on) { toast('Finish or stop Guess the move first'); return; }
   if (!bd.main.length) { toast('Play or load some moves first'); return; }
   AN.running = true; AN.cancel = false; AN.prog = 0; clearTimeout(AN.t); AN.res = null;
   renderReviewCard(); drawEval(bd);
@@ -1593,7 +2222,7 @@ function openBookSheet(id, o = {}) {
       <button class="btn ghost" id="bsReset">Clear bookmark</button>
     </div>
     <div class="acts">
-      ${b.fileId ? `<button class="btn primary" id="bsRead">${icon('book')} ${b.progress > 0 && !b.done ? 'Continue reading' : 'Read'}</button><button class="btn" id="bsBoard">${icon('board')} Book + board</button>` : `<button class="btn primary" id="bsAttach">${icon('upload')} Attach book file</button>`}
+      ${!b.fileId && b.remoteFile ? '<p class="mute small" style="width:100%;margin:0 0 4px">The book file is on your other device. Attach it here once to read on this device; your bookmark is already synced.</p>' : ''}${b.fileId ? `<button class="btn primary" id="bsRead">${icon('book')} ${b.progress > 0 && !b.done ? 'Continue reading' : 'Read'}</button><button class="btn" id="bsBoard">${icon('board')} Book + board</button>` : `<button class="btn primary" id="bsAttach">${icon('upload')} Attach book file</button>`}
     </div>
     ${games.length ? `<h3 style="font-size:17px;margin-top:18px">Games saved from this book</h3><div style="margin-top:8px">${games.map(g => `<button class="btn ghost sm" style="margin:0 6px 6px 0" data-game="${esc(g.id)}">${icon('knight')} ${esc(g.name)}</button>`).join('')}</div>` : ''}
     <details style="margin-top:16px" ${o.details ? 'open' : ''}><summary class="mute" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Edit details</summary>
@@ -1713,7 +2342,7 @@ function gameCard(g) {
   const book = g.bookId && S.books.find(b => b.id === g.bookId);
   const sub = [h.White && h.Black && h.White !== '?' ? `${h.White} vs ${h.Black}` : '', h.Result && h.Result !== '*' ? h.Result : '', `${Math.ceil((g.moves || []).length / 2)} moves`].filter(Boolean).join(' · ');
   return `<div class="game-card"><div class="mini-board" aria-hidden="true">${K.miniBoardHTML(g.finalFen)}</div>
-    <button class="gi task-btn" style="display:block" data-og="${esc(g.id)}"><h4>${esc(g.name)}</h4><p>${esc(sub)}${g.review && g.review.acc ? `<span class="gc-acc" title="Stockfish accuracy, White / Black">${g.review.acc.w ?? '–'} / ${g.review.acc.b ?? '–'}</span>` : ''}</p></button>
+    <button class="gi task-btn" style="display:block" data-og="${esc(g.id)}"><h4>${esc(g.name)}</h4><p>${esc(sub)}${g.src === 'chesscom' ? '<span class="gc-cc">chess.com</span>' : ''}${g.ann ? '<span class="gc-ann">Annotated</span>' : ''}${g.guess ? `<span class="gc-gm" title="Best Guess the move score">${icon('target')}${g.guess.best}%</span>` : ''}${g.review && g.review.acc ? `<span class="gc-acc" title="Stockfish accuracy, White / Black">${g.review.acc.w ?? '–'} / ${g.review.acc.b ?? '–'}</span>` : ''}</p></button>
     ${book && book.fileId ? `<button class="icon-btn" data-bk="${esc(g.id)}" aria-label="Open in book ${esc(book.title)}">${icon('book')}</button>` : ''}
     <button class="icon-btn" data-dg="${esc(g.id)}" aria-label="Delete game">${icon('trash')}</button></div>`;
 }
@@ -1725,7 +2354,7 @@ async function importPgnText(text, name, quiet) {
   gs.forEach((g, i) => {
     const h = g.headers;
     const nm = h.White && h.Black && h.White !== '?' ? `${h.White} vs ${h.Black}${h.Date && !/\?/.test(h.Date) ? ' (' + h.Date.slice(0, 4) + ')' : ''}` : (h.Event && h.Event !== '?' ? h.Event : (name ? titleFromName(name) : 'Game') + (gs.length > 1 ? ' #' + (i + 1) : ''));
-    const rec = { id: uid(), name: nm, headers: h, startFen: g.startFen, moves: g.moves, finalFen: g.finalFen, createdAt: Date.now() + i, bookId: null, pos: null };
+    const rec = { id: uid(), name: nm, headers: h, startFen: g.startFen, moves: g.moves, finalFen: g.finalFen, ann: g.ann || null, createdAt: Date.now() + i, bookId: null, pos: null };
     S.games.unshift(rec); saveGame(rec);
   });
   if (!quiet) toast(`${gs.length} game${gs.length > 1 ? 's' : ''} imported`);
@@ -1772,6 +2401,8 @@ function bind() {
   $('#rdZoomIn').onclick = () => readerZoom(0.25);
   $('#rdZoomOut').onclick = () => readerZoom(-0.25);
   $('#rdToc').onclick = openToc;
+  $('#rdNotes').onclick = notesSheet;
+  document.addEventListener('selectionchange', onSelChange);
   $('#rdTheme').onclick = () => { S.settings.paper = !S.settings.paper; saveSettings(); $('#rdContent').classList.toggle('paper', S.settings.paper); toast(S.settings.paper ? 'Paper background' : 'Dark background'); };
   $('#rdBoardBtn').onclick = () => setBoardOpen(!R.boardOpen);
   $('#rdGames').onclick = onFoundClick;
@@ -1784,7 +2415,7 @@ function bind() {
   let sx = 0, sy = 0, st = 0;
   rc.addEventListener('touchstart', e => { if (e.touches.length !== 1) { st = 0; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
   rc.addEventListener('touchend', e => {
-    if (!st || R.zoom > 1) return;
+    if (!st || R.zoom > 1 || !getSelection().isCollapsed) { st = 0; return; }
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Date.now() - st < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) readerStep(dx < 0 ? 1 : -1);
     st = 0;
@@ -1837,11 +2468,302 @@ async function start() {
     S.games = (games || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     if (settings) Object.assign(S.settings, settings);
     if (!S.settings.planOpen) S.settings.planOpen = {};
+    S.settings.homeTab = 'plan'; // the app always opens on the training plan
+    applyLook();
     if (activity) S.activity = activity;
   } catch (e) { /* start empty */ }
   bind();
   route();
+  bootSync();
+  bootCC();
 }
-window.__app = { celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC };
+/* ---------------- profile pictures ---------------- */
+const AV_SVG = {
+  board: '<svg viewBox="0 0 40 40"><defs><pattern id="avck" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#ebecd0"/><rect width="5" height="5" fill="#779556"/><rect x="5" y="5" width="5" height="5" fill="#779556"/></pattern></defs><rect width="40" height="40" fill="url(#avck)"/></svg>',
+  clock: '<svg viewBox="0 0 40 40"><rect x="5" y="14" width="30" height="17" rx="3" fill="#2b2926"/><rect x="11" y="10" width="5" height="4" rx="1" fill="#e8b931"/><rect x="24" y="11" width="5" height="3" rx="1" fill="#9a958d"/><circle cx="13.5" cy="22.5" r="5.5" fill="#fff"/><circle cx="26.5" cy="22.5" r="5.5" fill="#fff"/><path d="M13.5 22.5V19M13.5 22.5l2.4 1.4M26.5 22.5V18.6M26.5 22.5l-2.6-1" stroke="#222" stroke-width="1.3" stroke-linecap="round"/><path d="M5 31h30" stroke="#1a1917" stroke-width="2"/></svg>',
+  trophy: '<svg viewBox="0 0 40 40"><path d="M13 9h14v7a7 7 0 0 1-14 0z" fill="#f4c542"/><path d="M13 11H8.5a4.5 4.5 0 0 0 5 6M27 11h4.5a4.5 4.5 0 0 1-5 6" fill="none" stroke="#f4c542" stroke-width="2"/><path d="M18 22.5h4v4h-4z" fill="#d9a521"/><rect x="13.5" y="26.5" width="13" height="4.5" rx="1" fill="#8a5a1c"/><path d="M20 11.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#fff6d0"/></svg>',
+  crown: '<svg viewBox="0 0 40 40"><path d="M8 28l-2-14 8 6 6-10 6 10 8-6-2 14z" fill="#f4c542" stroke="#b8860b" stroke-width="1.2" stroke-linejoin="round"/><rect x="8" y="28" width="24" height="4" rx="1" fill="#d9a521"/><circle cx="20" cy="22" r="2.2" fill="#d63c3c"/><circle cx="13" cy="24" r="1.6" fill="#4c94f0"/><circle cx="27" cy="24" r="1.6" fill="#4c94f0"/><circle cx="6" cy="13" r="1.6" fill="#f4c542"/><circle cx="20" cy="9" r="1.8" fill="#f4c542"/><circle cx="34" cy="13" r="1.6" fill="#f4c542"/></svg>',
+  medal: '<svg viewBox="0 0 40 40"><path d="M13 5h6l3 11h-6zM27 5h-6l-3 11h6z" fill="#d63c3c"/><path d="M19 5h2l1.5 6h-5z" fill="#fff"/><circle cx="20" cy="25" r="10" fill="#f4c542" stroke="#b8860b" stroke-width="1.5"/><circle cx="20" cy="25" r="6.5" fill="none" stroke="#b8860b" stroke-width="1"/><path d="M20 20.5l1.4 2.9 3.2.4-2.3 2.2.6 3.1-2.9-1.5-2.9 1.5.6-3.1-2.3-2.2 3.2-.4z" fill="#fff6d0"/></svg>',
+  book: '<svg viewBox="0 0 40 40"><path d="M20 12c-3-2.5-8-3-12-2v19c4-1 9-.5 12 2 3-2.5 8-3 12-2V10c-4-1-9-.5-12 2z" fill="#f1ece1" stroke="#5d8c2f" stroke-width="1.5" stroke-linejoin="round"/><path d="M20 12v19" stroke="#5d8c2f" stroke-width="1.5"/><path d="M11 15h6M11 18h6M11 21h5M23 15h6M23 18h6M23 21h5" stroke="#b5ad9c" stroke-width="1.2"/><path d="M26 9v8l1.6-1.3 1.6 1.3V8.6" fill="#d63c3c"/></svg>'
+};
+const AVATARS = [
+  { id: 'wn', pc: 'wn', bg: 'linear-gradient(140deg,#81b64c,#3f6b1f)', name: 'White knight' },
+  { id: 'wq', pc: 'wq', bg: 'linear-gradient(140deg,#7b5cd6,#3b2a7a)', name: 'White queen' },
+  { id: 'wk', pc: 'wk', bg: 'linear-gradient(140deg,#d63c3c,#7a1616)', name: 'White king' },
+  { id: 'wr', pc: 'wr', bg: 'linear-gradient(140deg,#4c94f0,#1d4f8f)', name: 'White rook' },
+  { id: 'wb', pc: 'wb', bg: 'linear-gradient(140deg,#e07b39,#8a3d0e)', name: 'White bishop' },
+  { id: 'wp', pc: 'wp', bg: 'linear-gradient(140deg,#2aa79b,#11564f)', name: 'White pawn' },
+  { id: 'bn', pc: 'bn', bg: 'linear-gradient(140deg,#f4d77a,#d9a521)', name: 'Black knight' },
+  { id: 'bq', pc: 'bq', bg: 'linear-gradient(140deg,#f2a7c3,#c9567f)', name: 'Black queen' },
+  { id: 'bk', pc: 'bk', bg: 'linear-gradient(140deg,#e8e4da,#a9a294)', name: 'Black king' },
+  { id: 'br', pc: 'br', bg: 'linear-gradient(140deg,#9fd3f2,#4c94f0)', name: 'Black rook' },
+  { id: 'bb', pc: 'bb', bg: 'linear-gradient(140deg,#bfe39a,#81b64c)', name: 'Black bishop' },
+  { id: 'bp', pc: 'bp', bg: 'linear-gradient(140deg,#f6b98d,#e07b39)', name: 'Black pawn' },
+  { id: 'mate', pc: 'bk', tilt: true, bg: 'linear-gradient(140deg,#d63c3c,#4a0f0f)', name: 'Checkmate' },
+  { id: 'duo', duo: true, bg: 'linear-gradient(140deg,#ebecd0,#779556)', name: 'Knight duo' },
+  { id: 'board', svg: 'board', pc: 'wq', bg: '#779556', name: 'Queen on the board' },
+  { id: 'clock', svg: 'clock', bg: 'linear-gradient(140deg,#5d5a55,#302e2b)', name: 'Chess clock' },
+  { id: 'trophy', svg: 'trophy', bg: 'linear-gradient(140deg,#3c6fb5,#1d3557)', name: 'Trophy' },
+  { id: 'crown', svg: 'crown', bg: 'linear-gradient(140deg,#7b5cd6,#2d1f5e)', name: 'Crown' },
+  { id: 'medal', svg: 'medal', bg: 'linear-gradient(140deg,#2aa79b,#0f3f3a)', name: 'Gold medal' },
+  { id: 'book', svg: 'book', bg: 'linear-gradient(140deg,#81b64c,#2b4a14)', name: 'Chess book' }
+];
+function avatarInner(a) {
+  if (a && a.photo) return `<img src="${esc(a.photo)}" alt="">`;
+  const p = a && AVATARS.find(x => x.id === a.id);
+  if (!p) return `<span class="av-ini">${esc((S.settings.name || 'P').trim().charAt(0).toUpperCase() || 'P')}</span>`;
+  let h = p.svg ? `<span class="av-svg">${AV_SVG[p.svg]}</span>` : '';
+  if (p.duo) h += `<span class="av-pc pc-wn duo-l"></span><span class="av-pc pc-bn duo-r"></span>`;
+  else if (p.pc) h += `<span class="av-pc pc-${p.pc}${p.tilt ? ' tilt' : ''}"></span>`;
+  return h;
+}
+const avatarBg = a => { const p = a && !a.photo && AVATARS.find(x => x.id === a.id); return p ? `background:${p.bg}` : ''; };
+const avatarHTML = (a, cls = '') => `<span class="avatar ${cls}" style="${avatarBg(a)}">${avatarInner(a)}</span>`;
+function avatarSheet(back) {
+  const cur = S.settings.avatar || null;
+  const done = msg => { saveSettings(); closeSheet(); rerender(); toast(msg); if (back) openSettings(); };
+  openSheet(`<h3>Profile picture</h3><p class="mute small">Pick a chess avatar or use your own photo.</p>
+    <div class="av-grid">${AVATARS.map(p => `<button class="av-pick${cur && cur.id === p.id ? ' on' : ''}" data-av="${p.id}" aria-label="${esc(p.name)}" aria-pressed="${!!(cur && cur.id === p.id)}">${avatarHTML({ id: p.id })}</button>`).join('')}</div>
+    <div class="acts"><button class="btn primary" id="avUpload">${icon('upload')} Upload a photo</button><button class="btn ghost" id="avIni">Use my initial</button></div>
+    ${back ? '<div class="acts" style="margin-top:6px"><button class="btn ghost" id="avBack">Back to settings</button></div>' : ''}`, s => {
+    $$('[data-av]', s).forEach(b => b.onclick = () => { S.settings.avatar = { id: b.dataset.av }; done('Profile picture updated'); });
+    $('#avIni', s).onclick = () => { S.settings.avatar = null; done('Showing your initial'); };
+    const bk = $('#avBack', s); if (bk) bk.onclick = () => { closeSheet(); openSettings(); };
+    $('#avUpload', s).onclick = () => {
+      const inp = $('#fileAvatar'); inp.value = '';
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0]; if (!f) return;
+        try { S.settings.avatar = { photo: await squarePhoto(f, 320) }; done('Profile picture updated'); }
+        catch (e) { toast("That picture couldn't be opened. Try a JPG or PNG."); }
+      };
+      inp.click();
+    };
+  });
+}
+// center-crop to a small square JPEG so it stays light in storage and backups
+function squarePhoto(file, size) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      try {
+        const s = Math.min(img.naturalWidth, img.naturalHeight); if (!s) throw new Error('empty');
+        const c = document.createElement('canvas'); c.width = c.height = size;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .86));
+      } catch (e) { URL.revokeObjectURL(url); rej(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+
+/* ---------------- sync across devices (a secret gist in the user's own GitHub account) ----------------
+   Each device keeps the hash of every item as it was at the last sync ("base"). A three-way merge
+   (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
+   per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
+const SYNC_FILE = 'chess-shelf-sync.json';
+const SYNC_KEYS = ['name', 'band', 'rating', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto'];
+const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
+const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
+const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
+const saveSyncCfg = () => DB.put('kv', SY.cfg, 'sync');
+function devName() {
+  const u = navigator.userAgent;
+  return /Android/.test(u) ? (/Mobile/.test(u) ? 'Android phone' : 'Android tablet') : /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Windows/.test(u) ? 'Windows PC' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux PC' : 'This device';
+}
+async function gh(path, opt = {}, token) {
+  const headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + (token || SY.cfg.token) };
+  if (opt.body) headers['Content-Type'] = 'application/json';
+  const r = await fetch('https://api.github.com' + path, Object.assign({ cache: 'no-store' }, opt, { headers }));
+  if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  return r.status === 204 ? null : r.json();
+}
+// stable fingerprint of an item, ignoring fields that only make sense on one device
+const LOCAL_ONLY = { fileId: 1, remoteFile: 1, hasFile: 1 };
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => !LOCAL_ONLY[k] && v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v === undefined ? null : v);
+}
+function hsh(v) { const s = canon(v); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length.toString(36); }
+function merge3(local, remote, base, combine) {
+  const L = new Map(local.map(x => [x.id, x])), R = new Map(remote.map(x => [x.id, x]));
+  const ids = new Set([...L.keys(), ...R.keys(), ...Object.keys(base || {})]);
+  const out = [];
+  for (const id of ids) {
+    const l = L.get(id), r = R.get(id), b = base && base[id];
+    const hl = l && hsh(l), hr = r && hsh(r);
+    if (l && r) out.push(hl === hr || hr === b ? l : hl === b ? r : (combine ? combine(l, r) : l));
+    else if (l) { if (b === undefined || hl !== b) out.push(l); }        // new here, or changed here after the other device deleted it
+    else if (r) { if (b === undefined || hr !== b) out.push(r); }
+  }
+  return out;
+}
+const baseOf = arr => Object.fromEntries(arr.map(x => [x.id, hsh(x)]));
+function actOp(a, b, sign) { // deep add/subtract of numeric activity trees
+  const o = JSON.parse(JSON.stringify(a || {}));
+  (function walk(t, s) { for (const k in s) { const v = s[k]; if (v && typeof v === 'object') walk(t[k] && typeof t[k] === 'object' ? t[k] : (t[k] = {}), v); else if (typeof v === 'number') { t[k] = Math.max(0, (typeof t[k] === 'number' ? t[k] : 0) + sign * v); } } })(o, b || {});
+  return o;
+}
+function bookOut(b) { const o = Object.assign({}, b, { hasFile: !!b.fileId || !!b.remoteFile }); delete o.fileId; delete o.remoteFile; return o; }
+function combineBook(l, r) { // both devices changed the same book: keep the furthest reading position
+  const far = (r.done && !l.done) || (r.progress || 0) > (l.progress || 0) ? r : l;
+  return Object.assign({}, l, { progress: Math.max(l.progress || 0, r.progress || 0), done: !!(l.done || r.done), pos: far.pos, lastOpened: Math.max(l.lastOpened || 0, r.lastOpened || 0) });
+}
+async function readRemote() {
+  const g = await gh('/gists/' + SY.cfg.gistId);
+  const f = g.files && g.files[SYNC_FILE];
+  if (!f) return null;
+  let txt = f.content;
+  if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
+  try { const d = JSON.parse(txt || '{}'); return d && d.app === 'chess-shelf-sync' ? d : null; } catch (e) { return null; }
+}
+async function syncNow(opts = {}) {
+  if (!syncOn()) return false;
+  if (SY.busy) { SY.again = true; return SY.busy; }
+  clearTimeout(SY.t);
+  SY.busy = (async () => {
+    const c = SY.cfg, base = c.base || {};
+    let changedHere = false;
+    try {
+      const rem = (await readRemote()) || { books: [], games: [], tasks: [], settings: {}, activity: {}, devices: {} };
+      // collections
+      const books = merge3(S.books.map(bookOut), rem.books || [], base.books, combineBook);
+      const games = merge3(S.games, rem.games || [], base.games);
+      const tasks = merge3(S.tasks, rem.tasks || [], base.tasks);
+      // settings, key by key
+      const st = {}, bs = base.settings || {}, rs = rem.settings || {};
+      for (const k of SYNC_KEYS) {
+        const lv = S.settings[k] ?? null, rv = k in rs ? rs[k] : lv, hl = hsh(lv), hr = hsh(rv);
+        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && hl === hsh(SYNC_DEF[k] ?? null)) ? rv : lv;
+      }
+      // activity: mine + everyone else's
+      const mine = actOp(S.activity, c.others || {}, -1);
+      const acts = Object.assign({}, rem.activity || {}); acts[c.dev] = mine;
+      let others = {}; for (const d in acts) if (d !== c.dev) others = actOp(others, acts[d], 1);
+      // apply locally
+      SY.quiet = true;
+      try {
+        const oldB = new Map(S.books.map(b => [b.id, b]));
+        const nb = books.map(r => { const l = oldB.get(r.id); const b = Object.assign(newBook({}), l || {}, r); b.fileId = l ? l.fileId : null; b.remoteFile = !b.fileId && !!r.hasFile; delete b.hasFile; return b; });
+        for (const b of nb) { const l = oldB.get(b.id); if (!l || hsh(l) !== hsh(b) || !!l.remoteFile !== b.remoteFile) { changedHere = true; await saveBook(b); } }
+        for (const [id, l] of oldB) if (!nb.find(b => b.id === id)) { changedHere = true; await DB.del('books', id); if (l.fileId) await DB.del('files', l.fileId); }
+        S.books = nb;
+        const oldG = new Map(S.games.map(g => [g.id, g]));
+        for (const g of games) { const l = oldG.get(g.id); if (!l || hsh(l) !== hsh(g)) { changedHere = true; await saveGame(g); } }
+        for (const id of oldG.keys()) if (!games.find(g => g.id === id)) { changedHere = true; await DB.del('games', id); }
+        S.games = games.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (hsh(S.tasks) !== hsh(tasks)) { changedHere = true; S.tasks = tasks; await saveTasks(); }
+        for (const k of SYNC_KEYS) if (hsh(S.settings[k] ?? null) !== hsh(st[k])) { changedHere = true; S.settings[k] = st[k]; }
+        await saveSettings();
+        const act = actOp(mine, others, 1);
+        if (hsh(act) !== hsh(S.activity)) { S.activity = act; changedHere = true; }
+        await DB.put('kv', S.activity, 'activity');
+      } finally { SY.quiet = false; }
+      // write back
+      const doc = { app: 'chess-shelf-sync', v: 1, at: new Date().toISOString(), books: S.books.map(bookOut), games: S.games, tasks: S.tasks, settings: st, activity: acts, devices: Object.assign({}, rem.devices, { [c.dev]: { name: c.devName, at: Date.now() } }) };
+      if (hsh(doc.books) !== hsh(rem.books || []) || hsh(doc.games) !== hsh(rem.games || []) || hsh(doc.tasks) !== hsh(rem.tasks || []) || hsh(st) !== hsh(rem.settings || {}) || hsh(acts) !== hsh(rem.activity || {}) || !rem.devices || !rem.devices[c.dev]) {
+        await gh('/gists/' + c.gistId, { method: 'PATCH', body: JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(doc) } } }) });
+      }
+      c.base = { books: baseOf(doc.books), games: baseOf(S.games), tasks: baseOf(S.tasks), settings: Object.fromEntries(SYNC_KEYS.map(k => [k, hsh(st[k])])) };
+      SY.upl = syncPrint(); c.others = others; c.last = Date.now(); c.devices = doc.devices; SY.err = ''; SY.dirty = false;
+      await saveSyncCfg();
+      if (changedHere) { applyLook(); rerender(); if (!opts.quiet) toast('Synced with your other devices'); }
+      else if (opts.report) toast('Everything is up to date');
+      return true;
+    } catch (e) {
+      SY.err = e.status === 401 ? 'GitHub no longer accepts this token (it may have expired). Paste a new one to keep syncing.'
+        : e.status === 404 ? 'The sync file was not found in your GitHub account. Disconnect and connect again to make a new one.'
+        : e.status === 403 ? 'GitHub refused the request. Make sure the token has the “gist” box ticked.'
+        : navigator.onLine === false ? "You're offline. Changes will sync when you're back online."
+        : "Couldn't reach GitHub. Sync works in the installed app or in Chrome, not inside Claude's preview.";
+      if (opts.report) toast(SY.err.split('. ')[0]);
+      return false;
+    } finally {
+      SY.busy = null;
+      const sh = $('#syncStatus'); if (sh) sh.innerHTML = syncStatusHTML();
+      if (SY.again) { SY.again = false; scheduleSync(1500); }
+      else if (syncOn() && SY.upl && syncPrint() !== SY.upl) scheduleSync(3000); // something was saved while this sync ran
+    }
+  })();
+  return SY.busy;
+}
+const syncPrint = () => hsh([S.books.map(bookOut), S.games, S.tasks, SYNC_KEYS.map(k => S.settings[k] ?? null)]);
+function scheduleSync(ms = 15000) { if (!syncOn()) return; SY.dirty = true; clearTimeout(SY.t); SY.t = setTimeout(() => syncNow({ quiet: true }), ms); }
+function ago(t) { if (!t) return 'never'; const s = (Date.now() - t) / 1000; return s < 50 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : new Date(t).toLocaleDateString(); }
+function syncStatusHTML() {
+  if (!syncOn()) return '<span class="mute">Off. Your progress stays on this device only.</span>';
+  const others = Object.entries(SY.cfg.devices || {}).filter(([k]) => k !== SY.cfg.dev).map(([, d]) => `${esc(d.name)} (${ago(d.at)})`);
+  return `${SY.err ? `<span class="sync-err">${esc(SY.err)}</span><br>` : ''}<span class="sync-ok">${icon('check')} On</span> as <b>@${esc(SY.cfg.login || 'you')}</b> · synced ${SY.busy ? 'now…' : ago(SY.cfg.last)}${others.length ? `<br><span class="mute">Other devices: ${others.join(', ')}</span>` : ''}`;
+}
+function syncSheet() {
+  const on = syncOn();
+  openSheet(`<h3>Sync across devices</h3>
+    <p class="mute small">Keep your shelf, bookmarks, reading progress, games, reviews, tasks, activity and profile the same on your phone and computer. Everything is saved in a secret gist in <b>your own</b> GitHub account; nothing goes anywhere else.</p>
+    <div class="sync-box" id="syncStatus">${syncStatusHTML()}</div>
+    ${on ? `<div class="acts"><button class="btn primary" id="syNow">${icon('sync')} Sync now</button><button class="btn ghost" id="syOff">Disconnect this device</button></div>
+      ${SY.err && /token/.test(SY.err) ? `<label class="field"><span>New token</span><input class="input" id="syTok" type="password" autocomplete="off" placeholder="ghp_…" spellcheck="false"></label><div class="acts"><button class="btn primary" id="syGo">Use new token</button></div>` : ''}`
+    : `<ol class="steps">
+        <li>Open <a href="${TOKEN_URL}" target="_blank" rel="noopener">this GitHub page</a> and sign in if asked.</li>
+        <li>Pick an <b>Expiration</b> (“No expiration” is easiest). Leave only the <b>gist</b> box ticked, then tap <b>Generate token</b> at the bottom.</li>
+        <li>Copy the token (it starts with <code>ghp_</code>) and paste it here.</li>
+      </ol>
+      <label class="field"><span>GitHub token</span><input class="input" id="syTok" type="password" autocomplete="off" placeholder="ghp_…" spellcheck="false"></label>
+      <div class="acts"><button class="btn primary" id="syGo">${icon('sync')} Turn on sync</button></div>
+      <p class="mute small">On your other device, open Settings → Sync and paste the same token (or make a second one the same way). Keep the token private: it can read and write your gists.</p>`}
+    <p class="mute small">Book files (PDFs, EPUBs…) are too big to sync. Their bookmarks and progress sync, and you attach the file once on each device.</p>`, s => {
+    const go = $('#syGo', s); if (go) go.onclick = () => connectSync($('#syTok', s).value.trim(), go);
+    const now = $('#syNow', s); if (now) now.onclick = async () => { now.disabled = true; $('#syncStatus', s).innerHTML = syncStatusHTML().replace(/synced [^·<]*/, 'syncing…'); await syncNow({ report: true }); now.disabled = false; };
+    const off = $('#syOff', s); if (off) off.onclick = async () => {
+      if (!await confirmSheet('Turn off sync on this device?', 'Your data stays on this device and in your GitHub gist. Other devices keep syncing.', 'Turn off')) return;
+      SY.cfg = { dev: SY.cfg.dev, devName: SY.cfg.devName }; SY.err = ''; await saveSyncCfg(); toast('Sync turned off on this device');
+    };
+  });
+}
+async function connectSync(token, btn) {
+  if (!/^(gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}$/.test(token)) { toast('That doesn’t look like a GitHub token. It starts with ghp_'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
+  try {
+    const me = await gh('/user', {}, token);
+    let gist = null;
+    for (let page = 1; page <= 5 && !gist; page++) {
+      const list = await gh(`/gists?per_page=100&page=${page}`, {}, token);
+      gist = list.find(g => g.files && g.files[SYNC_FILE]);
+      if (list.length < 100) break;
+    }
+    if (!gist) gist = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Chess Shelf sync data (used by the Chess Shelf app)', public: false, files: { [SYNC_FILE]: { content: JSON.stringify({ app: 'chess-shelf-sync', v: 1, books: [], games: [], tasks: [], settings: {}, activity: {}, devices: {} }) } } }) }, token);
+    const same = SY.cfg && SY.cfg.gistId === gist.id;
+    SY.cfg = Object.assign({ dev: uid(), devName: devName() }, SY.cfg || {}, { token, gistId: gist.id, login: me.login });
+    if (!same) { SY.cfg.base = {}; SY.cfg.others = {}; }
+    await saveSyncCfg();
+    closeSheet();
+    toast('Connected. Syncing…');
+    const ok = await syncNow({ quiet: true });
+    toast(ok ? 'Sync is on. Your progress is saved to GitHub.' : SY.err);
+  } catch (e) {
+    toast(e.status === 401 ? 'GitHub didn’t accept that token. Check you copied all of it.' : e.status === 403 ? 'That token is missing the “gist” permission.' : 'Couldn’t reach GitHub. Sync works in the installed app or in Chrome, not inside Claude’s preview.');
+    if (btn) { btn.disabled = false; btn.textContent = 'Turn on sync'; }
+  }
+}
+async function bootSync() {
+  try { SY.cfg = (await DB.get('kv', 'sync')) || null; } catch (e) { SY.cfg = null; }
+  if (!SY.cfg) { SY.cfg = { dev: uid(), devName: devName() }; saveSyncCfg(); }
+  // any saved change schedules a sync
+  for (const fn of ['put', 'del']) {
+    const orig = DB[fn].bind(DB);
+    DB[fn] = async (store, ...a) => { const r = await orig(store, ...a); if (store !== 'files' && !(store === 'kv' && a[a.length - 1] === 'sync') && !SY.quiet) scheduleSync(); return r; };
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!syncOn()) return;
+    if (document.hidden) { if (SY.dirty) syncNow({ quiet: true }); }
+    else if (Date.now() - (SY.cfg.last || 0) > 30000) syncNow({ quiet: true });
+  });
+  addEventListener('online', () => { if (syncOn()) syncNow({ quiet: true }); });
+  setInterval(() => { if (syncOn() && !document.hidden) syncNow({ quiet: true }); }, 5 * 60 * 1000);
+  if (syncOn()) syncNow({ quiet: true });
+}
+
+window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC };
 start();
 })();

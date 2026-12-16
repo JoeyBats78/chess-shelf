@@ -1,8 +1,9 @@
 // Chess Shelf offline cache. Bump VERSION when you change any file.
-const VERSION = 'chess-shelf-v3';
+const VERSION = 'chess-shelf-v6';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'board.js', 'engine.js', 'data.js', 'pieces.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/chess.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
-  'vendor/stockfish.js', 'vendor/stockfish.wasm'];
+  'vendor/stockfish.js', 'vendor/stockfish.wasm',
+  'pieces/merida.css', 'pieces/chessnut.css', 'pieces/fantasy.css', 'pieces/celtic.css', 'pieces/spatial.css', 'pieces/papercut.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

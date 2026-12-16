@@ -15,3 +15,16 @@ Game analysis uses Stockfish 19 (single-threaded "lite" WebAssembly build from s
 in `vendor/stockfish.js` and `vendor/stockfish.wasm`. Stockfish is free software under the GNU GPL v3:
 see `vendor/STOCKFISH-COPYING.txt`. Source: https://github.com/official-stockfish/Stockfish and
 https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app loads the same build from jsDelivr.
+
+## Look, notes and chess.com
+
+- **Look and sound** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; synthesised move sounds (no audio files).
+- **Notes and highlights**: select text in a PDF, EPUB, HTML, DOCX or text book to highlight it in one of four colours or attach a note. The Notes button in the reader lists every note and jumps to it; you can also add a note to a whole page (works for CBZ scans too). Notes are saved with the book, so they are included in backups and sync.
+- **chess.com**: add your username in Settings. Your rating keeps the graduation bar up to date (confetti when you move up a band) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
+- **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
+- **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
+
+### Piece set licences
+
+Files in `pieces/` hold SVG piece sets from the lichess.org collection:
+Classic (cburnett, CC BY-SA 3.0, in `pieces.css`), Merida (Armando Hernandez Marroquin, GPLv2+), Chessnut (Alexis Luengas, Apache 2.0), Fantasy, Celtic and Spatial (Maurizio Monge, MIT), Papercut (Nikolay Anzarov, CC BY 4.0).
