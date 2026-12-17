@@ -1975,12 +1975,11 @@ function drawGM() {
   const who = label ? (label.black ? 'Black' : 'White') : '';
   const fb = GM.fb;
   el.innerHTML = `<div class="gm">
-    <div class="gm-top"><span class="gm-ic">${icon('target')}</span><b class="grow">Guess the move</b><span class="gm-score" aria-label="Score">${n ? pct + '%' : '–'}<small>${n ? ` · ${n} move${n > 1 ? 's' : ''}` : ''}</small></span><button class="btn sm ghost" id="gmExit">${GM.done ? 'Done' : 'Stop'}</button></div>
-    ${fb ? `<div class="gm-fb gm-${fb.cls}">${fb.pts != null ? `<b class="gm-pts">+${fb.pts}</b>` : ''}${esc(fb.text)}</div>` : ''}
-    ${GM.done ? `<div class="gm-acts"><button class="btn primary" id="gmAgain">${icon('target')} Try again</button></div>`
-      : mine ? `<div class="gm-prompt">${GM.busy ? 'Thinking…' : `Your move: what did <b>${who}</b> play on move ${label.n}?`}</div>
-        <div class="gm-acts"><button class="btn sm" id="gmHint" ${GM.busy || GM.hint ? 'disabled' : ''}>Hint</button><button class="btn sm ghost" id="gmShow" ${GM.busy ? 'disabled' : ''}>Show the move</button></div>`
-      : `<div class="gm-prompt mute">${who} replies…</div>`}
+    <div class="gm-top"><span class="gm-ic">${icon('target')}</span><b class="grow">${n ? 'Score' : 'Guess the move'}</b><span class="gm-score" aria-label="Score">${n ? pct + '%' : '–'}<small>${n ? ` · ${n} move${n > 1 ? 's' : ''}` : ''}</small></span><button class="btn sm ghost" id="gmExit">${GM.done ? 'Done' : 'Stop'}</button></div>
+    <div class="gm-fb gm-${fb ? fb.cls : 'idle'}">${fb && fb.pts != null ? `<b class="gm-pts">+${fb.pts}</b>` : ''}${esc(fb ? fb.text : 'Play the move you think was played in the game.')}</div>
+    <div class="gm-prompt${mine ? '' : ' mute'}">${GM.done ? 'Want another go?' : mine ? (GM.busy ? 'Thinking…' : `Your move: what did <b>${who}</b> play on move ${label.n}?`) : `${who} replies…`}</div>
+    <div class="gm-acts">${GM.done ? `<button class="btn sm primary" id="gmAgain">${icon('target')} Try again</button>`
+      : `<button class="btn sm" id="gmHint" ${!mine || GM.busy || GM.hint ? 'disabled' : ''}>Hint</button><button class="btn sm ghost" id="gmShow" ${!mine || GM.busy ? 'disabled' : ''}>Show the move</button>`}</div>
   </div>`;
   $('#gmExit', el).onclick = exitGuess;
   const a = $('#gmAgain', el); if (a) a.onclick = () => { const s = GM.side, f = GM.from; exitGuess(); startGuess(s, f); };
@@ -2069,7 +2068,9 @@ function drawEval(bd) {
     $('.eng-d', el).textContent = over || (AN.running ? 'Reviewing…' : !E.state.ready ? 'Starting Stockfish…' : live ? `Depth ${live.depth}` : 'Thinking…');
     $$('[data-pv]', el).forEach((b, k) => {
       const l = lines[k], has = l && l.pv && l.pv.length;
-      b.hidden = !has && (!!over || (k === 1 && !!top && !live));
+      // keep the slot (no layout change) so the board below never moves between moves
+      const gone = !has && (!!over || (k === 1 && !!top && !live));
+      b.classList.toggle('gone', gone); b.setAttribute('aria-hidden', String(gone)); b.tabIndex = gone ? -1 : 0;
       b.classList.toggle('ph', !has);
       const ev = $('.ev', b), sp = $('span', b);
       ev.textContent = has ? E.fmt(l) : '…'; ev.className = 'ev' + (has ? (E.cpOf(l) >= 0 ? ' w' : ' b') : '');
