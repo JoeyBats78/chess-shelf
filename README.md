@@ -24,6 +24,10 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 - **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
 - **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
 
+## Reading with the board
+
+- **Floating board**: in the reader, the Board button opens the board in its own window over the book. Drag its top bar to move it, drag the corner to resize it (or use the arrow keys on the corner), and tap the sliders button to tuck away the controls and move list (small previous/next arrows stay in the top bar). Its place and size are remembered on each device.
+
 ### Piece set licences
 
 Files in `pieces/` hold SVG piece sets from the lichess.org collection:

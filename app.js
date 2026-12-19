@@ -37,7 +37,7 @@ const P = {
   keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',
   grid: '<path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/>',
-  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
   play: '<path d="M7 4l13 8-13 8z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -1146,6 +1146,7 @@ function renderFound() {
     if (g.type === 'frag') return `<button class="gchip${fitsBoard(g) ? ' found' : ''}" data-g="${i}">${icon('fwd')}${fitsBoard(g) ? 'Continue ' : ''}${esc(g.label)} …</button>`;
     return `<button class="gchip" data-g="${i}">${icon('grid')}Position ${esc(g.fen.split(' ')[0].slice(0, 14))}…</button>`;
   }).join('');
+  if (R.boardOpen && !$('#reader').hidden) requestAnimationFrame(() => fbPlace());
 }
 function onFoundClick(e) {
   const b = e.target.closest('[data-g]'); if (!b) return;
@@ -1173,18 +1174,107 @@ function onFoundClick(e) {
 }
 
 /* ----- board panel inside the reader ----- */
+/* ---------- floating reader board: move it, resize it, tuck its controls away ---------- */
+const FB_MIN = 150;
+function fbState() { return Object.assign({ w: 0, x: null, y: null, ctrl: true }, S.settings.rdFloat || {}); }
+// the free part of the reader: below its top bar, above the found-games chips and the page bar
+function fbArea() {
+  const top = $('#reader .rd-top').getBoundingClientRect().bottom + 4;
+  const edge = el => el && el.offsetHeight ? el.getBoundingClientRect().top : Infinity;
+  const bottom = Math.min(edge($('#rdGames')), edge($('#rdBottom')), window.innerHeight) - 4;
+  return { top, bottom: Math.max(bottom, top + 120) };
+}
+function fbMaxW() { const a = fbArea(); return Math.max(FB_MIN, Math.min(window.innerWidth - 8, a.bottom - a.top - 46)); }
+// put the panel where the state says, kept inside the free area
+function fbPlace(save) {
+  const host = $('#rdBoard'); if (!host || host.hidden) return;
+  const st = fbState(), A = fbArea();
+  if (!st.w) st.w = Math.round(Math.min(window.innerWidth * 0.75, 360, fbMaxW()));
+  // the size you chose is kept; a smaller screen only shows it smaller
+  const w = Math.round(Math.max(FB_MIN, Math.min(st.w, fbMaxW())));
+  host.style.setProperty('--fbw', w + 'px');
+  host.style.maxHeight = (A.bottom - A.top) + 'px';
+  host.classList.toggle('min', !st.ctrl);
+  const r = host.getBoundingClientRect(), vw = window.innerWidth;
+  if (st.x == null || st.y == null) { st.x = Math.round(vw - r.width - 8); st.y = Math.round(A.bottom - r.height); }
+  const x = Math.round(Math.max(4, Math.min(st.x, vw - r.width - 4)));
+  const y = Math.round(Math.max(A.top, Math.min(st.y, A.bottom - r.height)));
+  host.style.left = x + 'px'; host.style.top = y + 'px';
+  const b = $('[data-fb=ctrl]', host);
+  if (b) { b.setAttribute('aria-pressed', String(!st.ctrl)); b.setAttribute('aria-label', st.ctrl ? 'Hide board controls' : 'Show board controls'); b.title = st.ctrl ? 'Hide controls' : 'Show controls'; }
+  if (save) { st.x = x; st.y = y; st.w = w; }
+  S.settings.rdFloat = st;
+  if (save) saveSettings();
+}
+function fbPointer(el, onMove) {
+  el.addEventListener('pointerdown', e => {
+    if (e.button > 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    const st = fbState(), r = $('#rdBoard').getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    if (el.setPointerCapture) try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    $('#rdBoard').classList.add('moving');
+    const mv = ev => onMove(st, r, ev.clientX - x0, ev.clientY - y0);
+    const up = () => {
+      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+      $('#rdBoard').classList.remove('moving'); fbPlace(true);
+    };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+function buildFloat(host) {
+  host.innerHTML = `<div class="fb-head" title="Drag to move">
+      <span class="fb-grip" aria-hidden="true"><i></i><i></i><i></i></span>
+      <button class="fb-b fb-step" data-fb="prev" aria-label="Previous move">${icon('back')}</button>
+      <button class="fb-b fb-step" data-fb="next" aria-label="Next move">${icon('fwd')}</button>
+      <span class="grow"></span>
+      <button class="fb-b" data-fb="ctrl" aria-pressed="false" aria-label="Hide board controls">${icon('sliders')}</button>
+      <button class="fb-b" data-fb="expand" aria-label="Full-screen board" title="Full screen">${icon('expand')}</button>
+      <button class="fb-b" data-fb="close" aria-label="Close board" title="Close">${icon('close')}</button>
+    </div>
+    <div class="fb-body"></div>
+    <div class="fb-rs" role="slider" tabindex="0" aria-label="Board size" title="Drag to resize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 5L5 14M14 10l-4 4"/></svg></div>`;
+  const head = $('.fb-head', host), rs = $('.fb-rs', host);
+  fbPointer(head, (st, r, dx, dy) => {
+    st.x = r.left + dx; st.y = r.top + dy;
+    S.settings.rdFloat = st;
+    const A = fbArea();
+    host.style.left = Math.max(4, Math.min(st.x, window.innerWidth - r.width - 4)) + 'px';
+    host.style.top = Math.max(A.top, Math.min(st.y, A.bottom - r.height)) + 'px';
+  });
+  fbPointer(rs, (st, r, dx, dy) => {
+    const d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    st.w = Math.round(Math.max(FB_MIN, Math.min(r.width + d, fbMaxW(), window.innerWidth - r.left - 4)));
+    S.settings.rdFloat = st;
+    host.style.setProperty('--fbw', st.w + 'px');
+  });
+  rs.addEventListener('keydown', e => {
+    const k = { ArrowRight: 20, ArrowUp: 20, ArrowLeft: -20, ArrowDown: -20 }[e.key]; if (!k) return;
+    e.preventDefault(); e.stopPropagation();
+    const st = fbState(); st.w = (st.w || 300) + k; S.settings.rdFloat = st; fbPlace(true);
+  });
+  head.addEventListener('click', e => {
+    const b = e.target.closest('[data-fb]'); if (!b) return;
+    const a = b.dataset.fb, bd = R.board;
+    if (a === 'ctrl') { const st = fbState(); st.ctrl = !st.ctrl; S.settings.rdFloat = st; fbPlace(true); }
+    else if (a === 'close') setBoardOpen(false);
+    else if (a === 'expand') openBoardView(bd.state(), { fromReader: true });
+    else if (a === 'prev') bd.go(bd.ply - 1);
+    else if (a === 'next') bd.go(bd.ply + 1, true);
+  });
+  return $('.fb-body', host);
+}
 function ensureBoard() {
   if (R.board) return R.board;
   const host = $('#rdBoard');
+  const body = buildFloat(host);
   const div = document.createElement('div');
-  host.appendChild(div);
+  body.appendChild(div);
   R.board = new K.BoardUI(div, {
     footer: `<div class="bar-actions">
       <button class="btn sm" data-ba="type">${icon('keys')} Type moves</button>
-      <button class="btn sm" data-ba="fen">${icon('grid')} Set up board</button>
+      <button class="btn sm" data-ba="fen">${icon('grid')} Set up</button>
       <button class="btn sm" data-ba="new">${icon('plus')} New</button>
-      <button class="btn sm" data-ba="save">${icon('save')} Save</button>
-      <button class="btn sm" data-ba="expand">${icon('expand')} Full screen</button></div>`,
+      <button class="btn sm" data-ba="save">${icon('save')} Save</button></div>`,
     onChange: () => { renderFound(); },
     onMore: () => boardMoreSheet()
   });
@@ -1195,7 +1285,6 @@ function ensureBoard() {
     else if (a === 'fen') fenSheet(bd);
     else if (a === 'new') { bd.load({ meta: { src: { bookId: R.book.id, pos: Object.assign({}, R.book.pos) } } }); toast('Fresh board'); }
     else if (a === 'save') saveBoardGame(bd);
-    else if (a === 'expand') openBoardView(bd.state(), { fromReader: true });
   });
   const saved = R.book && R.book.board;
   if (saved) { try { R.board.restore(saved); } catch (e) { /* ignore */ } }
@@ -1204,25 +1293,26 @@ function ensureBoard() {
 function boardMoreSheet() {
   const acts = [['type', 'keys', 'Type or paste moves'], ['fen', 'grid', 'Set up the board (place pieces)'], ['save', 'save', 'Save to Games'], ['new', 'plus', 'New empty board'], ['expand', 'expand', 'Full-screen board']];
   openSheet(`<h3>Board</h3><div class="toc">${acts.map(([a, i, l]) => `<button data-sa="${a}"><span class="row">${icon(i)} ${l}</span></button>`).join('')}</div>`, s => {
-    $$('[data-sa]', s).forEach(b => b.onclick = () => { closeSheet(); const t = $(`#rdBoard [data-ba="${b.dataset.sa}"]`); if (t) t.click(); });
+    $$('[data-sa]', s).forEach(b => b.onclick = () => {
+      closeSheet(); const a = b.dataset.sa, bd = R.board;
+      if (a === 'expand') openBoardView(bd.state(), { fromReader: true });
+      else { const t = $(`#rdBoard [data-ba="${a}"]`); if (t) t.click(); }
+    });
   });
 }
 function loadIntoPanel(g) { ensureBoard().load(g); renderFound(); }
 function setBoardOpen(on) {
   R.boardOpen = on;
-  if (on) {
-    ensureBoard();
-  }
+  if (on) ensureBoard();
   $('#rdBoard').hidden = !on;
   const btn = $('#rdBoardBtn');
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', on);
-  btn.querySelector('span').textContent = on ? 'Book' : 'Board';
   btn.setAttribute('aria-label', on ? 'Hide chessboard' : 'Show chessboard');
-  if (on && R.board) R.board.render();
+  if (on && R.board) { R.board.render(); fbPlace(); }
   renderFound();
-  if (isPaged() && R.kind === 'pdf' && R.book) { clearTimeout(R.rz); R.rz = setTimeout(() => goPage(R.page), 60); }
 }
+window.addEventListener('resize', () => { if (!$('#reader').hidden && R.boardOpen) fbPlace(); });
 function saveBoardToBook() {
   if (R.board && R.book) { R.book.board = R.board.state(); saveBook(R.book); }
 }
