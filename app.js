@@ -37,13 +37,13 @@ const P = {
   keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',
   grid: '<path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/>',
-  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', engine: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M7 13h10"/><path d="M9.5 16.5h5" opacity=".6"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
   play: '<path d="M7 4l13 8-13 8z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 function paintIcons(root = document) {
   $$('i[data-icon]', root).forEach(i => { if (!i.firstChild) i.innerHTML = icon(i.dataset.icon); });
-  const map = { btnSettings: 'gear', rdBack: 'back', rdTheme: 'sun', rdToc: 'toc', rdNotes: 'note', rdPrev: 'back', rdNext: 'fwd', rdZoomOut: 'zout', rdZoomIn: 'zin', bvBack: 'back', bvMenu: 'more' };
+  const map = { rdBack: 'back', rdTheme: 'sun', rdToc: 'toc', rdNotes: 'note', rdPrev: 'back', rdNext: 'fwd', rdZoomOut: 'zout', rdZoomIn: 'zin', bvBack: 'back', bvMenu: 'more' };
   for (const id in map) { const el = document.getElementById(id); if (el && !el.firstChild) el.innerHTML = icon(map[id]); }
 }
 
@@ -220,13 +220,12 @@ function totalSecs(d) { if (!d) return 0; let t = 0; for (const k in CATS) t += 
 function renderHome() {
   const st = S.settings;
   const done = S.books.filter(b => b.done).length;
-  const reading = S.books.filter(b => bookState(b) === 'reading');
   let all = 0; for (const d in S.activity) all += totalSecs(S.activity[d]);
-  const tab = st.homeTab || 'plan';
+  const tab = st.homeTab === 'activity' ? 'activity' : 'plan';
   const v = $('#view');
   v.innerHTML = `${gradHTML()}
   <div class="profile">
-    <button class="av-btn" id="homeAv" aria-label="Change profile picture">${avatarHTML(st.avatar)}<span class="av-edit" aria-hidden="true">${icon('camera')}</span></button>
+    <div class="av-btn" id="homeAv">${avatarHTML(st.avatar)}</div>
     <div class="grow"><h1>${esc(st.name || 'Player')}</h1><div class="band">${esc(st.band)}${st.rating != null ? ` · <span class="small">rated ${esc(st.rating)}</span>` : ''}</div></div>
     <button class="icon-btn" id="homeGear" aria-label="Profile and settings">${icon('gear')}</button>
   </div>
@@ -236,49 +235,16 @@ function renderHome() {
     <div class="stat"><b>${fmtMin(all)}</b><span>Time studied</span></div>
   </div>
   <div class="pills" role="tablist">
-    ${[['daily', 'Daily'], ['activity', 'Activity'], ['plan', 'Training plan']].map(([k, l]) => `<button class="pill${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-ht="${k}">${l}</button>`).join('')}
+    ${[['plan', 'Training plan'], ['activity', 'Activity']].map(([k, l]) => `<button class="pill${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-ht="${k}">${l}</button>`).join('')}
   </div>
   <div id="homeBody" style="margin-top:12px"></div>`;
   $('#homeGear').onclick = openSettings;
-  $('#homeAv').onclick = () => avatarSheet(false);
   $('#gradBar').onclick = ratingSheet;
   $$('[data-ht]', v).forEach(b => b.onclick = () => { st.homeTab = b.dataset.ht; saveSettings(); renderHome(); });
   const body = $('#homeBody');
-  if (tab === 'daily') body.innerHTML = dailyHTML(reading);
-  else if (tab === 'activity') { body.innerHTML = activityHTML(); drawHeat(); }
+  if (tab === 'activity') { body.innerHTML = activityHTML(); drawHeat(); }
   else body.innerHTML = planHTML(st.band);
   bindHome(body);
-}
-function ringHTML(p, label, color) {
-  return `<div class="ring" style="--p:${clamp(p, 0, 100)};--c:${color || 'var(--gold)'}"><span>${esc(label)}</span></div>`;
-}
-function dailyHTML(reading) {
-  const st = S.settings, today = todayAct(), t = totalSecs(today);
-  const goal = (st.goal || 30) * 60;
-  const list = reading.slice().sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
-  const tasks = list.map(b => {
-    const sec = (today.books && today.books[b.id]) || 0;
-    const pos = b.total ? (b.format === 'epub' || b.format === 'html' || b.format === 'md' ? `Chapter ${(b.pos && b.pos.ch || 0) + 1} / ${b.total}` : `${(b.pos && b.pos.page) || 1} / ${b.total} pages`) : pctLabel(b) + ' read';
-    return `<div class="task"><button class="task-btn" data-open="${esc(b.id)}"><div class="t-main">
-      <span class="chip cat-${esc(b.category)}">${esc(CATS[b.category] || 'Other')}</span>
-      <h4>${esc(b.title)}</h4>
-      <div class="bar"><b style="width:${b.progress}%"></b></div><div class="meta">${esc(pos)} · ${esc(pctLabel(b))}</div></div>
-      ${ringHTML(sec / 60 / Math.max(1, st.goal) * 100 * 2, fmtMin(sec), 'var(--blue)')}</button></div>`;
-  }).join('');
-  return `<div class="card">
-    <div class="goal"><div><small>Work goal</small>Every day: ${esc(st.goal)} minutes</div><button class="icon-btn" id="goalGear" aria-label="Change daily goal">${icon('gear')}</button></div>
-    <div class="today"><b class="grow">Today · ${fmtMin(t)} of ${st.goal}m</b>${ringHTML(t / goal * 100, fmtMin(t), t >= goal ? 'var(--green)' : 'var(--gold)')}</div>
-    ${tasks || `<div class="empty"><b>Nothing in progress</b>Open a book from your shelf and it shows up here with today's reading time.<div style="margin-top:12px"><a class="btn primary" href="#shelf">${icon('shelf')} Go to shelf</a></div></div>`}
-  </div>
-  ${S.tasks.some(t => !t.completed) ? `<h2>My custom tasks</h2><div class="card" style="padding-top:0;padding-bottom:0">${S.tasks.filter(t => !t.completed).map(customRow).join('')}</div>` : ''}
-  ${nextUpHTML()}`;
-}
-function nextUpHTML() {
-  const band = window.REC_BANDS.find(b => b.band === S.settings.band);
-  if (!band) return '';
-  const items = ['main', 'tactics', 'endgames'].flatMap(c => band[c].map(r => ({ r, c }))).filter(({ r }) => { const b = shelfFor(recKey(r[0], r[1])); return !b || !b.done; }).slice(0, 3);
-  if (!items.length) return `<div class="card" style="margin-top:12px"><b>Every book for ${esc(band.band)} is complete.</b> <span class="mute">Move up a band in settings.</span></div>`;
-  return `<h2>Up next for ${esc(band.band)}</h2><div class="rec-list">${items.map(({ r, c }) => recRow(r, c)).join('')}</div>`;
 }
 function activityHTML() {
   const cats = [['main', 'Main'], ['tactics', 'Tactics'], ['endgames', 'Endgames'], ['openings', 'Openings'], ['other', 'Other books'], ['games', 'Games + analysis']];
@@ -350,7 +316,6 @@ function planTask(r, cat) {
     ${!b ? '<div class="meta" style="color:var(--dim)">Not on your shelf yet</div>' : ''}</div></button></div>`;
 }
 function bindHome(body) {
-  const g = $('#goalGear', body); if (g) g.onclick = openSettings;
   $$('[data-open]', body).forEach(b => b.onclick = () => { const bk = S.books.find(x => x.id === b.dataset.open); if (bk && bk.fileId) openReader(bk.id); else if (bk) openBookSheet(bk.id); });
   bindRecButtons(body);
   const sc = $('#singleColor', body); if (sc) sc.onchange = () => { S.settings.single = sc.checked; saveSettings(); renderHome(); };
@@ -381,7 +346,6 @@ async function openSettings() {
     <label class="field"><span>Your name</span><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>
     <label class="field"><span>chess.com rating</span><input class="input" id="setRating" type="number" inputmode="numeric" min="0" max="3500" value="${st.rating ?? ''}" placeholder="Sets your band automatically"></label>
     <label class="field"><span>Rating band</span><select class="input" id="setBand">${BANDS.map(b => `<option ${b === st.band ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
-    <label class="field"><span>Daily study goal</span><select class="input" id="setGoal">${[10, 15, 20, 30, 45, 60, 90, 120].map(m => `<option value="${m}" ${m === +st.goal ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label>
     <div class="acts"><button class="btn primary" id="setSave">Save</button></div>
     <h3 style="margin-top:22px;font-size:18px">chess.com account</h3>
     <div class="set-av"><span class="sync-ic">${icon('link')}</span><div class="grow small" id="setCcSt">${await ccStatusHTML()}</div><div class="set-btns">${st.ccUser ? '<button class="btn sm ghost" id="setCcNow">Check now</button>' : ''}<button class="btn sm" id="setCc">${st.ccUser ? 'Edit' : 'Connect'}</button></div></div>
@@ -401,7 +365,7 @@ async function openSettings() {
     $('#setSave', s).onclick = () => {
       const rv = $('#setRating', s).value.trim();
       if (rv !== '' && (isNaN(+rv) || +rv < 0 || +rv > 3500)) { toast('Enter a rating from 0 to 3500'); return; }
-      st.name = $('#setName', s).value.trim() || 'Player'; st.goal = +$('#setGoal', s).value;
+      st.name = $('#setName', s).value.trim() || 'Player';
       const ratingChanged = rv !== '' && +rv !== st.rating, pickedBand = $('#setBand', s).value;
       if (rv === '') st.rating = null;
       closeSheet();
@@ -721,6 +685,7 @@ function cleanupReader() {
   R.epub = null; R.zipImgs = null; R.htmlDoc = null;
 }
 function closeReader() {
+  rdEngStop();
   saveBoardToBook(); hideHlBar();
   $('#reader').hidden = true; clearTimeout(scrollT); R.token++; cleanupReader(); R.book = null; lockScroll(); rerender();
 }
@@ -1228,6 +1193,7 @@ function buildFloat(host) {
       <button class="fb-b fb-step" data-fb="next" aria-label="Next move">${icon('fwd')}</button>
       <span class="grow"></span>
       <button class="fb-b" data-fb="ctrl" aria-pressed="false" aria-label="Hide board controls">${icon('sliders')}</button>
+      <button class="fb-b" data-fb="eng" aria-pressed="false" aria-label="Show Stockfish" title="Stockfish">${icon('engine')}</button>
       <button class="fb-b" data-fb="scan" aria-label="Scan a board diagram" title="Scan a diagram">${icon('camera')}</button>
       <button class="fb-b" data-fb="expand" aria-label="Full-screen board" title="Full screen">${icon('expand')}</button>
       <button class="fb-b" data-fb="close" aria-label="Close board" title="Close">${icon('close')}</button>
@@ -1260,6 +1226,7 @@ function buildFloat(host) {
     else if (a === 'close') setBoardOpen(false);
     else if (a === 'expand') openBoardView(bd.state(), { fromReader: true });
     else if (a === 'scan') scanSheet(bd);
+    else if (a === 'eng') { S.settings.rdEngine = !S.settings.rdEngine; saveSettings(); rdEngSync(); }
     else if (a === 'prev') bd.go(bd.ply - 1);
     else if (a === 'next') bd.go(bd.ply + 1, true);
   });
@@ -1269,6 +1236,8 @@ function ensureBoard() {
   if (R.board) return R.board;
   const host = $('#rdBoard');
   const body = buildFloat(host);
+  body.insertAdjacentHTML('beforeend', `<div class="fb-eng" id="rdEng" hidden><div class="ebar idle" role="img" aria-label="Evaluation pending"><div class="ebar-w" style="width:50%"></div><span class="ebar-v"></span></div>
+    <button class="eng-line ph" id="rdEngLine" aria-label="Play Stockfish's best move"><b class="ev">…</b><span></span></button></div>`);
   const div = document.createElement('div');
   body.appendChild(div);
   R.board = new K.BoardUI(div, {
@@ -1279,8 +1248,10 @@ function ensureBoard() {
       <button class="btn sm" data-ba="new">${icon('plus')} New</button>
       <button class="btn sm" data-ba="save">${icon('save')} Save</button></div>`,
     onChange: () => { renderFound(); },
+    onPos: () => rdEngPos(),
     onMore: () => boardMoreSheet()
   });
+  $('#rdEngLine', body).onclick = () => { const l = RE.res && RE.res.fen === R.board.curFen() && RE.res.lines[0]; if (l && l.pv && l.pv[0]) R.board.playUci(l.pv[0]); };
   div.addEventListener('click', e => {
     const b = e.target.closest('[data-ba]'); if (!b) return;
     const a = b.dataset.ba, bd = R.board;
@@ -1315,6 +1286,56 @@ function setBoardOpen(on) {
   btn.setAttribute('aria-label', on ? 'Hide chessboard' : 'Show chessboard');
   if (on && R.board) { R.board.render(); fbPlace(); }
   renderFound();
+  rdEngSync();
+}
+/* Stockfish on the floating board: one best line and an evaluation bar, switched from the board's top bar */
+const RE = { t: 0, fen: '', res: null };
+const rdEngOn = () => !!S.settings.rdEngine && R.boardOpen && !!R.board && !$('#reader').hidden && $('#boardView').hidden;
+function rdEngSync() {
+  const host = $('#rdBoard'); if (!host || !R.board) return;
+  const on = !!S.settings.rdEngine, b = $('[data-fb=eng]', host), el = $('#rdEng', host);
+  if (b) { b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Hide Stockfish' : 'Show Stockfish'); b.title = on ? 'Hide Stockfish' : 'Show Stockfish'; }
+  if (el) el.hidden = !on;
+  if (!rdEngOn()) { rdEngStop(); if (!on) R.board.setArrows([]); return; }
+  RE.fen = ''; rdEngPos();
+  if (R.boardOpen) fbPlace();
+}
+function rdEngStop() { clearTimeout(RE.t); if (RE.fen && EV()) EV().stop(); RE.fen = ''; }
+function rdEngPos() {
+  if (!rdEngOn()) return;
+  const bd = R.board, fen = bd.curFen(), E = EV();
+  rdEngDraw();
+  if (!E || E.state.failed || RE.fen === fen) return;
+  clearTimeout(RE.t);
+  RE.t = setTimeout(async () => {
+    if (!rdEngOn() || bd !== R.board || bd.curFen() !== fen) return;
+    if (!E.state.ready) { try { await E.start(); } catch (e) { rdEngDraw(); return; } if (!rdEngOn() || bd.curFen() !== fen) return; }
+    RE.fen = fen; RE.res = null; rdEngDraw();
+    const mine = r => RE.fen === fen && bd === R.board && rdEngOn();
+    E.analyse(fen, { depth: E.state.slow ? 12 : 16, multipv: 1, onInfo: r => { if (mine()) { RE.res = Object.assign({ fen }, r); rdEngDraw(); } } })
+      .then(r => { if (mine() && !r.cancelled) { RE.res = Object.assign({ fen }, r); rdEngDraw(); } })
+      .catch(() => rdEngDraw());
+  }, 160);
+}
+function rdEngDraw() {
+  const el = $('#rdEng'), E = EV(); if (!el || el.hidden || !R.board || !E) return;
+  const fen = R.board.curFen();
+  let fin = null;
+  try { const c = new Chess(fen); if (c.in_checkmate()) fin = { mated: c.turn(), cp: null, mate: null, pv: [] }; else if (c.in_draw() || c.in_stalemate()) fin = { cp: 0, mate: null, pv: [] }; } catch (e) { /* */ }
+  const live = RE.res && RE.res.fen === fen ? RE.res : null;
+  const top = fin || (live && live.lines[0]) || null;
+  const bar = $('.ebar', el), v = $('.ebar-v', el), line = $('#rdEngLine', el);
+  bar.classList.toggle('idle', !top);
+  const wp = top ? E.winPct(top) : 50;
+  $('.ebar-w', bar).style.width = wp.toFixed(1) + '%';
+  v.textContent = top ? E.fmt(top) : ''; v.className = 'ebar-v ' + (wp >= 50 ? 'r' : 'l');
+  bar.setAttribute('aria-label', top ? 'Evaluation ' + E.fmt(top) : 'Evaluation pending');
+  const has = top && top.pv && top.pv.length;
+  line.classList.toggle('ph', !has);
+  $('.ev', line).textContent = has ? E.fmt(top) : fin ? (fin.mated ? 'Mate' : 'Draw') : '…';
+  $('.ev', line).className = 'ev' + (has ? (E.cpOf(top) >= 0 ? ' w' : ' b') : '');
+  $('span', line).textContent = has ? pvText(fen, top.pv, 8) : fin ? (fin.mated ? 'Checkmate' : 'Draw') : E.state.failed ? "Stockfish couldn't start in this browser." : !E.state.ready ? 'Starting Stockfish…' : 'Thinking…';
+  R.board.setArrows(has ? [{ from: top.pv[0].slice(0, 2), to: top.pv[0].slice(2, 4), color: '#4c94f0', opacity: .85, w: .17 }] : []);
 }
 window.addEventListener('resize', () => { if (!$('#reader').hidden && R.boardOpen) fbPlace(); });
 function saveBoardToBook() {
@@ -1751,7 +1772,7 @@ function customRow(t) {
   return `<div class="task">
     <button class="check${t.completed ? ' on' : ''}" data-tdone="${esc(t.id)}" aria-pressed="${!!t.completed}" aria-label="${t.completed ? 'Mark not completed' : 'Mark completed'}: ${esc(t.name)}">${t.completed ? icon('check') : ''}</button>
     <button class="task-btn" data-tedit="${esc(t.id)}"><div class="t-main"><span class="chip cat-${esc(t.cat)}">${esc(TCATS[t.cat] || 'Custom')}</span><h4>${esc(t.name)}</h4>
-      <div class="bar"><b style="width:${pct}%;background:var(--${t.completed ? 'gold' : 'blue'})"></b></div><div class="meta">${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}${t.note ? ' · ' + esc(t.note) : ''}</div></div></button>
+      <div class="bar"><b style="width:${pct}%;background:var(--${t.completed ? 'gold' : 'blue'})"></b></div><div class="meta">${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}${t.note ? ' · ' + esc(t.note) : ''}</div>${t.target ? `<div class="tk-target${t.best >= t.target ? ' hit' : ''}">${icon('target')} Target score ${fmtN(t.target)} · best ${t.best != null ? fmtN(t.best) : '–'}${t.best >= t.target ? ' · reached' : ''}</div>` : ''}</div></button>
     <button class="icon-btn" data-tlog="${esc(t.id)}" aria-label="Log progress on ${esc(t.name)}">${icon('plus')}</button></div>`;
 }
 function customSectionHTML() {
@@ -1769,6 +1790,7 @@ function taskSheet(id) {
     <label class="field"><span>Task name</span><input class="input" id="tkName" maxlength="80" required value="${esc(v.name)}" placeholder="for example Solve Polgar mate-in-one puzzles" autofocus></label>
     <label class="field"><span>Category</span><select class="input" id="tkCat">${Object.entries(TCATS).map(([k, l]) => `<option value="${k}" ${v.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <div class="field"><span>Goal</span><div class="row"><input class="input" id="tkGoal" type="number" inputmode="decimal" min="0.1" step="any" required value="${v.goal}" style="max-width:120px" aria-label="Goal amount"><select class="input" id="tkUnit" aria-label="Goal unit">${UNITS.map(u => `<option ${v.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
+    <div class="field"><span>Target score (optional)</span><div class="row"><input class="input" id="tkTarget" type="number" inputmode="decimal" min="0" step="any" value="${v.target != null ? v.target : ''}" placeholder="for example 30" style="max-width:120px" aria-label="Target score">${t ? `<label class="row small mute" style="gap:6px">Best so far <input class="input" id="tkBest" type="number" inputmode="decimal" min="0" step="any" value="${v.best != null ? v.best : ''}" style="max-width:100px" aria-label="Best score so far"></label>` : ''}</div><small class="mute">A score to aim for each time, like 30 on Puzzle Rush.</small></div>
     ${t ? `<label class="field"><span>Progress so far</span><input class="input" id="tkDone" type="number" inputmode="decimal" min="0" step="any" value="${v.done}"></label>` : ''}
     <label class="field"><span>Notes (optional)</span><input class="input" id="tkNote" maxlength="120" value="${esc(v.note || '')}" placeholder="for example 20 a day before bed"></label>
     <div class="acts">${t ? `<button type="button" class="btn danger" id="tkDel">${icon('trash')} Delete</button>` : '<button type="button" class="btn ghost" id="tkCancel">Cancel</button>'}<button class="btn primary">${t ? 'Save task' : 'Add task'}</button></div></form>`, s => {
@@ -1779,6 +1801,10 @@ function taskSheet(id) {
       if (!(goal > 0)) { toast('Set a goal above zero'); return; }
       const o = t || { id: uid(), done: 0, completed: false, createdAt: Date.now() };
       Object.assign(o, { name, goal, cat: $('#tkCat', s).value, unit: $('#tkUnit', s).value, note: $('#tkNote', s).value.trim() });
+      const tv = $('#tkTarget', s).value.trim(), tgt = tv === '' ? null : +tv;
+      if (tgt != null && !(tgt > 0)) { toast('Set a target score above zero, or leave it empty'); return; }
+      if (tgt) o.target = tgt; else delete o.target;
+      const bf = $('#tkBest', s); if (bf) { const bv = bf.value.trim(); if (bv === '') delete o.best; else o.best = Math.max(0, +bv || 0); }
       if (t) o.done = Math.max(0, +$('#tkDone', s).value || 0);
       o.completed = o.done >= o.goal ? true : (t ? o.completed && o.done >= o.goal : false);
       if (!t) S.tasks.push(o);
@@ -1793,7 +1819,9 @@ function logSheet(id) {
   const quick = t.unit === 'minutes' ? [5, 10, 15, 30] : t.unit === 'hours' ? [0.25, 0.5, 1, 2] : [1, 5, 10, 20];
   openSheet(`<h3>Log progress</h3><p class="mute" style="margin:0 0 10px">${esc(t.name)} · ${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}</p>
     <div class="row wrap">${quick.map(q => `<button class="btn" data-q="${q}">+${q} ${esc(t.unit)}</button>`).join('')}</div>
-    <form id="lgForm" class="row" style="margin-top:12px"><input class="input" id="lgVal" type="number" inputmode="decimal" step="any" placeholder="Other amount" aria-label="Amount"><button class="btn primary">Add</button></form>`, s => {
+    <form id="lgForm" class="row" style="margin-top:12px"><input class="input" id="lgVal" type="number" inputmode="decimal" step="any" placeholder="Other amount" aria-label="Amount"><button class="btn primary">Add</button></form>
+    ${t.target ? `<h4 style="margin:16px 0 4px">Record a score</h4><p class="mute small" style="margin:0 0 8px">Target ${fmtN(t.target)} · best ${t.best != null ? fmtN(t.best) : 'none yet'}</p>
+    <form id="lgScore" class="row"><input class="input" id="lgScoreVal" type="number" inputmode="decimal" min="0" step="any" placeholder="Your score" aria-label="Score"><button class="btn primary">Save score</button></form>` : ''}`, s => {
     const add = async n => {
       if (!n) return;
       const was = t.completed;
@@ -1806,6 +1834,15 @@ function logSheet(id) {
     };
     $$('[data-q]', s).forEach(b => b.onclick = () => add(+b.dataset.q));
     $('#lgForm', s).onsubmit = e => { e.preventDefault(); add(+$('#lgVal', s).value); };
+    const sf = $('#lgScore', s);
+    if (sf) sf.onsubmit = async e => {
+      e.preventDefault();
+      const v = $('#lgScoreVal', s).value.trim(), n = +v; if (v === '' || !(n >= 0)) { toast('Enter your score'); return; }
+      const had = t.best != null && t.best >= t.target, prev = t.best;
+      if (t.best == null || n > t.best) t.best = n;
+      await saveTasks(); closeSheet(); rerender();
+      toast(!had && t.best >= t.target ? `Target reached: ${fmtN(n)}!` : prev != null && n > prev ? `New best: ${fmtN(n)}` : `Score saved · best ${fmtN(t.best)}`);
+    };
   });
 }
 function bindTasks(root) {
@@ -1876,7 +1913,7 @@ function closeBoardView() {
   if (GM.on) exitGuess();
   stopAnalysis();
   $('#boardView').hidden = true; BV.board = null; lockScroll();
-  if ($('#reader').hidden) rerender();
+  if ($('#reader').hidden) rerender(); else rdEngSync();
 }
 function backToBook() {
   const bd = BV.board; const st = bd.state();
@@ -2687,7 +2724,6 @@ function tick() {
 /* ---------------- events ---------------- */
 function bind() {
   window.addEventListener('hashchange', route);
-  $('#btnSettings').onclick = openSettings;
   $('#sheetBg').onclick = closeSheet;
   $('#fileBooks').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) importFiles(f); };
   $('#fileAttach').onchange = e => { const f = [...e.target.files]; e.target.value = ''; const t = attachTarget; attachTarget = null; if (f.length && t) importFiles([f[0]], t).then(() => { if (!$('#sheetWrap').hidden) openBookSheet(t); }); };

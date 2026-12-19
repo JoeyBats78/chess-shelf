@@ -464,8 +464,6 @@ details.plan .tasks{padding:0 14px 6px}
 .av-svg+.av-pc{width:66%;height:66%}
 .av-btn{all:unset;position:relative;flex:none;cursor:pointer;border-radius:50%}
 .av-btn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.av-edit{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;background:var(--card2);border:2px solid var(--bg);display:grid;place-items:center}
-.av-edit svg{width:15px;height:15px}
 .av-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:12px;margin-top:14px}
 .av-pick{all:unset;cursor:pointer;border-radius:50%;display:grid;place-items:center;padding:3px}
 .av-pick .avatar{width:100%;height:auto;aspect-ratio:1;border-width:2px;border-color:transparent;font-size:24px}
@@ -633,3 +631,13 @@ mark.hl.flash,.pg-note.flash{animation:hlFlash 1.3s ease}
 .fb-grip{display:block;width:12px;height:20px;margin:0 8px 0 10px;background:radial-gradient(circle,currentColor 1.5px,transparent 2px) 0 0/7px 7px;opacity:.5}
 .fb-grip i{display:none}
 .rd-board.min .fb-body{padding:4px 4px 18px}
+div.av-btn{cursor:default}
+.tk-target{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:13px;color:var(--mute)}
+.tk-target svg{width:14px;height:14px}
+.tk-target.hit{color:var(--gold)}
+.fb-eng{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.fb-eng[hidden]{display:none}
+.fb-eng .ebar{flex:none;height:20px}
+.fb-eng .ebar-v{font-size:12px}
+.fb-eng .eng-line{height:32px;min-height:32px;font-size:13px;white-space:nowrap}
+.fb-eng .eng-line span{overflow:hidden;text-overflow:ellipsis}
