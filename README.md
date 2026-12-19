@@ -24,11 +24,6 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 - **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
 - **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
 
-## Reading with the board
-
-- **Floating board**: in the reader, the Board button opens the board in its own window over the book. Drag its top bar to move it, drag the corner to resize it (or use the arrow keys on the corner), and tap the sliders button to tuck away the controls and move list (small previous/next arrows stay in the top bar). Its place and size are remembered on each device.
-- **Scan a diagram**: tap the camera button on the board, or *Scan a diagram* in the board menu or the Set up board screen. Choose the current PDF or CBZ page, a picture in an EPUB or HTML book, or take or choose a photo. The app finds the board and puts dots on its corners (drag them if needed; *Turn picture* for sideways photos), reads every square, then opens the setup screen to check it: the least certain squares are marked in yellow, *Diagram from Black's side* turns it round, and you choose White or Black to move (it guesses from the page text, like "Black to move"). Every check you confirm teaches the scanner that book's piece style. It all runs on your device, offline.
-
 ### Piece set licences
 
 Files in `pieces/` hold SVG piece sets from the lichess.org collection:

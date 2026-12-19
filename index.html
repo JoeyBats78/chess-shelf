@@ -95,7 +95,7 @@
       try { await load(local); }
       catch (e) { try { await load(CDN + cdn); if (local.includes('pdf')) window.PDF_WORKER = CDN + 'pdfjs-dist@3.11.174/build/pdf.worker.min.js'; } catch (e2) { console.warn('Could not load ' + cdn); } }
     }
-    for (const f of ['data.js', 'board.js', 'engine.js', 'scan.js', 'app.js']) await load(f);
+    for (const f of ['data.js', 'board.js', 'engine.js', 'app.js']) await load(f);
   })();
   // Offline support when installed from your own site (blocked inside sandboxed viewers, which is fine).
   try { if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* ignore */ }
