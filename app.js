@@ -1228,6 +1228,7 @@ function buildFloat(host) {
       <button class="fb-b fb-step" data-fb="next" aria-label="Next move">${icon('fwd')}</button>
       <span class="grow"></span>
       <button class="fb-b" data-fb="ctrl" aria-pressed="false" aria-label="Hide board controls">${icon('sliders')}</button>
+      <button class="fb-b" data-fb="scan" aria-label="Scan a board diagram" title="Scan a diagram">${icon('camera')}</button>
       <button class="fb-b" data-fb="expand" aria-label="Full-screen board" title="Full screen">${icon('expand')}</button>
       <button class="fb-b" data-fb="close" aria-label="Close board" title="Close">${icon('close')}</button>
     </div>
@@ -1258,6 +1259,7 @@ function buildFloat(host) {
     if (a === 'ctrl') { const st = fbState(); st.ctrl = !st.ctrl; S.settings.rdFloat = st; fbPlace(true); }
     else if (a === 'close') setBoardOpen(false);
     else if (a === 'expand') openBoardView(bd.state(), { fromReader: true });
+    else if (a === 'scan') scanSheet(bd);
     else if (a === 'prev') bd.go(bd.ply - 1);
     else if (a === 'next') bd.go(bd.ply + 1, true);
   });
@@ -1273,6 +1275,7 @@ function ensureBoard() {
     footer: `<div class="bar-actions">
       <button class="btn sm" data-ba="type">${icon('keys')} Type moves</button>
       <button class="btn sm" data-ba="fen">${icon('grid')} Set up</button>
+      <button class="btn sm" data-ba="scan">${icon('camera')} Scan</button>
       <button class="btn sm" data-ba="new">${icon('plus')} New</button>
       <button class="btn sm" data-ba="save">${icon('save')} Save</button></div>`,
     onChange: () => { renderFound(); },
@@ -1283,6 +1286,7 @@ function ensureBoard() {
     const a = b.dataset.ba, bd = R.board;
     if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
+    else if (a === 'scan') scanSheet(bd);
     else if (a === 'new') { bd.load({ meta: { src: { bookId: R.book.id, pos: Object.assign({}, R.book.pos) } } }); toast('Fresh board'); }
     else if (a === 'save') saveBoardGame(bd);
   });
@@ -1291,7 +1295,7 @@ function ensureBoard() {
   return R.board;
 }
 function boardMoreSheet() {
-  const acts = [['type', 'keys', 'Type or paste moves'], ['fen', 'grid', 'Set up the board (place pieces)'], ['save', 'save', 'Save to Games'], ['new', 'plus', 'New empty board'], ['expand', 'expand', 'Full-screen board']];
+  const acts = [['type', 'keys', 'Type or paste moves'], ['fen', 'grid', 'Set up the board (place pieces)'], ['scan', 'camera', 'Scan a diagram (page or photo)'], ['save', 'save', 'Save to Games'], ['new', 'plus', 'New empty board'], ['expand', 'expand', 'Full-screen board']];
   openSheet(`<h3>Board</h3><div class="toc">${acts.map(([a, i, l]) => `<button data-sa="${a}"><span class="row">${icon(i)} ${l}</span></button>`).join('')}</div>`, s => {
     $$('[data-sa]', s).forEach(b => b.onclick = () => {
       closeSheet(); const a = b.dataset.sa, bd = R.board;
@@ -1389,17 +1393,215 @@ function checkSetup(map, turn) {
   try { if (new Chess(mapToFen(map, turn === 'w' ? 'b' : 'w')).in_check()) return `${turn === 'w' ? 'Black' : 'White'} is in check, but it is ${turn === 'w' ? 'White' : 'Black'} to move.`; } catch (e) { return 'That is not a legal position.'; }
   return '';
 }
-function fenSheet(bd) {
+/* ---------------- SCAN A DIAGRAM ---------------- */
+const scanKey = () => (R.book && !$('#reader').hidden ? 'book:' + R.book.id : 'any');
+async function scanLearned(key) {
+  const all = (await DB.get('kv', 'scan-learn')) || {};
+  return all[key] || all.any || null;
+}
+async function scanLearn(key, info, map) {
+  if (!window.ChessScan) return;
+  const all = (await DB.get('kv', 'scan-learn')) || {};
+  all[key] = ChessScan.learn(all[key], info, map);
+  if (key !== 'any') all.any = ChessScan.learn(all.any, info, map);
+  const keys = Object.keys(all).filter(k => k !== 'any');
+  if (keys.length > 30) delete all[keys[0]];
+  await DB.put('kv', all, 'scan-learn');
+}
+// the pictures on the page the reader shows now: [{label, get: async () => canvas}]
+function pageSources() {
+  if ($('#reader').hidden || !R.book) return [];
+  const box = $('#rdContent'), out = [];
+  if (R.kind === 'pdf' && R.pdf && box.querySelector('canvas.pdf-page')) {
+    out.push({ label: `Page ${R.page}`, get: async () => {
+      const page = await R.pdf.getPage(R.page), base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(4, 2000 / Math.max(base.width, base.height)) });
+      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: x, viewport: vp }).promise;
+      return c;
+    } });
+  } else {
+    const imgs = $$('img', box).filter(i => i.complete && i.naturalWidth >= 64 && i.naturalHeight >= 64);
+    const top = box.getBoundingClientRect();
+    // the pictures nearest the visible part first
+    imgs.sort((a, b) => Math.abs(a.getBoundingClientRect().top - top.top) - Math.abs(b.getBoundingClientRect().top - top.top));
+    imgs.slice(0, 12).forEach((im, i) => out.push({ label: R.kind === 'cbz' ? `Page ${R.page}` : `Picture ${i + 1}`, thumb: im.src, get: async () => ChessScan.toCanvas(im, 2200) }));
+  }
+  return out;
+}
+function scanGuessTurn() {
+  const t = R.text || '';
+  if (/black\s+to\s+(move|play)|black\s+moves|\d+\s*\.\.\.(?!\s*[a-hKQRBNO])/i.test(t) && !/white\s+to\s+(move|play)/i.test(t)) return 'b';
+  return 'w';
+}
+function scanSheet(bd) {
+  if (!window.ChessScan) { toast('Scanning is still loading. Try again in a moment.'); return; }
+  const src = pageSources();
+  openSheet(`<h3>Scan a diagram</h3>
+    <p class="mute small" style="margin:0 0 10px;line-height:1.4">Choose a picture of a chess diagram. You then fit the corners and check every square before it goes on the board, and choose who is to move. Tip: double-tap a diagram in the book to scan it straight away.</p>
+    <div class="toc sc-src">
+      ${src.length && (R.kind === 'pdf' || R.kind === 'cbz') ? src.slice(0, 1).map((x, i) => `<button data-sc="${i}"><span class="row">${icon('book')} This page (${esc(x.label)})</span></button>`).join('') : ''}
+      ${src.length && !(R.kind === 'pdf' || R.kind === 'cbz') ? src.map((x, i) => `<button data-sc="${i}" class="sc-pic"><img alt="" src="${esc(x.thumb)}"><span>${esc(x.label)} on this page</span></button>`).join('') : ''}
+      <button data-sc="photo"><span class="row">${icon('camera')} Take or choose a photo</span></button>
+    </div>
+    <input type="file" accept="image/*" id="scanFile" hidden>
+    <div class="acts"><button class="btn ghost" data-sc="cancel">Cancel</button></div>`, s => {
+    const file = $('#scanFile', s);
+    file.onchange = async () => {
+      const f = file.files[0]; if (!f) return;
+      try {
+        const url = URL.createObjectURL(f);
+        const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That picture could not be opened.')); i.src = url; });
+        const c = ChessScan.toCanvas(im, 2200); URL.revokeObjectURL(url);
+        cropSheet(bd, c);
+      } catch (e) { toast(e.message); }
+    };
+    s.addEventListener('click', async e => {
+      const b = e.target.closest('[data-sc]'); if (!b) return;
+      const a = b.dataset.sc;
+      if (a === 'cancel') closeSheet();
+      else if (a === 'photo') file.click();
+      else { b.disabled = true; try { cropSheet(bd, await src[+a].get()); } catch (er) { b.disabled = false; toast('That picture could not be read.'); } }
+    });
+  });
+}
+function cropSheet(bd, canvas, startQuad) {
+  let img = canvas, quad = null, dragI = -1;
+  openSheet(`<h3>Fit the corners</h3>
+    <p class="mute small" style="margin:0 0 8px;line-height:1.35">Drag the four dots onto the corners of the playing area (inside any frame or coordinates).</p>
+    <div class="sc-stage" id="scStage"><canvas id="scImg"></canvas><svg id="scSvg"><polygon id="scPoly"/><g id="scGrid"></g></svg></div>
+    <div class="ed-acts sc-acts"><button class="btn ghost" data-cr="auto">${icon('search')} Find board</button><button class="btn ghost" data-cr="whole">${icon('expand')} Whole picture</button><button class="btn ghost" data-cr="rot">${icon('sync')} Turn picture</button><button class="btn ghost" data-cr="back">${icon('back')} Other picture</button></div>
+    <p class="ed-err" id="scErr" role="alert"></p>
+    <div class="acts" style="margin-top:4px"><button class="btn ghost" data-cr="cancel">Cancel</button><button class="btn primary" data-cr="read">Read the board</button></div>`, s => {
+    s.classList.add('full');
+    const stage = $('#scStage', s), cv = $('#scImg', s), svg = $('#scSvg', s), err = $('#scErr', s);
+    let k = 1;
+    const whole = () => { const w = img.width, h = img.height; return [[0, 0], [w, 0], [w, h], [0, h]]; };
+    const auto = () => { const q = ChessScan.detect(img); if (!q) err.textContent = 'No board found automatically. Drag the dots onto its corners.'; else err.textContent = ''; return q || whole().map(([x, y]) => [img.width * 0.1 + x * 0.8, img.height * 0.1 + y * 0.8]); };
+    const layout = () => {
+      const maxW = Math.min(stage.parentNode.clientWidth || 340, 640), maxH = Math.max(220, window.innerHeight * 0.58);
+      k = Math.min(maxW / img.width, maxH / img.height);
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      stage.style.width = cv.width + 'px'; stage.style.height = cv.height + 'px';
+      svg.setAttribute('viewBox', `0 0 ${cv.width} ${cv.height}`);
+      draw();
+    };
+    const draw = () => {
+      const p = quad.map(([x, y]) => [x * k, y * k]);
+      $('#scPoly', s).setAttribute('points', p.map(q => q.join(',')).join(' '));
+      let g = '';
+      const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      for (let i = 1; i < 8; i++) {
+        const t = i / 8, a = lerp(p[0], p[1], t), b = lerp(p[3], p[2], t), c = lerp(p[0], p[3], t), d = lerp(p[1], p[2], t);
+        g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/><line x1="${c[0]}" y1="${c[1]}" x2="${d[0]}" y2="${d[1]}"/>`;
+      }
+      p.forEach((q, i) => { g += `<circle class="sc-h" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="11"/>`; });
+      $('#scGrid', s).innerHTML = g;
+    };
+    const pt = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
+    svg.addEventListener('pointerdown', e => {
+      const [x, y] = pt(e); let best = -1, bd2 = Infinity;
+      quad.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - y) * k; if (d < bd2) { bd2 = d; best = i; } });
+      if (bd2 > 44) return;
+      e.preventDefault(); dragI = best; try { svg.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    });
+    svg.addEventListener('pointermove', e => {
+      if (dragI < 0) return;
+      const [x, y] = pt(e); quad[dragI] = [clamp(x, 0, img.width), clamp(y, 0, img.height)]; draw();
+    });
+    const end = () => { dragI = -1; };
+    svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+    s.addEventListener('click', async e => {
+      const b = e.target.closest('[data-cr]'); if (!b) return;
+      const a = b.dataset.cr;
+      if (a === 'cancel') closeSheet();
+      else if (a === 'back') scanSheet(bd);
+      else if (a === 'auto') { quad = auto(); draw(); }
+      else if (a === 'whole') { quad = whole(); err.textContent = ''; draw(); }
+      else if (a === 'rot') {
+        const c = document.createElement('canvas'); c.width = img.height; c.height = img.width;
+        const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(img, 0, 0);
+        img = c; quad = auto(); layout();
+      }
+      else if (a === 'read') {
+        b.disabled = true; b.textContent = 'Reading…';
+        try { await readScan(bd, img, quad); } catch (er) { console.warn(er); b.disabled = false; b.textContent = 'Read the board'; err.textContent = 'Reading failed. Adjust the corners and try again.'; }
+      }
+    });
+    quad = startQuad ? startQuad.map(p => p.slice()) : auto();
+    requestAnimationFrame(layout);
+  });
+}
+// read the squares inside the corners and open the check screen
+async function readScan(bd, img, quad) {
+  const key = scanKey();
+  const board = ChessScan.warp(img, quad);
+  const res = await ChessScan.recognize(board, { learned: await scanLearned(key) });
+  fenSheet(bd, {
+    map: res.map, turn: scanGuessTurn(), unsure: res.unsure, image: res.image.toDataURL('image/jpeg', 0.8),
+    adjust: () => cropSheet(bd, img, quad),
+    onDone: map => scanLearn(key, res.info, map).catch(() => {})
+  });
+}
+// double-tap a diagram in the book: find the board under your finger and read it straight away
+let scanBusy = false;
+async function scanAtPoint(x, y, target) {
+  if (scanBusy || !window.ChessScan || !R.book || $('#reader').hidden || !$('#sheetWrap').hidden) return false;
+  const wrap = target.closest && target.closest('.pdf-wrap');
+  const img = !wrap && target.closest && target.closest('#rdContent img');
+  if (!wrap && !img) return false;
+  if (img && !(img.complete && img.naturalWidth >= 64 && img.naturalHeight >= 64)) return false;
+  scanBusy = true;
+  try {
+    let canvas, near;
+    const box = (wrap || img).getBoundingClientRect();
+    if (wrap) {
+      if (!R.pdf) return false;
+      const page = await R.pdf.getPage(R.page), base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(4, 2000 / Math.max(base.width, base.height)) });
+      canvas = document.createElement('canvas'); canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+      const cx = canvas.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: cx, viewport: vp }).promise;
+    } else canvas = ChessScan.toCanvas(img, 2200);
+    near = [(x - box.left) / box.width * canvas.width, (y - box.top) / box.height * canvas.height];
+    let quad = ChessScan.detect(canvas, { near });
+    // a picture that is only the diagram, without a frame: the whole picture is the board
+    if (!quad && img) quad = ChessScan.detect(canvas) || [[0, 0], [canvas.width, 0], [canvas.width, canvas.height], [0, canvas.height]];
+    if (!quad) return false;
+    const sel = getSelection(); if (sel) sel.removeAllRanges();
+    setBoardOpen(true);
+    toast('Reading the diagram…');
+    await readScan(R.board, canvas, quad);
+    return true;
+  } catch (e) { console.warn(e); toast('That diagram could not be read.'); return false; }
+  finally { scanBusy = false; }
+}
+function initDoubleTapScan() {
+  const box = $('#rdContent'); let last = null, lastFire = 0;
+  const fire = (x, y, t) => { if (Date.now() - lastFire < 600) return; lastFire = Date.now(); scanAtPoint(x, y, t); };
+  box.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse') return;
+    const now = Date.now();
+    if (last && now - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { last = null; fire(e.clientX, e.clientY, e.target); }
+    else last = { t: now, x: e.clientX, y: e.clientY };
+  });
+  box.addEventListener('dblclick', e => fire(e.clientX, e.clientY, e.target));
+}
+function fenSheet(bd, o) {
+  o = o || {};
   const cur = bd.fens[bd.ply];
-  let map = fenToMap(cur), turn = cur.split(' ')[1] || 'w', tool = 'wk', flipped = !!bd.flipped;
+  let map = o.map ? Object.assign({}, o.map) : fenToMap(cur), turn = o.turn || cur.split(' ')[1] || 'w', tool = 'wk', flipped = o.map ? false : !!bd.flipped;
+  let unsure = new Set(o.unsure || []);
   const pal = c => PIECES.map(p => `<button class="ed-tool pc-${c}${p}" data-tool="${c}${p}" aria-label="${c === 'w' ? 'White' : 'Black'} ${PNAME[p]}"></button>`).join('');
-  openSheet(`<h3>Set up the board</h3><p class="mute small" style="margin:0 0 8px;line-height:1.35">Pick a piece, tap squares to place it. Tap it again to remove it; drag to move.</p>
+  openSheet(`${o.map ? `<div class="sc-head"><img class="sc-thumb" id="scThumb" alt="The scanned diagram" src="${o.image}"><div><h3>Check the scanned position</h3><p class="mute small" style="margin:0;line-height:1.35">Fix any wrong squares${o.unsure && o.unsure.length ? ' (the ones marked in yellow are the least certain)' : ''}, choose who is to move, then use it.</p></div></div>` : `<h3>Set up the board</h3><p class="mute small" style="margin:0 0 8px;line-height:1.35">Pick a piece, tap squares to place it. Tap it again to remove it; drag to move.</p>`}
     <div class="ed-pal" role="toolbar" aria-label="White pieces">${pal('w')}</div>
     <div class="ed-board" id="edBoard" role="grid" aria-label="Setup board"></div>
     <div class="ed-pal" role="toolbar" aria-label="Black pieces">${pal('b')}<button class="ed-tool ed-erase" data-tool="x" aria-label="Eraser">${icon('close')}</button></div>
     <div class="seg" role="radiogroup" aria-label="Side to move">
       <button role="radio" data-turn="w">White to move</button><button role="radio" data-turn="b">Black to move</button></div>
-    <div class="ed-acts"><button class="btn ghost" data-ed="start">Starting position</button><button class="btn ghost" data-ed="clear">Clear board</button><button class="btn ghost" data-ed="kings">Only kings</button><button class="btn ghost" data-ed="flip">Flip board</button></div>
+    <div class="ed-acts"><button class="btn ghost" data-ed="start">Starting position</button><button class="btn ghost" data-ed="clear">Clear board</button><button class="btn ghost" data-ed="kings">Only kings</button><button class="btn ghost" data-ed="flip">Flip board</button>${o.map ? `<button class="btn ghost" data-ed="rot">Diagram from Black's side</button>${o.adjust ? `<button class="btn ghost" data-ed="adjust">${icon('expand')} Adjust corners</button>` : ''}<button class="btn ghost" data-ed="rescan">${icon('camera')} Scan again</button>` : `<button class="btn ghost" data-ed="scan">${icon('camera')} Scan a diagram</button>`}</div>
     <details style="margin-top:4px"><summary class="mute" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Paste or copy a FEN</summary>
       <textarea class="input" id="fenText" style="min-height:70px"></textarea>
       <div class="acts" style="margin-top:8px"><button class="btn ghost sm" data-ed="loadfen">Load FEN</button><button class="btn ghost sm" data-ed="copy">${icon('copy')} Copy FEN</button></div></details>
@@ -1407,12 +1609,13 @@ function fenSheet(bd) {
     <div class="acts" style="margin-top:4px"><button class="btn ghost" data-ed="cancel">Cancel</button><button class="btn primary" data-ed="done">Use this position</button></div>`, s => {
     s.classList.add('full');
     const board = $('#edBoard', s), err = $('#edErr', s), ft = $('#fenText', s);
+    const th = $('#scThumb', s); if (th) th.onclick = () => th.classList.toggle('big');
     const sqXY = sq => { const f = 'abcdefgh'.indexOf(sq[0]), r = +sq[1]; return flipped ? [7 - f, r - 1] : [f, 8 - r]; };
     const draw = () => {
       let h = '';
       for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
         const f = flipped ? 7 - x : x, r = flipped ? y + 1 : 8 - y, sq = 'abcdefgh'[f] + r, p = map[sq];
-        h += `<div class="ed-sq ${(f + r) % 2 ? 'l' : 'd'}" data-sq="${sq}" role="gridcell" aria-label="${sq}${p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + PNAME[p[1]] : ''}">${p ? `<span class="ed-pc pc-${p}"></span>` : ''}${x === 0 ? `<i class="ed-c r">${r}</i>` : ''}${y === 7 ? `<i class="ed-c f">${'abcdefgh'[f]}</i>` : ''}</div>`;
+        h += `<div class="ed-sq ${(f + r) % 2 ? 'l' : 'd'}${unsure.has(sq) ? ' unsure' : ''}" data-sq="${sq}" role="gridcell" aria-label="${sq}${p ? ' ' + (p[0] === 'w' ? 'white ' : 'black ') + PNAME[p[1]] : ''}">${p ? `<span class="ed-pc pc-${p}"></span>` : ''}${x === 0 ? `<i class="ed-c r">${r}</i>` : ''}${y === 7 ? `<i class="ed-c f">${'abcdefgh'[f]}</i>` : ''}</div>`;
       }
       board.innerHTML = h;
       $$('[data-tool]', s).forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
@@ -1437,6 +1640,7 @@ function fenSheet(bd) {
     board.addEventListener('pointerup', e => {
       const d = drag; drag = null; if (!d) return;
       const sq = at(e);
+      unsure.delete(d.sq); if (sq) unsure.delete(sq);
       if (d.moved) { if (sq && sq !== d.sq) { map[sq] = map[d.sq]; delete map[d.sq]; } else if (!sq) delete map[d.sq]; }
       else if (tool === 'x' || map[sq] === tool) delete map[sq];
       else map[sq] = tool;
@@ -1448,20 +1652,24 @@ function fenSheet(bd) {
       const tn = e.target.closest('[data-turn]'); if (tn) { turn = tn.dataset.turn; draw(); return; }
       const b = e.target.closest('[data-ed]'); if (!b) return;
       const a = b.dataset.ed;
-      if (a === 'start') { map = fenToMap(K.START); turn = 'w'; draw(); }
-      else if (a === 'clear') { map = {}; draw(); }
-      else if (a === 'kings') { map = { e1: 'wk', e8: 'bk' }; draw(); }
+      if (a === 'start') { map = fenToMap(K.START); turn = 'w'; unsure.clear(); draw(); }
+      else if (a === 'rot') { const m2 = {}; for (const [q, p] of Object.entries(map)) m2['abcdefgh'[7 - 'abcdefgh'.indexOf(q[0])] + (9 - q[1])] = p; map = m2; unsure = new Set([...unsure].map(q => 'abcdefgh'[7 - 'abcdefgh'.indexOf(q[0])] + (9 - q[1]))); draw(); }
+      else if (a === 'scan' || a === 'rescan') scanSheet(bd);
+      else if (a === 'adjust' && o.adjust) o.adjust();
+      else if (a === 'clear') { map = {}; unsure.clear(); draw(); }
+      else if (a === 'kings') { map = { e1: 'wk', e8: 'bk' }; unsure.clear(); draw(); }
       else if (a === 'flip') { flipped = !flipped; draw(); }
       else if (a === 'copy') copyText(mapToFen(map, turn), 'FEN copied');
       else if (a === 'loadfen') {
         let f = ft.value.trim(); if (f.split(/\s+/).length === 1) f += ' w - - 0 1';
         if (!K.validFen(f)) { err.textContent = 'That FEN is not valid.'; return; }
-        map = fenToMap(f); turn = f.split(' ')[1]; draw();
+        map = fenToMap(f); turn = f.split(' ')[1]; unsure.clear(); draw();
       }
       else if (a === 'cancel') closeSheet();
       else if (a === 'done') {
         const msg = checkSetup(map, turn);
         if (msg) { err.textContent = msg; return; }
+        if (o.onDone) o.onDone(Object.assign({}, map), turn);
         bd.load({ startFen: mapToFen(map, turn), moves: [], meta: bd.meta, flipped });
         closeSheet(); toast(`Position set · ${turn === 'w' ? 'White' : 'Black'} to move`);
       }
@@ -2496,6 +2704,7 @@ function bind() {
   document.addEventListener('selectionchange', onSelChange);
   $('#rdTheme').onclick = () => { S.settings.paper = !S.settings.paper; saveSettings(); $('#rdContent').classList.toggle('paper', S.settings.paper); toast(S.settings.paper ? 'Paper background' : 'Dark background'); };
   $('#rdBoardBtn').onclick = () => setBoardOpen(!R.boardOpen);
+  initDoubleTapScan();
   $('#rdGames').onclick = onFoundClick;
   const sl = $('#rdSlider');
   sl.oninput = () => { $('#rdPos').textContent = (isPaged() ? 'Page ' : 'Chapter ') + sl.value + ' of ' + R.total; };
