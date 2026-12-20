@@ -24,7 +24,7 @@ const P = {
   board: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', fwd: '<path d="M9 18l6-6-6-6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', train: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.6 1 2.6 2 3 0-3.2-.4-5.6.8-8.2z"/>', snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10.5l3.5-.5L6 6.8M20 13.5l-3.5.5 1.5 3.2M4 13.5l3.5.5L6 17.2M20 10.5l-3.5-.5 1.5-3.2"/>', puzzle: '<path d="M10 3h4v2.5a1.5 1.5 0 0 0 3 0V3h4v7h-2.5a1.5 1.5 0 0 0 0 3H21v8h-7v-2.5a1.5 1.5 0 0 0-3 0V21H3v-8h2.5a1.5 1.5 0 0 0 0-3H3V3h7z"/>', train: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', check: '<path d="M5 12l5 5 9-10"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   toc: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
@@ -159,7 +159,7 @@ function newBook(o) {
 }
 function setProgress(b, p, manual) {
   p = clamp(Math.round(p * 10) / 10, 0, 100);
-  if (manual) { b.progress = p; b.done = p >= 100; }
+  if (manual) { b.progress = p; b.done = p >= 100; if (b.done) b.doneAt = b.doneAt || Date.now(); else delete b.doneAt; }
   else if (!b.done && p > (b.progress || 0)) b.progress = Math.min(p, 100);
 }
 
@@ -173,7 +173,7 @@ let sheetClose = null;
 function openSheet(html, mount, onClose) {
   const w = $('#sheetWrap'), old = $('#sheet');
   if (!w.hidden && sheetClose) { const cb = sheetClose; sheetClose = null; cb(); }
-  const s = old.cloneNode(false); old.replaceWith(s);
+  const s = old.cloneNode(false); s.className = 'sheet'; old.replaceWith(s);
   s.innerHTML = html; w.hidden = false; sheetClose = onClose || null;
   paintIcons(s);
   if (mount) mount(s);
@@ -227,7 +227,7 @@ function renderHome() {
   v.innerHTML = `${gradHTML()}
   <div class="profile">
     <div class="av-btn" id="homeAv">${avatarHTML(st.avatar)}</div>
-    <div class="grow"><h1>${esc(st.name || 'Player')}</h1><div class="band">${rankName(st.band)} · <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span></div></div>
+    <div class="grow"><div class="name-row"><h1>${esc(st.name || 'Player')}</h1>${streakChip()}</div><div class="band">${rankName(st.band)} · <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span></div></div>
     <button class="icon-btn" id="homeGear" aria-label="Profile and settings">${icon('gear')}</button>
   </div>
   <div class="stats">
@@ -241,16 +241,152 @@ function renderHome() {
   <div id="homeBody" style="margin-top:12px"></div>`;
   $('#homeGear').onclick = openSettings;
   $('#gradBar').onclick = ratingSheet;
+  $('#streakChip').onclick = streakSheet;
   $$('[data-ht]', v).forEach(b => b.onclick = () => { st.homeTab = b.dataset.ht; saveSettings(); renderHome(); });
   const body = $('#homeBody');
-  if (tab === 'activity') { body.innerHTML = activityHTML(); drawHeat(); }
+  if (tab === 'activity') { body.innerHTML = activityHTML(); drawHeat(); bindActivity(body); }
   else body.innerHTML = planHTML(st.band);
   bindHome(body);
+}
+/* ---- streak: one missed day freezes it, two missed days in a row end it ---- */
+const STUDY_MIN = 60; // seconds of study that make a day count
+const studied = d => totalSecs(S.activity[dayKey(d)]) >= STUDY_MIN;
+const addDays = (d, n) => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + n); return x; };
+function firstActDay() { const ks = Object.keys(S.activity).filter(k => totalSecs(S.activity[k]) >= STUDY_MIN).sort(); return ks.length ? new Date(ks[0] + 'T12:00:00') : null; }
+function streakInfo() {
+  const today = addDays(new Date(), 0), first = firstActDay();
+  if (!first) return { count: 0, best: 0, state: 'none', today: false };
+  const onToday = studied(today);
+  let count = onToday ? 1 : 0, miss = 0, freezes = 0, gap = 0;
+  for (let d = addDays(today, -1); d >= first; d = addDays(d, -1)) {
+    if (studied(d)) { count++; if (miss === 1) freezes++; miss = 0; }
+    else if (++miss >= 2) break;
+  }
+  let best = 0, run = 0; miss = 0;
+  for (let d = first; d <= today; d = addDays(d, 1)) {
+    if (studied(d)) { run++; miss = 0; } else if (dayKey(d) !== dayKey(today) && ++miss >= 2) run = 0;
+    best = Math.max(best, run);
+  }
+  const yOn = studied(addDays(today, -1));
+  const state = !count ? 'none' : onToday ? 'on' : yOn ? 'pending' : 'frozen';
+  return { count, best, state, today: onToday, freezes };
+}
+function streakChip() {
+  const s = streakInfo(), fr = s.state === 'frozen';
+  const txt = s.count ? `${s.count}-day streak` : 'Start a streak';
+  return `<button class="streak st-${s.state}" id="streakChip" aria-label="${esc(txt)}${fr ? ', frozen: study today to keep it' : ''}">${icon(fr ? 'snow' : 'flame')}<b>${s.count}</b><span>${fr ? 'frozen' : s.count === 1 ? 'day' : 'days'}</span></button>`;
+}
+function streakSheet() {
+  const s = streakInfo(), today = addDays(new Date(), 0);
+  const days = []; for (let i = 13; i >= 0; i--) { const d = addDays(today, -i); days.push(`<i class="${studied(d) ? 'on' : i === 0 ? 'now' : 'off'}" title="${esc(d.toLocaleDateString())}"><small>${d.toLocaleDateString(undefined, { weekday: 'narrow' })}</small></i>`); }
+  const msg = s.state === 'on' ? "You've studied today. Come back tomorrow to keep it going."
+    : s.state === 'pending' ? 'Study for a minute today to add a day.'
+    : s.state === 'frozen' ? "You missed yesterday, so your streak is frozen. Study today to keep it; if you miss today too, it resets."
+    : 'Study for at least a minute (read a book, open a game, log a task) to start a streak.';
+  openSheet(`<div class="stk-hero st-${s.state}">${icon(s.state === 'frozen' ? 'snow' : 'flame')}<div><b>${s.count}</b><span>day streak</span></div></div>
+    <p style="margin:12px 0">${msg}</p>
+    <div class="stk-days" aria-label="Last 14 days">${days.join('')}</div>
+    <div class="stats" style="margin-top:14px"><div class="stat"><b>${s.best}</b><span>Best streak</span></div><div class="stat"><b>${s.freezes || 0}</b><span>Freezes in this streak</span></div></div>
+    <p class="mute small" style="margin-top:12px">A day counts when you study for at least a minute. Miss one day and your streak freezes; miss two days in a row and it starts again.</p>
+    <div class="acts"><button class="btn primary" data-x>Got it</button></div>`, sh => { $('[data-x]', sh).onclick = closeSheet; });
+}
+/* ---- weekly goal (weeks start on Monday) ---- */
+function weekStart(d = new Date()) { const x = addDays(d, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function weekMinutes() { const w = weekStart(); let s = 0; for (let i = 0; i < 7; i++) s += totalSecs(S.activity[dayKey(addDays(w, i))]); return Math.round(s / 60); }
+function weekGoalHTML() {
+  const goal = S.settings.weekGoal || 150, got = weekMinutes(), pct = clamp(got / goal * 100, 0, 100), w = weekStart(), tk = dayKey();
+  const left = Math.max(0, goal - got), daysLeft = 7 - ((new Date().getDay() + 6) % 7);
+  return `<div class="card wk">
+    <div class="row" style="justify-content:space-between"><b>Weekly goal</b><button class="btn sm ghost" id="wkEdit">Change</button></div>
+    <div class="wk-num"><b>${got}</b> / ${goal} min</div>
+    <div class="bar" style="height:10px"><b style="width:${pct}%;background:${got >= goal ? 'var(--gold)' : 'var(--green)'}"></b></div>
+    <p class="mute small" style="margin:8px 0 0">${got >= goal ? 'Goal reached this week. Nice work!' : `${left} min to go · ${daysLeft} day${daysLeft > 1 ? 's' : ''} left · about ${Math.ceil(left / daysLeft)} min a day`}</p>
+    <div class="wk-days">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(w, i), k = dayKey(d), m = Math.round(totalSecs(S.activity[k]) / 60); return `<span class="${m ? 'on' : ''}${k === tk ? ' t' : ''}" title="${m} min"><i style="--h:${Math.min(100, m / Math.max(1, goal / 7) * 100).toFixed(0)}%"></i><small>${d.toLocaleDateString(undefined, { weekday: 'narrow' })}</small></span>`; }).join('')}</div>
+  </div>`;
+}
+function weekGoalSheet() {
+  const g = S.settings.weekGoal || 150;
+  openSheet(`<h3>Weekly goal</h3><p class="mute small">Minutes of study to aim for each week, Monday to Sunday.</p>
+    <div class="row wrap">${[60, 120, 150, 210, 300, 420].map(m => `<button class="pill${m === g ? ' on' : ''}" data-wg="${m}">${m} min</button>`).join('')}</div>
+    <form id="wgForm" class="row" style="margin-top:12px"><input class="input" id="wgVal" type="number" inputmode="numeric" min="10" max="3000" step="5" value="${g}" aria-label="Minutes per week" style="max-width:140px"><span class="mute">min a week</span><button class="btn primary">Save</button></form>`, s => {
+    const save = m => { if (!(m >= 10 && m <= 3000)) { toast('Choose 10 to 3000 minutes'); return; } S.settings.weekGoal = Math.round(m); saveSettings(); closeSheet(); rerender(); toast(`Weekly goal: ${Math.round(m)} min`); };
+    $$('[data-wg]', s).forEach(b => b.onclick = () => save(+b.dataset.wg));
+    $('#wgForm', s).onsubmit = e => { e.preventDefault(); save(+$('#wgVal', s).value); };
+  });
+}
+/* ---- rating history ---- */
+function tcClass(tc) {
+  if (!tc || tc === '-' || tc.includes('/')) return 'daily';
+  const [b, i] = tc.split('+').map(Number), t = (b || 0) + 40 * (i || 0);
+  return t < 180 ? 'bullet' : t < 600 ? 'blitz' : 'rapid';
+}
+function ratingPoints() {
+  const pts = (S.settings.rLog || []).map(e => ({ t: e.t, r: e.r }));
+  const me = (S.settings.ccUser || '').toLowerCase(), type = S.settings.ccType || 'rapid';
+  if (me) for (const g of S.games) {
+    if (g.src !== 'chesscom') continue;
+    const h = g.headers || {}, side = (h.White || '').toLowerCase() === me ? 'White' : (h.Black || '').toLowerCase() === me ? 'Black' : null;
+    const r = side && +h[side + 'Elo'];
+    if (r && tcClass(h.TimeControl) === type && g.createdAt) pts.push({ t: g.createdAt, r });
+  }
+  pts.sort((a, b) => a.t - b.t);
+  const byDay = new Map(); for (const p of pts) byDay.set(dayKey(new Date(p.t)), p); // the last rating of each day
+  return [...byDay.values()];
+}
+const fmtDay = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' });
+function ratingChartHTML() {
+  const pts = ratingPoints();
+  if (pts.length < 2) return `<div class="card rc"><b>Rating history</b><p class="mute small" style="margin:6px 0 0">Your rating line appears here once there are two ratings on different days. Connect chess.com in Settings, or update your rating from the bar at the top.</p></div>`;
+  const W = 340, H = 160, L = 38, Rr = 10, T = 12, B = 26;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
+  let lo = Math.min(...pts.map(p => p.r)), hi = Math.max(...pts.map(p => p.r));
+  lo = Math.floor((lo - 10) / 50) * 50; hi = Math.ceil((hi + 10) / 50) * 50; if (hi - lo < 100) hi = lo + 100;
+  const x = t => L + (t - t0) / span * (W - L - Rr), y = r => T + (hi - r) / (hi - lo) * (H - T - B);
+  const ticks = [lo, Math.round((lo + hi) / 2), hi];
+  const books = S.books.filter(b => b.done && b.doneAt && b.doneAt >= t0 && b.doneAt <= t1 + 864e5);
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.r).toFixed(1)}`).join('');
+  const first = pts[0], last = pts[pts.length - 1], d = last.r - first.r, top = Math.max(...pts.map(p => p.r));
+  RC.pts = pts.map(p => ({ x: x(p.t), y: y(p.r), t: p.t, r: p.r })); RC.books = books.map(b => ({ x: Math.min(x(b.doneAt), W - Rr), title: b.title, t: b.doneAt }));
+  return `<div class="card rc">
+    <div class="row" style="justify-content:space-between;align-items:baseline"><b>Rating history</b><span class="mute small">chess.com ${esc(S.settings.ccType || 'rapid')}</span></div>
+    <div class="rc-stats"><span><b>${last.r}</b> now</span><span class="${d >= 0 ? 'up' : 'down'}"><b>${d >= 0 ? '+' : '−'}${Math.abs(d)}</b> since ${esc(fmtDay(first.t))}</span><span><b>${top}</b> best</span></div>
+    <div class="rc-tip" id="rcTip" aria-live="polite">Tap the line for a date${books.length ? ' or a gold marker for a book' : ''}.</div>
+    <svg class="rc-svg" id="rcSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating from ${first.r} on ${esc(fmtDay(first.t))} to ${last.r} on ${esc(fmtDay(last.t))}${books.length ? `, ${books.length} finished book${books.length > 1 ? 's' : ''} marked` : ''}">
+      ${ticks.map(v => `<line class="rc-grid" x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}"/><text class="rc-ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+      <text class="rc-ax" x="${L}" y="${H - 6}">${esc(fmtDay(t0))}</text><text class="rc-ax" x="${W - Rr}" y="${H - 6}" text-anchor="end">${esc(fmtDay(t1))}</text>
+      ${RC.books.map((b, i) => `<g class="rc-book" data-rb="${i}"><line x1="${b.x}" x2="${b.x}" y1="${T}" y2="${H - B}"/><path d="M${b.x} ${H - B - 7}l5 5-5 5-5-5z"/><rect x="${b.x - 11}" y="${T}" width="22" height="${H - B - T + 6}" fill="transparent"/></g>`).join('')}
+      <path class="rc-line" d="${path}"/>
+      <circle class="rc-last" cx="${x(last.t)}" cy="${y(last.r)}" r="4.5"/>
+      <g id="rcHover" visibility="hidden"><line class="rc-cross" id="rcX" y1="${T}" y2="${H - B}"/><circle class="rc-dot" id="rcDot" r="5"/></g>
+    </svg>
+    ${books.length ? `<div class="rc-key"><span class="rc-dia"></span>Finished a book</div>` : ''}
+    <details class="rc-table"><summary class="small">Show as a table</summary><table><thead><tr><th>Date</th><th>Rating</th></tr></thead><tbody>${pts.slice().reverse().slice(0, 60).map(p => `<tr><td>${esc(fmtDay(p.t))}</td><td>${p.r}</td></tr>`).join('')}</tbody></table></details>
+  </div>`;
+}
+const RC = { pts: [], books: [] };
+function bindRatingChart(root) {
+  const svg = $('#rcSvg', root); if (!svg) return;
+  const tip = $('#rcTip', root), hov = $('#rcHover', svg), X = $('#rcX', svg), dot = $('#rcDot', svg);
+  const toX = e => { const r = svg.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 340; };
+  const show = e => {
+    const bk = e.target.closest && e.target.closest('[data-rb]');
+    if (bk) { const b = RC.books[+bk.dataset.rb]; tip.textContent = `Finished ${b.title} · ${fmtDay(b.t)}`; return; }
+    const px = toX(e); let best = RC.pts[0];
+    for (const p of RC.pts) if (Math.abs(p.x - px) < Math.abs(best.x - px)) best = p;
+    hov.setAttribute('visibility', 'visible'); X.setAttribute('x1', best.x); X.setAttribute('x2', best.x); dot.setAttribute('cx', best.x); dot.setAttribute('cy', best.y);
+    tip.textContent = `${fmtDay(best.t)} · ${best.r}`;
+  };
+  svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hov.setAttribute('visibility', 'hidden'); });
+}
+function bindActivity(body) {
+  const we = $('#wkEdit', body); if (we) we.onclick = weekGoalSheet;
+  bindRatingChart(body);
 }
 function activityHTML() {
   const cats = [['main', 'Main'], ['tactics', 'Tactics'], ['endgames', 'Endgames'], ['openings', 'Openings'], ['other', 'Other books'], ['games', 'Games + analysis']];
   let all = 0; for (const d in S.activity) all += totalSecs(S.activity[d]);
-  return `<div class="card">
+  return `${weekGoalHTML()}${ratingChartHTML()}<div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Study activity</b><span class="mute small">${fmtMin(all)} total</span></div>
     <div class="heat-months" id="heatMonths"></div>
     <div class="heat-wrap"><div class="heat-days"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span></div><div class="heat" id="heat"></div></div>
@@ -371,7 +507,7 @@ async function openSettings() {
       if (rv === '') st.rating = null;
       closeSheet();
       let up;
-      if (ratingChanged) { st.rating = Math.round(+rv); saveSettings(); up = setBand(bandOfRating(st.rating)); }
+      if (ratingChanged) { st.rating = Math.round(+rv); logRating(st.rating); saveSettings(); up = setBand(bandOfRating(st.rating)); }
       else up = setBand(pickedBand);
       if (!up) toast('Settings saved');
     };
@@ -428,18 +564,42 @@ function renderShelf() {
   const cnt = k => k === 'all' ? S.books.length : k === 'reading' ? S.books.filter(b => bookState(b) === 'reading').length : k === 'done' ? S.books.filter(b => b.done).length : k === 'unread' ? S.books.filter(b => bookState(b) === 'unread').length : S.books.filter(b => !b.fileId).length;
   const v = $('#view');
   v.innerHTML = `${shelfSwitch('shelf')}<div class="shelf-head"><div><h1>My bookshelf</h1><p class="sub">Tap a book to read it or set your bookmark.</p></div>
-    <div class="row wrap"><button class="btn primary" id="addBooks">${icon('upload')} Add books</button></div></div>
+    <div class="row wrap"><button class="btn" id="bookSearch" aria-label="Search inside books">${icon('search')} Search</button><button class="btn primary" id="addBooks">${icon('upload')} Add books</button></div></div>
     <div class="pills" role="tablist" aria-label="Filter">${[['all', 'All'], ['reading', 'Reading'], ['done', 'Completed'], ['unread', 'Not started'], ['paper', 'Paper copies']].map(([k, l]) => `<button class="pill${f === k ? ' on' : ''}" data-f="${k}" role="tab" aria-selected="${f === k}">${l} · ${cnt(k)}</button>`).join('')}</div>
-    <div class="row" style="margin-top:8px"><span class="mute small">Sort</span><select class="input" id="shelfSort" style="width:auto;min-height:40px">${[['recent', 'Recently used'], ['title', 'Title'], ['progress', 'Progress']].map(([k, l]) => `<option value="${k}" ${so === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    <div class="bookcase" id="bookcase"></div>
+    <div class="row wrap" style="margin-top:8px"><span class="mute small">Sort</span><select class="input" id="shelfSort" style="width:auto;min-height:40px">${[['recent', 'Recently used'], ['title', 'Title'], ['progress', 'Progress']].map(([k, l]) => `<option value="${k}" ${so === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="grow"></span>
+      <div class="seg sh-view" role="radiogroup" aria-label="Shelf view">${[['3d', 'Covers'], ['spines', 'Spines']].map(([k, l]) => `<button type="button" role="radio" data-sv="${k}" aria-checked="${shelfView() === k}" class="${shelfView() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <button class="btn sm" id="shelfWood" aria-label="Shelf wood: ${esc(woodOf()[1])}"><span class="wood-sw" style="background:${woodOf()[2]}"></span>Wood</button></div>
+    <div class="bookcase wood-${esc(woodOf()[0])}${shelfView() === 'spines' ? ' sp-case' : ''}" id="bookcase"></div>
     <div class="dropzone" id="drop">Drop chess books here: PDF, EPUB, TXT, HTML, Word (.docx), comic archives (.cbz) or any other file. PGN files go to Games.</div>`;
   $('#addBooks').onclick = () => $('#fileBooks').click();
+  $('#bookSearch').onclick = () => searchSheet();
   $$('[data-f]', v).forEach(b => b.onclick = () => { S.ui.shelfFilter = b.dataset.f; renderShelf(); paintIcons(v); });
   $('#shelfSort').onchange = e => { S.ui.shelfSort = e.target.value; renderShelf(); };
+  $$('[data-sv]', v).forEach(b => b.onclick = () => { S.settings.shelfView = b.dataset.sv; saveSettings(); renderShelf(); paintIcons(v); });
+  $('#shelfWood').onclick = woodSheet;
   bindDrop($('#drop'));
   layoutShelf(list);
 }
 let shelfList = [];
+const WOODS = [['walnut', 'Walnut', 'linear-gradient(#b07a48,#6b4322)'], ['oak', 'Oak', 'linear-gradient(#e0b57a,#a87a45)'], ['cherry', 'Cherry', 'linear-gradient(#c0603e,#7a2e1a)'], ['ebony', 'Ebony', 'linear-gradient(#5a5450,#1f1c1a)'], ['birch', 'White birch', 'linear-gradient(#f3ece0,#c9bda8)']];
+const woodOf = () => WOODS.find(w => w[0] === S.settings.shelfWood) || WOODS[0];
+const shelfView = () => S.settings.shelfView === 'spines' ? 'spines' : '3d';
+function woodSheet() {
+  const cur = woodOf()[0];
+  openSheet(`<h3>Shelf wood</h3><div class="wood-grid">${WOODS.map(([k, l, g]) => `<button class="wood-opt${k === cur ? ' on' : ''}" data-wd="${k}" aria-pressed="${k === cur}"><span class="wood-big wood-${k}" style="background:${g}"><i></i></span>${l}</button>`).join('')}</div>`, sh => {
+    $$('[data-wd]', sh).forEach(b => b.onclick = () => { S.settings.shelfWood = b.dataset.wd; saveSettings(); closeSheet(); rerender(); toast(`${woodOf()[1]} shelf`); });
+  });
+}
+const hashN = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function spineHTML(b) {
+  const st = bookState(b), h = hashN(b.title);
+  const w = Math.round(clamp(26 + (b.total ? Math.min(b.total, 600) / 600 * 20 : (h % 14)), 26, 46)), ht = 150 + (h % 26);
+  const lbl = `${b.title}${b.author ? ' by ' + b.author : ''}, ${st === 'done' ? 'completed' : st === 'reading' ? pctLabel(b) + ' read' : 'not started'}`;
+  return `<button class="spine-bk${b.fileId ? '' : ' nofile'}${st === 'reading' ? ' has-red' : st === 'done' ? ' has-gold' : ''}" data-book="${esc(b.id)}" aria-label="${esc(lbl)}" title="${esc(b.title)}" style="--spine:${esc(b.color || pal(b.title))};--sw:${w}px;--sh:${ht}px">
+    ${st === 'done' ? `<span class="sp-rib gold">${icon('check')}</span>` : st === 'reading' ? `<span class="sp-rib red"><b>${esc(pctLabel(b))}</b></span>` : ''}
+    <span class="sp-t">${esc(b.title)}</span>${b.author ? `<span class="sp-a">${esc(b.author.split(/\s+/).pop())}</span>` : ''}</button>`;
+}
 function layoutShelf(list) {
   if (list) shelfList = list;
   const bc = $('#bookcase'); if (!bc) return;
@@ -448,12 +608,19 @@ function layoutShelf(list) {
     const ea = $('#emptyAdd'); if (ea) ea.onclick = () => $('#fileBooks').click();
     return;
   }
-  const narrow = innerWidth <= 520;
-  const per = Math.max(2, Math.floor((bc.clientWidth - 36 + (narrow ? 16 : 22)) / (narrow ? 98 : 118)));
   let h = '';
-  for (let i = 0; i < shelfList.length; i += per) h += `<div class="shelf"><div class="shelf-books">${shelfList.slice(i, i + per).map(b => book3d(b)).join('')}</div><div class="plank"></div></div>`;
+  if (shelfView() === 'spines') {
+    const avail = bc.clientWidth - 40; let row = [], wsum = 0;
+    const flush = () => { if (row.length) h += `<div class="shelf sp-shelf"><div class="sp-row">${row.join('')}</div><div class="plank"></div></div>`; row = []; wsum = 0; };
+    for (const b of shelfList) { const sh = spineHTML(b), w = +sh.match(/--sw:(\d+)px/)[1] + 3; if (wsum + w > avail && row.length) flush(); row.push(sh); wsum += w; }
+    flush();
+  } else {
+    const narrow = innerWidth <= 520;
+    const per = Math.max(2, Math.floor((bc.clientWidth - 36 + (narrow ? 16 : 22)) / (narrow ? 98 : 118)));
+    for (let i = 0; i < shelfList.length; i += per) h += `<div class="shelf"><div class="shelf-books">${shelfList.slice(i, i + per).map(b => book3d(b)).join('')}</div><div class="plank"></div></div>`;
+  }
   bc.innerHTML = h;
-  $$('.book', bc).forEach(b => b.onclick = () => openBookSheet(b.dataset.book));
+  $$('[data-book]', bc).forEach(b => b.onclick = () => openBookSheet(b.dataset.book));
 }
 function bindDrop(z) {
   if (!z) return;
@@ -493,7 +660,7 @@ async function importFiles(files, target) {
     const rec = matchRec(`${f.name} ${meta.title || ''} ${meta.author || ''}`);
     if (!b && rec) { const ex = shelfFor(rec.key); if (ex && !ex.fileId) b = ex; }
     if (b) {
-      if (b.fileId && b.fileId !== fileId) await DB.del('files', b.fileId);
+      if (b.fileId && b.fileId !== fileId) { await DB.del('files', b.fileId); DB.del('kv', 'txt:' + b.fileId); }
       Object.assign(b, { fileId, fileName: f.name, format: kind, size: f.size, cover: meta.cover || b.cover, total: meta.total || 0, pos: null });
     } else {
       b = newBook({ title: rec ? rec.title : guess, author: rec ? rec.author : (meta.author || ''), category: rec ? rec.cat : 'other', recKey: rec ? rec.key : null, fileId, fileName: f.name, format: kind, size: f.size, cover: meta.cover || null, total: meta.total || 0 });
@@ -678,6 +845,7 @@ async function openReader(id, opts = {}) {
     }
     saveBook(b);
     if (opts.game) loadIntoPanel(opts.game);
+    if (opts.seek) setTimeout(() => seekText(opts.seek), 150);
   } catch (e) {
     console.error(e);
     $('#rdContent').innerHTML = `<div class="unsupported"><b>This book could not be opened</b>The file may be damaged or protected. ${esc(e && e.message || '')}</div>`;
@@ -1735,8 +1903,14 @@ function ratingSheet() {
     $('#rtClear', s).onclick = () => { st.rating = null; saveSettings(); closeSheet(); rerender(); toast('Rating cleared'); };
   });
 }
+function logRating(r) {
+  if (r == null) return;
+  const L = S.settings.rLog || (S.settings.rLog = []), last = L[L.length - 1], now = Date.now();
+  if (last && dayKey(new Date(last.t)) === dayKey()) { last.r = r; last.t = now; } else if (!last || last.r !== r) L.push({ t: now, r });
+  if (L.length > 400) L.splice(0, L.length - 400);
+}
 function setRating(r) {
-  S.settings.rating = r; saveSettings();
+  S.settings.rating = r; logRating(r); saveSettings();
   if (!setBand(bandOfRating(r))) toast(`Rating saved: ${r}`);
 }
 function setBand(band) {
@@ -1890,7 +2064,7 @@ function openBoardView(state, opts = {}) {
     const a = b.dataset.bv, bd = BV.board;
     if (a === 'save') saveBoardGame(bd).then(g => { if (g) { BV.game = g; keepReview(g); renderBVSide(); } });
     else if (a === 'review') { const c = $('#bvReview'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!AN.review && !AN.running && bd.main.length) runReview(S.settings.revDepth || 14); }
-    else if (a === 'guess') { if (GM.on) exitGuess(); guessSheet(); }
+    else if (a === 'guess') { if (PZ.on) { toast('Finish or stop the puzzle first'); return; } if (GM.on) exitGuess(); guessSheet(); }
     else if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
     else if (a === 'pgn') copyText(K.toPgn({ headers: BV.game ? BV.game.headers : {}, startFen: bd.startFen, moves: bd.main }), 'PGN copied');
@@ -1912,6 +2086,7 @@ function renderBVSide() {
     ${book ? `<p class="small" style="margin:8px 0 0">${icon('book').replace('<svg', '<svg style="display:inline;width:16px;height:16px;vertical-align:-3px"')} From <b>${esc(book.title)}</b>${src.pos && src.pos.page ? `, page ${src.pos.page}` : ''}</p>` : ''}
     <p class="mute small" style="margin:10px 0 0">Tap or drag pieces to try your own moves. Use the arrow keys or buttons to step through.</p>
   </div>`;
+  if (PZ.on && PZ.p) { $('#bvTitle').textContent = 'Puzzle · find the better move'; $('#bvSub').textContent = `${PZ.p.name} · move ${PZ.p.moveNo}`; }
   const bb = $('[data-bv="book"]', $('#bvBoardHost'));
   if (bb) bb.hidden = !(book && book.fileId);
   if (bb && book) bb.dataset.book = book.id;
@@ -1920,6 +2095,7 @@ function renderBVSide() {
 function closeBoardView() {
   if (BV.opts.fromReader && R.board && BV.board) { R.board.restore(BV.board.state()); renderFound(); }
   if (GM.on) exitGuess();
+  if (PZ.on) PZ.on = false;
   stopAnalysis();
   $('#boardView').hidden = true; BV.board = null; lockScroll();
   if ($('#reader').hidden) rerender(); else rdEngSync();
@@ -2094,7 +2270,7 @@ async function ccCheck(opts = {}) {
   } finally { CC.busy = false; }
 }
 function setRatingQuiet(r) {
-  S.settings.rating = r; saveSettings();
+  S.settings.rating = r; logRating(r); saveSettings();
   setBand(bandOfRating(r));
 }
 async function ccStatusHTML() {
@@ -2347,6 +2523,7 @@ function anPos(bd) {
   if (bd !== BV.board) return;
   clearTimeout(AN.t);
   if (GM.on) { drawGM(); return; }
+  if (PZ.on) { drawPZ(); return; }
   drawEval(bd);
   renderVerdict();
   if (!engOn() || AN.running || !EV()) return;
@@ -2373,6 +2550,7 @@ function pvText(fen, pv, n) {
 function drawEval(bd) {
   const el = $('#bvEng'); if (!el || bd !== BV.board) return;
   if (GM.on) { drawGM(); return; }
+  if (PZ.on) { drawPZ(); return; }
   const E = EV();
   if (!E) { el.innerHTML = ''; return; }
   const fen = bd.curFen();
@@ -2468,6 +2646,7 @@ function applyReview(rv) {
 async function runReview(depth) {
   const bd = BV.board; if (!bd || AN.running) return;
   if (GM.on) { toast('Finish or stop Guess the move first'); return; }
+  if (PZ.on) { toast('Finish or stop the puzzle first'); return; }
   if (!bd.main.length) { toast('Play or load some moves first'); return; }
   AN.running = true; AN.cancel = false; AN.prog = 0; clearTimeout(AN.t); AN.res = null;
   renderReviewCard(); drawEval(bd);
@@ -2493,7 +2672,8 @@ async function runReview(depth) {
     applyReview(rv);
     rv.acc = AN.review.acc;
     if (BV.game) { BV.game.review = rv; saveGame(BV.game); }
-    toast('Review ready');
+    const np = BV.game ? gamePuzzles(BV.game).length : 0;
+    toast(np ? `Review ready · ${np} puzzle${np > 1 ? 's' : ''} added to Train` : 'Review ready');
   } else if (!AN.cancel) toast('Review stopped');
   renderReviewCard(); anPos(bd);
 }
@@ -2598,7 +2778,7 @@ function openBookSheet(id, o = {}) {
     $('#bsDel', s).onclick = async () => {
       closeSheet();
       if (!await confirmSheet('Remove this book?', `“${b.title}” and its file will be removed from this device. Saved games stay in Games.`, 'Remove', true)) return;
-      if (b.fileId) await DB.del('files', b.fileId);
+      if (b.fileId) { await DB.del('files', b.fileId); DB.del('kv', 'txt:' + b.fileId); }
       await DB.del('books', b.id); S.books = S.books.filter(x => x.id !== b.id);
       rerender(); toast('Book removed');
     };
@@ -2661,6 +2841,111 @@ function openRecSheet(k, cat) {
   });
 }
 
+/* ---------------- SEARCH INSIDE BOOKS ---------------- */
+const TXT_V = 2;
+async function bookParts(b) {
+  if (!b.fileId) return null;
+  const key = 'txt:' + b.fileId, hit = await DB.get('kv', key);
+  if (hit && hit.v === TXT_V) return hit.parts;
+  const f = await DB.get('files', b.fileId); if (!f) return null;
+  const kind = kindOf(f.name, f.type), blob = f.blob, parts = [];
+  const domText = src => {
+    let d = new DOMParser().parseFromString(src, 'application/xhtml+xml');
+    if (d.querySelector('parsererror')) d = new DOMParser().parseFromString(src, 'text/html');
+    $$('p,div,li,br,tr,td,th,h1,h2,h3,h4,h5,h6,blockquote,section,pre,dt,dd', d).forEach(x => x.appendChild(d.createTextNode(' ')));
+    $$('script,style', d).forEach(x => x.parentNode.removeChild(x));
+    return (d.body || d.documentElement).textContent || '';
+  };
+  if (kind === 'pdf') {
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        const tc = await (await doc.getPage(i)).getTextContent();
+        parts.push({ page: i, text: tc.items.map(t => t.str + (t.hasEOL ? '\n' : ' ')).join('') });
+      }
+    } finally { try { doc.destroy(); } catch (e) { /* ignore */ } }
+  } else if (kind === 'epub') {
+    const ep = await Epub.open(blob);
+    for (let i = 0; i < ep.spine.length; i++) {
+      const zf = ep.zip.file(ep.spine[i]) || ep.zip.file(decodeURIComponent(ep.spine[i]));
+      if (zf) parts.push({ ch: i, text: domText(await zf.async('string')) });
+    }
+  } else if (['txt', 'pgn', 'docx', 'md'].includes(kind)) {
+    paginate(kind === 'docx' ? await docxText(blob) : await blob.text()).forEach((t, i) => parts.push({ page: i + 1, text: t }));
+  } else if (kind === 'html') parts.push({ ch: 0, text: domText(await blob.text()) });
+  const clean = parts.map(x => Object.assign(x, { text: x.text.replace(/-\s*\n\s*/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.text);
+  try { await DB.put('kv', { v: TXT_V, parts: clean }, key); } catch (e) { /* ignore */ }
+  return clean;
+}
+const SRCH = { tok: 0 };
+function searchSheet(q0 = '') {
+  openSheet(`<h3>Search inside books</h3><p class="mute small" style="margin-top:0">Find a word or phrase, like "Lucena" or "minority attack", in every PDF, EPUB, text and Word book on your shelf.</p>
+    <div class="search"><i data-icon="search"></i><input class="input" id="bsQ" type="search" placeholder="Search your books" value="${esc(q0)}" aria-label="Search inside books" autofocus enterkeyhint="search"></div>
+    <div id="bsStatus" class="mute small" aria-live="polite" style="margin:8px 0"></div><div id="bsRes"></div>`, s => {
+    s.classList.add('full');
+    const qi = $('#bsQ', s); let t = 0;
+    qi.oninput = () => { clearTimeout(t); t = setTimeout(() => runSearch(qi.value, s), 350); };
+    qi.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); runSearch(qi.value, s); } };
+    if (q0) runSearch(q0, s);
+  }, () => { SRCH.tok++; });
+}
+const SR_MAX = 30;
+async function runSearch(q, sh) {
+  const tok = ++SRCH.tok, st = $('#bsStatus', sh), res = $('#bsRes', sh);
+  if (!st || !res || !sh.isConnected) return;
+  q = q.trim().replace(/\s+/g, ' ');
+  if (q.length < 2) { st.textContent = ''; res.innerHTML = ''; return; }
+  const books = S.books.filter(b => b.fileId);
+  if (!books.length) { st.textContent = 'No book files on your shelf yet. Add books to search inside them.'; res.innerHTML = ''; return; }
+  const ql = q.toLowerCase(), found = [], skipped = [];
+  let total = 0, more = false;
+  for (let i = 0; i < books.length; i++) {
+    const b = books[i];
+    if (tok !== SRCH.tok) return;
+    st.textContent = `Searching ${b.title} (${i + 1} of ${books.length})…`;
+    let parts = null;
+    try { parts = await bookParts(b); } catch (e) { parts = null; }
+    if (tok !== SRCH.tok) return;
+    if (!parts || !parts.length) { skipped.push(b); continue; }
+    const hits = [];
+    for (const p of parts) {
+      const low = p.text.toLowerCase(); let at = low.indexOf(ql);
+      while (at >= 0) {
+        if (hits.length >= SR_MAX) { more = true; break; }
+        hits.push({ loc: p.page != null ? { page: p.page } : { ch: p.ch }, pre: p.text.slice(Math.max(0, at - 70), at), mid: p.text.slice(at, at + q.length), post: p.text.slice(at + q.length, at + q.length + 70), cut: at > 70 });
+        at = low.indexOf(ql, at + ql.length);
+      }
+    }
+    if (hits.length) { found.push({ b, hits }); total += hits.length; }
+  }
+  const lbl = (b, l) => l.page != null ? `Page ${l.page}` : (b.total === 1 ? 'Book' : `Chapter ${l.ch + 1}`);
+  st.textContent = total ? `${total}${more ? '+' : ''} match${total > 1 ? 'es' : ''} in ${found.length} book${found.length > 1 ? 's' : ''}` : `No matches for "${q}".`;
+  if (skipped.length && !total) st.textContent += ` ${skipped.length} book${skipped.length > 1 ? 's have' : ' has'} no searchable text (scanned pages or a format without text).`;
+  res.innerHTML = found.map(({ b, hits }, bi) => `<div class="sr-book"><div class="sr-h"><b>${esc(b.title)}</b><span class="mute small">${hits.length}${hits.length >= SR_MAX ? '+' : ''}</span></div>${hits.map((h, hi) => `<button class="sr-hit" data-sb="${bi}" data-sh="${hi}"><span class="sr-loc">${esc(lbl(b, h.loc))}</span><span class="sr-snip">${h.cut ? '…' : ''}${esc(h.pre)}<mark>${esc(h.mid)}</mark>${esc(h.post)}…</span></button>`).join('')}</div>`).join('')
+    + (skipped.length && total ? `<p class="mute small">Not searchable: ${skipped.map(b => esc(b.title)).join(', ')} (no text in the file).</p>` : '');
+  $$('[data-sb]', res).forEach(btn => btn.onclick = () => { const f = found[+btn.dataset.sb], h = f.hits[+btn.dataset.sh]; closeSheet(); openReader(f.b.id, { pos: Object.assign({ frac: 0 }, h.loc), seek: q }); });
+}
+// after opening a book from a search result, mark the first match on the page
+function seekText(q, tries = 0) {
+  const box = $('#rdContent'); if (!box || $('#reader').hidden) return;
+  const ql = q.toLowerCase(), w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const i = n.nodeValue.toLowerCase().indexOf(ql);
+    if (i >= 0 && !n.parentElement.closest('.seek')) {
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min(n.nodeValue.length, i + q.length));
+      const m = document.createElement('mark'); m.className = 'seek';
+      try { r.surroundContents(m); } catch (e) { return; }
+      m.scrollIntoView({ block: 'center' });
+      setTimeout(() => m.classList.add('fade'), 3500);
+      return;
+    }
+  }
+  // a phrase can be split across text pieces on a PDF page: fall back to its longest word
+  if (tries === 12 && q.includes(' ')) { seekText(q.split(' ').sort((a, b) => b.length - a.length)[0], 13); return; }
+  if (tries < 25) setTimeout(() => seekText(q, tries + 1), 200);
+}
+
 /* ---------------- NEW (+) AND TRAIN ---------------- */
 const saveNotes = () => DB.put('kv', S.notes, 'qnotes');
 const newBoard = () => openBoardView({ startFen: K.START, moves: [], ply: 0, meta: {} });
@@ -2720,11 +3005,137 @@ function quickNoteSheet(id) {
     const d = $('#qnDel', s); if (d) d.onclick = async () => { closeSheet(); if (await confirmSheet('Delete this note?', n.text.slice(0, 80), 'Delete', true)) { S.notes = S.notes.filter(x => x.id !== n.id); await saveNotes(); rerender(); toast('Note deleted'); } };
   });
 }
+/* ---- puzzles from your own blunders ---- */
+const PZ = { on: false, p: null, tries: 0, hint: false, busy: false, done: false, fb: null, cache: new Map() };
+function mySide(g) {
+  const h = g.headers || {}, names = [S.settings.ccUser, S.settings.name].filter(n => n && n !== 'Player').map(n => n.toLowerCase());
+  const w = names.includes((h.White || '').toLowerCase()), b = names.includes((h.Black || '').toLowerCase());
+  return w && !b ? 'w' : b && !w ? 'b' : null;
+}
+function gamePuzzles(g) {
+  const rv = g.review; if (!rv || !rv.evals || !EV()) return [];
+  const key = (g.startFen || K.START) + '|' + (g.moves || []).join(' ');
+  if (rv.key !== key) return [];
+  const ck = g.id + '|' + rv.at + '|' + (S.settings.ccUser || '') + (S.settings.name || '');
+  if (PZ.cache.has(ck)) return PZ.cache.get(ck);
+  const c = new Chess(g.startFen || K.START), fens = [c.fen()];
+  for (const m of g.moves) { if (!c.move(m, { sloppy: true })) break; fens.push(c.fen()); }
+  let out = [];
+  try {
+    const { marks } = classify(rv.evals, fens, g.moves.slice(0, fens.length - 1)), side = mySide(g);
+    marks.forEach((m, i) => {
+      if (!m || m.cls !== 'blunder' || !m.best || !m.bestSan) return;
+      const turn = fens[i].split(' ')[1];
+      if (side && turn !== side) return;
+      const lab = K.moveLabel(g.startFen || K.START, i);
+      out.push({ id: g.id + ':' + i, gameId: g.id, ply: i, fen: fens[i], turn, best: m.best, bestSan: m.bestSan, played: g.moves[i], loss: m.loss, ev: rv.evals[i], moveNo: lab ? lab.n : Math.floor(i / 2) + 1, name: g.name, at: g.createdAt || 0 });
+    });
+  } catch (e) { out = []; }
+  PZ.cache.set(ck, out);
+  return out;
+}
+const allPuzzles = () => S.games.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).flatMap(gamePuzzles);
+const pzState = id => (S.settings.pz || {})[id];
+function pzStats() { const all = allPuzzles(), solved = all.filter(p => pzState(p.id) && pzState(p.id).s).length; return { all, solved, left: all.length - solved }; }
+function puzzleSheet() {
+  const { all, solved } = pzStats();
+  if (!all.length) {
+    openSheet(`<h3>Puzzles from your games</h3><p>Each blunder found by a Stockfish review becomes a puzzle: find the move you should have played.</p><p class="mute small">${S.games.length ? 'Open one of your games and tap Review to make your first puzzles.' : 'Import your games first, then review them with Stockfish.'}</p>
+      <div class="acts">${S.games.length ? `<button class="btn primary" id="pzRev">${icon('spark')} Review my last game</button>` : `<button class="btn primary" id="pzImp">${icon('upload')} Import games</button>`}</div>`, sh => {
+      const r = $('#pzRev', sh); if (r) r.onclick = () => { closeSheet(); reviewLast(); };
+      const i = $('#pzImp', sh); if (i) i.onclick = importSheet;
+    });
+    return;
+  }
+  const next = all.find(p => !(pzState(p.id) || {}).s);
+  openSheet(`<h3>Puzzles from your games</h3><p class="mute small">${solved} of ${all.length} solved. Each one is a blunder from your reviewed games: find the better move.</p>
+    <div class="acts" style="margin-top:0">${next ? `<button class="btn primary" id="pzNext">${icon('puzzle')} Next unsolved</button>` : '<span class="mute small">All solved! Review more games for new puzzles.</span>'}</div>
+    <div class="fab-list">${all.slice(0, 40).map(p => { const st = pzState(p.id) || {}; return `<button class="fab-act" data-pz="${esc(p.id)}"><span class="mini-board" aria-hidden="true">${K.miniBoardHTML(p.fen)}</span><span class="grow"><b>Move ${p.moveNo} · ${p.turn === 'w' ? 'White' : 'Black'} to play</b><small>${esc(p.name)}</small></span>${st.s ? `<span class="pz-ok" aria-label="Solved">${icon('check')}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>`, sh => {
+    const n = $('#pzNext', sh); if (n) n.onclick = () => { closeSheet(); startPuzzle(next.id); };
+    $$('[data-pz]', sh).forEach(b => b.onclick = () => { closeSheet(); startPuzzle(b.dataset.pz); });
+  });
+}
+function startPuzzle(id) {
+  const p = allPuzzles().find(x => x.id === id); if (!p) { toast('That puzzle is no longer available'); return; }
+  if (!$('#boardView').hidden) closeBoardView();
+  openBoardView({ startFen: p.fen, moves: [], ply: 0, meta: {} });
+  const bd = BV.board;
+  if ((p.turn === 'b') !== bd.flipped) bd.flip();
+  Object.assign(PZ, { on: true, p, tries: 0, hint: false, busy: false, done: false, fb: null });
+  bd.intercept = m => pzMove(m); bd.setArrows([]);
+  renderBVSide();
+  drawPZ();
+}
+function exitPuzzle() {
+  const bd = BV.board; PZ.on = false;
+  if (bd) { bd.intercept = null; bd.setArrows([]); bd.render(); renderBVSide(); anPos(bd); }
+}
+function pzMark(solved) {
+  const all = S.settings.pz || (S.settings.pz = {}), p = PZ.p, prev = all[p.id] || {};
+  all[p.id] = { s: prev.s || solved ? 1 : 0, t: (prev.t || 0) + PZ.tries, f: prev.f || (solved && PZ.tries === 1 && !PZ.hint) ? 1 : 0, at: Date.now() };
+  saveSettings();
+}
+async function pzMove(m) {
+  const bd = BV.board, p = PZ.p; if (!bd || !PZ.on || PZ.busy || PZ.done) return;
+  PZ.tries++;
+  const uci = m.from + m.to + (m.promotion && m.promotion !== 'q' ? m.promotion : '');
+  let good = uci === p.best || (uci === p.best.slice(0, 4) && (!p.best[4] || p.best[4] === 'q')), alt = false, loss = null;
+  if (!good) {
+    PZ.busy = true; PZ.fb = { cls: 'wait', text: `${m.san}? Checking it with Stockfish…` }; bd.setArrows([{ from: m.from, to: m.to, color: '#e06c5a', opacity: .8 }]); drawPZ();
+    try {
+      const E = EV();
+      if (E && await E.start()) {
+        const c = new Chess(p.fen); c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
+        const r = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 14, multipv: 1 });
+        if (!r.cancelled && r.lines[0]) { const pov = x => p.turn === 'w' ? x : 100 - x; loss = pov(E.winPct(p.ev)) - pov(E.winPct(r.lines[0])); }
+      }
+    } catch (e) { loss = null; }
+    PZ.busy = false;
+    if (!PZ.on || BV.board !== bd) return;
+    if (loss != null && loss < 3) { good = true; alt = true; }
+  }
+  if (good) {
+    PZ.done = true; bd.intercept = null; bd.setArrows([]);
+    bd.playUci(uci);
+    if (alt) bd.setArrows([{ from: p.best.slice(0, 2), to: p.best.slice(2, 4), color: '#81b64c', opacity: .55, w: .12 }]);
+    PZ.fb = { cls: 'best', text: alt ? `${m.san} works too! Stockfish's top choice was ${p.bestSan}. In the game you played ${p.played}.` : `Correct! ${p.bestSan} is the best move. In the game you played ${p.played}.` };
+    pzMark(true); Sound.play('correct');
+  } else {
+    PZ.fb = { cls: 'blunder', text: loss == null ? `${m.san} isn't it. Try again.` : `${m.san} isn't it: it gives away ground. Try again.` };
+    Sound.play('wrong');
+  }
+  drawPZ();
+}
+function pzHint() { const bd = BV.board, p = PZ.p; if (!bd || !PZ.on || PZ.done) return; PZ.hint = true; bd.sel = p.best.slice(0, 2); bd.render(); PZ.fb = { cls: 'wait', text: `Hint: move the piece on ${p.best.slice(0, 2)}.` }; drawPZ(); }
+function pzShow() {
+  const bd = BV.board, p = PZ.p; if (!bd || !PZ.on || PZ.done) return;
+  PZ.done = true; bd.intercept = null; bd.playUci(p.best); pzMark(false);
+  PZ.fb = { cls: 'miss', text: `The best move was ${p.bestSan}. In the game you played ${p.played}. It stays unsolved so you can try it again later.` };
+  drawPZ();
+}
+function pzNextId() { const all = allPuzzles(), i = all.findIndex(x => x.id === PZ.p.id); return (all.slice(i + 1).concat(all.slice(0, i)).find(x => !(pzState(x.id) || {}).s) || {}).id; }
+function drawPZ() {
+  const el = $('#bvEng'), bd = BV.board, p = PZ.p; if (!el || !bd || !PZ.on) return;
+  el.dataset.mode = 'gm';
+  const fb = PZ.fb, nx = PZ.done ? pzNextId() : null, { solved, all } = pzStats();
+  el.innerHTML = `<div class="gm">
+    <div class="gm-top"><span class="gm-ic">${icon('puzzle')}</span><b class="grow">Puzzle</b><span class="gm-score">${solved}<small> / ${all.length} solved</small></span><button class="btn sm ghost" id="pzExit">${PZ.done ? 'Done' : 'Stop'}</button></div>
+    <div class="gm-fb gm-${fb ? fb.cls : 'idle'}">${esc(fb ? fb.text : `In the game you played ${p.played} here, a blunder. Find a better move.`)}</div>
+    <div class="gm-prompt">${PZ.done ? (nx ? 'Ready for the next one?' : 'No unsolved puzzles left.') : PZ.busy ? 'Thinking…' : `<b>${p.turn === 'w' ? 'White' : 'Black'}</b> to play · move ${p.moveNo}`}</div>
+    <div class="gm-acts">${PZ.done ? (nx ? `<button class="btn sm primary" id="pzNx">${icon('puzzle')} Next puzzle</button>` : '') + `<button class="btn sm" id="pzList">All puzzles</button>`
+      : `<button class="btn sm" id="pzHint" ${PZ.busy || PZ.hint ? 'disabled' : ''}>Hint</button><button class="btn sm ghost" id="pzShow" ${PZ.busy ? 'disabled' : ''}>Show the move</button>`}</div></div>`;
+  $('#pzExit', el).onclick = exitPuzzle;
+  const h = $('#pzHint', el); if (h) h.onclick = pzHint;
+  const sw = $('#pzShow', el); if (sw) sw.onclick = pzShow;
+  const n = $('#pzNx', el); if (n) n.onclick = () => startPuzzle(nx);
+  const l = $('#pzList', el); if (l) l.onclick = puzzleSheet;
+}
 function renderTrain() {
   const lg = lastGame(), v = $('#view');
   const card = (k, ic, c, l, sub) => `<button class="tr-card" data-tr="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><b>${l}</b><small>${sub}</small></button>`;
   v.innerHTML = `<h1>Train</h1><p class="sub">Practise with your own games and keep your ideas in one place.</p>
     <div class="tr-grid">
+      ${card('puzzle', 'puzzle', '#f07a6a', 'Puzzles from your games', (() => { const z = pzStats(); return z.all.length ? `${z.left} to solve · ${z.solved} solved` : 'Review a game to make puzzles'; })())}
       ${card('guess', 'target', '#d99bea', 'Guess the move', playable().length ? 'Play through a saved game' : 'Import a game to start')}
       ${card('review', 'spark', '#f2a541', 'Review your last game', lg ? esc(lg.name) : 'No games yet')}
       ${card('board', 'board', '#81b64c', 'Analysis board', 'Set up any position')}
@@ -2732,7 +3143,7 @@ function renderTrain() {
     </div>
     <div class="sect-h"><h2>Quick notes</h2><span class="mute small">${S.notes.length}</span></div>
     <div id="qnList">${S.notes.map(n => `<button class="qn" data-qn="${esc(n.id)}"><span class="qn-t">${esc(n.text)}</span><small class="mute">${esc(new Date(n.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</small></button>`).join('') || '<div class="empty">No notes yet. Tap the green + and choose Quick note.</div>'}</div>`;
-  $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'guess') pickGuessGame(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
+  $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'guess') pickGuessGame(); else if (k === 'puzzle') puzzleSheet(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
   $$('[data-qn]', v).forEach(b => b.onclick = () => quickNoteSheet(b.dataset.qn));
 }
 
@@ -2984,8 +3395,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto'];
-const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto'];
+const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -3071,7 +3482,7 @@ async function syncNow(opts = {}) {
         const oldB = new Map(S.books.map(b => [b.id, b]));
         const nb = books.map(r => { const l = oldB.get(r.id); const b = Object.assign(newBook({}), l || {}, r); b.fileId = l ? l.fileId : null; b.remoteFile = !b.fileId && !!r.hasFile; delete b.hasFile; return b; });
         for (const b of nb) { const l = oldB.get(b.id); if (!l || hsh(l) !== hsh(b) || !!l.remoteFile !== b.remoteFile) { changedHere = true; await saveBook(b); } }
-        for (const [id, l] of oldB) if (!nb.find(b => b.id === id)) { changedHere = true; await DB.del('books', id); if (l.fileId) await DB.del('files', l.fileId); }
+        for (const [id, l] of oldB) if (!nb.find(b => b.id === id)) { changedHere = true; await DB.del('books', id); if (l.fileId) { await DB.del('files', l.fileId); DB.del('kv', 'txt:' + l.fileId); } }
         S.books = nb;
         const oldG = new Map(S.games.map(g => [g.id, g]));
         for (const g of games) { const l = oldG.get(g.id); if (!l || hsh(l) !== hsh(g)) { changedHere = true; await saveGame(g); } }
@@ -3188,6 +3599,6 @@ async function bootSync() {
   if (syncOn()) syncNow({ quiet: true });
 }
 
-window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC };
+window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle };
 start();
 })();

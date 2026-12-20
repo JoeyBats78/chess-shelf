@@ -30,6 +30,24 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 
 Books and training plans are grouped into 23 ranks set by your chess.com rapid rating. Rank 1 is 0-500, then one rank per 100 points up to Rank 17 (2000-2100), then steps of 90: Rank 18 2100-2190, Rank 19 2190-2280, Rank 20 2280-2370, Rank 21 2370-2460, Rank 22 2460-2550 and Rank 23 2550+. Each rank uses the book list of the matching row of the cohort table. Covers you upload show next to the books in your training plan.
 
+## Streaks, goals and progress
+
+- **Study streak**: the flame next to your name counts the days you studied (at least a minute of reading, games or a logged task). Miss one day and the streak freezes (blue snowflake); miss two days in a row and it starts again. Tap it for your last 14 days and best streak.
+- **Weekly goal** (Activity tab): minutes to study Monday to Sunday, with a bar per day.
+- **Rating history** (Activity tab): a line of your chess.com rating, built from ratings the app has seen and the ratings in your imported chess.com games (same time control as Settings). Gold markers show when you finished each book. Tap the line for a date; a table view is included.
+
+## Puzzles from your games
+
+After a Stockfish review, every blunder you made becomes a puzzle in Train → Puzzles from your games. Find the better move; Stockfish accepts any move that is about as good as its top choice. Hint and Show the move are there if you're stuck; solved puzzles are remembered and synced.
+
+## Search inside books
+
+Shelf → Search looks for a word or phrase in every PDF, EPUB, text, Markdown, HTML and Word book on your shelf. Tap a result to open the book at that page or chapter with the match marked. The text of each book is read once and kept on the device; scanned PDFs without a text layer can't be searched.
+
+## Shelf style
+
+On the Shelf, switch between Covers (3D books) and Spines (a compact view for big libraries), and pick the wood: Walnut, Oak, Cherry, Ebony or White birch.
+
 ## Navigation
 
 The bottom bar holds Home, Shelf, a green **+**, Train and Games. The + opens Add a book, Import games (PGN file, paste or chess.com), Analysis board, Guess the move and Quick note. Train collects Guess the move, Review your last game, the analysis board and your quick notes (kept in backups and sync). Recommended books are under Shelf → Recommended.
