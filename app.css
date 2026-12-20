@@ -753,3 +753,14 @@ mark.seek.fade{background:rgba(247,198,49,.25)}
 .spine-bk.has-red{padding-top:30px}
 .sp-rib.red{min-height:38px}
 .sp-rib.red b{font-size:8px}
+
+/* ---------- shelf header ---------- */
+.shelf-search{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:14px 0 10px;padding:0 14px;border-radius:12px;background:var(--field);color:var(--dim);cursor:text;border:1px solid var(--line)}
+.shelf-search:focus-visible{outline:3px solid var(--blue)}
+.shelf-search svg{width:20px;height:20px;flex:none}
+.shelf-tools{display:flex;align-items:center;gap:8px}
+.shelf-tools select{flex:1 1 auto;min-width:0;width:auto;min-height:44px}
+.shelf-tools .sh-view{flex:none}
+.wood-btn{flex:none;width:44px;height:44px;border-radius:10px;background:var(--card)}
+.wood-btn .wood-sw{width:22px;height:22px;border-radius:6px}
+@media (pointer:coarse){.dropzone{display:none}}

@@ -91,7 +91,7 @@ const DB = {
 const S = {
   books: [], games: [], activity: {}, tasks: [], notes: [], route: 'home',
   settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', boardTheme: 'green', pieces: 'cburnett', sound: true },
-  ui: { shelfFilter: 'all', shelfSort: 'recent', recBand: null, recQuery: '', gameQuery: '' }
+  ui: { shelfSort: 'recent', recBand: null, recQuery: '', gameQuery: '' }
 };
 const saveBook = b => DB.put('books', b);
 const saveGame = g => DB.put('games', g);
@@ -552,29 +552,22 @@ async function importBackup(file) {
 /* ---------------- SHELF ---------------- */
 const shelfSwitch = on => `<div class="seg sw-top" role="tablist" aria-label="Shelf view">${[['shelf', 'My shelf'], ['books', 'Recommended']].map(([k, l]) => `<a role="tab" href="#${k}" aria-selected="${on === k}" class="${on === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
 function renderShelf() {
-  const f = S.ui.shelfFilter, so = S.ui.shelfSort;
-  let list = S.books.slice();
-  if (f === 'reading') list = list.filter(b => bookState(b) === 'reading');
-  else if (f === 'done') list = list.filter(b => b.done);
-  else if (f === 'unread') list = list.filter(b => bookState(b) === 'unread');
-  else if (f === 'paper') list = list.filter(b => !b.fileId);
+  const so = S.ui.shelfSort;
+  const list = S.books.slice();
   if (so === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
   else if (so === 'progress') list.sort((a, b) => (b.done ? 101 : b.progress) - (a.done ? 101 : a.progress));
   else list.sort((a, b) => Math.max(b.lastOpened || 0, b.addedAt) - Math.max(a.lastOpened || 0, a.addedAt));
-  const cnt = k => k === 'all' ? S.books.length : k === 'reading' ? S.books.filter(b => bookState(b) === 'reading').length : k === 'done' ? S.books.filter(b => b.done).length : k === 'unread' ? S.books.filter(b => bookState(b) === 'unread').length : S.books.filter(b => !b.fileId).length;
   const v = $('#view');
-  v.innerHTML = `${shelfSwitch('shelf')}<div class="shelf-head"><div><h1>My bookshelf</h1><p class="sub">Tap a book to read it or set your bookmark.</p></div>
-    <div class="row wrap"><button class="btn" id="bookSearch" aria-label="Search inside books">${icon('search')} Search</button><button class="btn primary" id="addBooks">${icon('upload')} Add books</button></div></div>
-    <div class="pills" role="tablist" aria-label="Filter">${[['all', 'All'], ['reading', 'Reading'], ['done', 'Completed'], ['unread', 'Not started'], ['paper', 'Paper copies']].map(([k, l]) => `<button class="pill${f === k ? ' on' : ''}" data-f="${k}" role="tab" aria-selected="${f === k}">${l} · ${cnt(k)}</button>`).join('')}</div>
-    <div class="row wrap" style="margin-top:8px"><span class="mute small">Sort</span><select class="input" id="shelfSort" style="width:auto;min-height:40px">${[['recent', 'Recently used'], ['title', 'Title'], ['progress', 'Progress']].map(([k, l]) => `<option value="${k}" ${so === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <span class="grow"></span>
+  v.innerHTML = `${shelfSwitch('shelf')}<h1>My bookshelf</h1><p class="sub">${S.books.length ? `${S.books.length} book${S.books.length > 1 ? 's' : ''} · tap one to read it or set your bookmark.` : 'Tap the green + to add your chess books.'}</p>
+    <button class="shelf-search" id="bookSearch">${icon('search')}<span>Search inside your books</span></button>
+    <div class="shelf-tools">
+      <select class="input" id="shelfSort" aria-label="Sort books">${[['recent', 'Recently used'], ['title', 'Title'], ['progress', 'Progress']].map(([k, l]) => `<option value="${k}" ${so === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <div class="seg sh-view" role="radiogroup" aria-label="Shelf view">${[['3d', 'Covers'], ['spines', 'Spines']].map(([k, l]) => `<button type="button" role="radio" data-sv="${k}" aria-checked="${shelfView() === k}" class="${shelfView() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <button class="btn sm" id="shelfWood" aria-label="Shelf wood: ${esc(woodOf()[1])}"><span class="wood-sw" style="background:${woodOf()[2]}"></span>Wood</button></div>
+      <button class="icon-btn wood-btn" id="shelfWood" aria-label="Shelf wood: ${esc(woodOf()[1])}" title="Shelf wood"><span class="wood-sw" style="background:${woodOf()[2]}"></span></button>
+    </div>
     <div class="bookcase wood-${esc(woodOf()[0])}${shelfView() === 'spines' ? ' sp-case' : ''}" id="bookcase"></div>
     <div class="dropzone" id="drop">Drop chess books here: PDF, EPUB, TXT, HTML, Word (.docx), comic archives (.cbz) or any other file. PGN files go to Games.</div>`;
-  $('#addBooks').onclick = () => $('#fileBooks').click();
   $('#bookSearch').onclick = () => searchSheet();
-  $$('[data-f]', v).forEach(b => b.onclick = () => { S.ui.shelfFilter = b.dataset.f; renderShelf(); paintIcons(v); });
   $('#shelfSort').onchange = e => { S.ui.shelfSort = e.target.value; renderShelf(); };
   $$('[data-sv]', v).forEach(b => b.onclick = () => { S.settings.shelfView = b.dataset.sv; saveSettings(); renderShelf(); paintIcons(v); });
   $('#shelfWood').onclick = woodSheet;
@@ -604,7 +597,7 @@ function layoutShelf(list) {
   if (list) shelfList = list;
   const bc = $('#bookcase'); if (!bc) return;
   if (!shelfList.length) {
-    bc.innerHTML = `<div class="shelf"><div class="shelf-empty">${S.books.length ? 'No books match this filter.' : 'Your shelf is empty. Add your chess book files, or add paper copies from Recommended.'}${S.books.length ? '' : `<div class="row wrap" style="justify-content:center;margin-top:14px"><button class="btn primary" id="emptyAdd">${icon('upload')} Add books</button><a class="btn" href="#books">${icon('star')} Recommended</a></div>`}</div><div class="plank"></div></div>`;
+    bc.innerHTML = `<div class="shelf"><div class="shelf-empty">Your shelf is empty. Add your chess book files, or add paper copies from Recommended.${S.books.length ? '' : `<div class="row wrap" style="justify-content:center;margin-top:14px"><button class="btn primary" id="emptyAdd">${icon('upload')} Add books</button><a class="btn" href="#books">${icon('star')} Recommended</a></div>`}</div><div class="plank"></div></div>`;
     const ea = $('#emptyAdd'); if (ea) ea.onclick = () => $('#fileBooks').click();
     return;
   }
