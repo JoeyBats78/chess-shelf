@@ -24,7 +24,7 @@ const P = {
   board: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', fwd: '<path d="M9 18l6-6-6-6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', train: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', check: '<path d="M5 12l5 5 9-10"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   toc: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
@@ -89,7 +89,7 @@ const DB = {
 };
 
 const S = {
-  books: [], games: [], activity: {}, tasks: [], route: 'home',
+  books: [], games: [], activity: {}, tasks: [], notes: [], route: 'home',
   settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', boardTheme: 'green', pieces: 'cburnett', sound: true },
   ui: { shelfFilter: 'all', shelfSort: 'recent', recBand: null, recQuery: '', gameQuery: '' }
 };
@@ -203,12 +203,13 @@ async function copyText(t, msg) {
 function lockScroll() { document.body.style.overflow = (!$('#reader').hidden || !$('#boardView').hidden) ? 'hidden' : ''; }
 
 /* ---------------- router ---------------- */
-const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, games: renderGames };
+const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames };
+const TAB_OF = { books: 'shelf' };
 function route() {
   $('#toast').classList.remove('on');
   const r = (location.hash || '#home').slice(1);
   S.route = ROUTES[r] ? r : 'home';
-  $$('#tabs a').forEach(a => { const on = a.dataset.route === S.route; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $$('#tabs a').forEach(a => { const on = a.dataset.route === (TAB_OF[S.route] || S.route); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   ROUTES[S.route]();
   paintIcons($('#view'));
 }
@@ -226,7 +227,7 @@ function renderHome() {
   v.innerHTML = `${gradHTML()}
   <div class="profile">
     <div class="av-btn" id="homeAv">${avatarHTML(st.avatar)}</div>
-    <div class="grow"><h1>${esc(st.name || 'Player')}</h1><div class="band">${esc(st.band)}${st.rating != null ? ` · <span class="small">rated ${esc(st.rating)}</span>` : ''}</div></div>
+    <div class="grow"><h1>${esc(st.name || 'Player')}</h1><div class="band">${rankName(st.band)} · <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span></div></div>
     <button class="icon-btn" id="homeGear" aria-label="Profile and settings">${icon('gear')}</button>
   </div>
   <div class="stats">
@@ -302,8 +303,8 @@ function planHTML(band) {
     return `<details class="plan" data-sec="${c}" ${open ? 'open' : ''}><summary><span class="chip cat-${c}">${esc(CATS[c])}</span><div><h3>${esc(label)}</h3><span class="mute small">${d} / ${items.length} complete</span></div><span class="chev">${icon('chev')}</span></summary>
       <div class="tasks">${items.map(r => planTask(r, c)).join('')}</div></details>`;
   }).join('');
-  return `<div class="field"><span>Rating band</span><select class="input" id="planBand">${BANDS.map(x => `<option ${x === b.band ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-    <div class="row" style="margin-bottom:10px"><b class="grow">Plan for ${esc(b.band)}</b><span class="mute">${dn} / ${tot} complete</span></div>
+  return `<div class="field"><span>Rank (chess.com rapid)</span><select class="input" id="planBand">${BANDS.map(x => `<option value="${esc(x)}" ${x === b.band ? 'selected' : ''}>${rankFull(x)}</option>`).join('')}</select></div>
+    <div class="row" style="margin-bottom:10px"><b class="grow">Plan for ${rankName(b.band)}</b><span class="mute">${dn} / ${tot} complete</span></div>
     <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--gold)"></b></div>${html}${customSectionHTML()}`;
 }
 function planTask(r, cat) {
@@ -313,7 +314,7 @@ function planTask(r, cat) {
     <button class="check${st === 'done' ? ' on' : ''}" data-done="${esc(k)}" data-cat="${cat}" aria-label="${st === 'done' ? 'Mark not completed' : 'Mark completed'}: ${esc(r[1])}" aria-pressed="${st === 'done'}">${st === 'done' ? icon('check') : ''}</button>
     <button class="task-btn" data-rec="${esc(k)}" data-cat="${cat}"><div class="t-main"><h4>${esc(r[1])}</h4><div class="meta">${esc(r[0])}${r[2] ? ' · ' + esc(r[2]) : ''}</div>
     ${st === 'reading' ? `<div class="bar"><b style="width:${b.progress}%;background:var(--red)"></b></div><div class="meta">${esc(pctLabel(b))} read</div>` : ''}
-    ${!b ? '<div class="meta" style="color:var(--dim)">Not on your shelf yet</div>' : ''}</div></button></div>`;
+    ${!b ? '<div class="meta" style="color:var(--dim)">Not on your shelf yet</div>' : ''}</div>${b && b.cover ? `<img class="t-cover" src="${esc(b.cover)}" alt="" loading="lazy">` : ''}</button></div>`;
 }
 function bindHome(body) {
   $$('[data-open]', body).forEach(b => b.onclick = () => { const bk = S.books.find(x => x.id === b.dataset.open); if (bk && bk.fileId) openReader(bk.id); else if (bk) openBookSheet(bk.id); });
@@ -344,8 +345,8 @@ async function openSettings() {
   openSheet(`<h3>Profile and settings</h3>
     <div class="set-av">${avatarHTML(st.avatar)}<div class="grow"><b>Profile picture</b><div class="mute small">A chess avatar or your own photo</div></div><button class="btn sm" id="setAv">Change</button></div>
     <label class="field"><span>Your name</span><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>
-    <label class="field"><span>chess.com rating</span><input class="input" id="setRating" type="number" inputmode="numeric" min="0" max="3500" value="${st.rating ?? ''}" placeholder="Sets your band automatically"></label>
-    <label class="field"><span>Rating band</span><select class="input" id="setBand">${BANDS.map(b => `<option ${b === st.band ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+    <label class="field"><span>chess.com rating</span><input class="input" id="setRating" type="number" inputmode="numeric" min="0" max="3500" value="${st.rating ?? ''}" placeholder="Sets your rank automatically"></label>
+    <label class="field"><span>Rank (chess.com rapid)</span><select class="input" id="setBand">${BANDS.map(b => `<option value="${esc(b)}" ${b === st.band ? 'selected' : ''}>${rankFull(b)}</option>`).join('')}</select></label>
     <div class="acts"><button class="btn primary" id="setSave">Save</button></div>
     <h3 style="margin-top:22px;font-size:18px">chess.com account</h3>
     <div class="set-av"><span class="sync-ic">${icon('link')}</span><div class="grow small" id="setCcSt">${await ccStatusHTML()}</div><div class="set-btns">${st.ccUser ? '<button class="btn sm ghost" id="setCcNow">Check now</button>' : ''}<button class="btn sm" id="setCc">${st.ccUser ? 'Edit' : 'Connect'}</button></div></div>
@@ -361,7 +362,7 @@ async function openSettings() {
       <button class="btn ghost" id="setImport">${icon('upload')} Restore backup</button>
     </div>
     <p class="mute small" style="margin-top:12px">Backups hold your shelf, progress, games and activity. Book files stay on this device; re-attach them after restoring elsewhere.</p>
-    <p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Book list grouped by rating band as you provided it.</p>`, s => {
+    <p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Book list grouped by rank (chess.com rapid rating) as you provided it.</p>`, s => {
     $('#setSave', s).onclick = () => {
       const rv = $('#setRating', s).value.trim();
       if (rv !== '' && (isNaN(+rv) || +rv < 0 || +rv > 3500)) { toast('Enter a rating from 0 to 3500'); return; }
@@ -369,9 +370,10 @@ async function openSettings() {
       const ratingChanged = rv !== '' && +rv !== st.rating, pickedBand = $('#setBand', s).value;
       if (rv === '') st.rating = null;
       closeSheet();
-      if (ratingChanged) { st.rating = Math.round(+rv); saveSettings(); setBand(bandOfRating(st.rating)); }
-      else setBand(pickedBand);
-      if (!$('.grad-fx')) toast('Settings saved');
+      let up;
+      if (ratingChanged) { st.rating = Math.round(+rv); saveSettings(); up = setBand(bandOfRating(st.rating)); }
+      else up = setBand(pickedBand);
+      if (!up) toast('Settings saved');
     };
     $('#setCc', s).onclick = () => { closeSheet(); ccSheet(true); };
     if ($('#setCcNow', s)) $('#setCcNow', s).onclick = async e => { e.target.disabled = true; e.target.textContent = 'Checking…'; await ccCheck({ games: true }); if ($('#setCcSt')) { $('#setCcSt').innerHTML = await ccStatusHTML(); e.target.disabled = false; e.target.textContent = 'Check now'; } };
@@ -384,7 +386,7 @@ async function openSettings() {
   });
 }
 function exportBackup() {
-  const data = { app: 'chess-shelf', v: 1, at: new Date().toISOString(), settings: S.settings, activity: S.activity, tasks: S.tasks, books: S.books.map(b => Object.assign({}, b, { fileId: null, hadFile: !!b.fileId })), games: S.games };
+  const data = { app: 'chess-shelf', v: 1, at: new Date().toISOString(), settings: S.settings, activity: S.activity, tasks: S.tasks, notes: S.notes, books: S.books.map(b => Object.assign({}, b, { fileId: null, hadFile: !!b.fileId })), games: S.games };
   try {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
@@ -404,12 +406,15 @@ async function importBackup(file) {
     for (const b of d.books || []) { const ex = S.books.find(x => x.id === b.id); const nb = Object.assign(newBook({}), b, { fileId: ex ? ex.fileId : null }); delete nb.hadFile; if (ex) Object.assign(ex, nb); else S.books.push(nb); await saveBook(ex || nb); }
     for (const t of d.tasks || []) if (!S.tasks.find(x => x.id === t.id)) S.tasks.push(t);
     saveTasks();
+    for (const n of d.notes || []) if (!S.notes.find(x => x.id === n.id)) S.notes.push(n);
+    saveNotes();
     for (const g of d.games || []) { if (!S.games.find(x => x.id === g.id)) { S.games.push(g); await saveGame(g); } }
     saveSettings(); DB.put('kv', S.activity, 'activity'); rerender(); toast('Backup restored');
   } catch (e) { toast('That file is not a Chess Shelf backup'); }
 }
 
 /* ---------------- SHELF ---------------- */
+const shelfSwitch = on => `<div class="seg sw-top" role="tablist" aria-label="Shelf view">${[['shelf', 'My shelf'], ['books', 'Recommended']].map(([k, l]) => `<a role="tab" href="#${k}" aria-selected="${on === k}" class="${on === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
 function renderShelf() {
   const f = S.ui.shelfFilter, so = S.ui.shelfSort;
   let list = S.books.slice();
@@ -422,7 +427,7 @@ function renderShelf() {
   else list.sort((a, b) => Math.max(b.lastOpened || 0, b.addedAt) - Math.max(a.lastOpened || 0, a.addedAt));
   const cnt = k => k === 'all' ? S.books.length : k === 'reading' ? S.books.filter(b => bookState(b) === 'reading').length : k === 'done' ? S.books.filter(b => b.done).length : k === 'unread' ? S.books.filter(b => bookState(b) === 'unread').length : S.books.filter(b => !b.fileId).length;
   const v = $('#view');
-  v.innerHTML = `<div class="shelf-head"><div><h1>My bookshelf</h1><p class="sub">Tap a book to read it or set your bookmark.</p></div>
+  v.innerHTML = `${shelfSwitch('shelf')}<div class="shelf-head"><div><h1>My bookshelf</h1><p class="sub">Tap a book to read it or set your bookmark.</p></div>
     <div class="row wrap"><button class="btn primary" id="addBooks">${icon('upload')} Add books</button></div></div>
     <div class="pills" role="tablist" aria-label="Filter">${[['all', 'All'], ['reading', 'Reading'], ['done', 'Completed'], ['unread', 'Not started'], ['paper', 'Paper copies']].map(([k, l]) => `<button class="pill${f === k ? ' on' : ''}" data-f="${k}" role="tab" aria-selected="${f === k}">${l} · ${cnt(k)}</button>`).join('')}</div>
     <div class="row" style="margin-top:8px"><span class="mute small">Sort</span><select class="input" id="shelfSort" style="width:auto;min-height:40px">${[['recent', 'Recently used'], ['title', 'Title'], ['progress', 'Progress']].map(([k, l]) => `<option value="${k}" ${so === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -1700,25 +1705,30 @@ function fenSheet(bd, o) {
 }
 
 /* ---------------- GRADUATION ---------------- */
-const bandRange = b => { const m = String(b).match(/(\d+)(?:-(\d+))?/); return [+m[1], m[2] ? +m[2] : Infinity]; };
-const bandOfRating = r => BANDS.find(b => { const [lo, hi] = bandRange(b); return r >= lo && r < hi; }) || (r < 0 ? BANDS[0] : BANDS[BANDS.length - 1]);
-const LEVEL_PIECES = [[5, 'n', 'Knight'], [10, 'b', 'Bishop'], [15, 'r', 'Rook'], [20, 'q', 'Queen'], [99, 'k', 'King']];
-const pieceFor = band => { const i = BANDS.indexOf(band); return LEVEL_PIECES.find(([max]) => i <= max); };
+/* Rank N is row N of the cohort table; the chess.com rapid column sets its rating range. */
+const RANK_CC = [0, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2190, 2280, 2370, 2460, 2550];
+const rankNo = band => Math.max(0, BANDS.indexOf(band)) + 1;
+const rankName = band => `Rank ${rankNo(band)}`;
+const rankRange = band => { const i = rankNo(band) - 1; return [RANK_CC[i], RANK_CC[i + 1] ?? Infinity]; };
+const rankCC = band => { const [lo, hi] = rankRange(band); return hi === Infinity ? `${lo}+` : `${lo}-${hi}`; };
+const rankFull = band => `${rankName(band)} · ${rankCC(band)}`;
+const bandRange = rankRange;
+const bandOfRating = r => BANDS.find(b => { const [lo, hi] = rankRange(b); return r >= lo && r < hi; }) || (r < 0 ? BANDS[0] : BANDS[BANDS.length - 1]);
 const CAP = '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>';
 function gradHTML() {
   const st = S.settings, [lo, hi] = bandRange(st.band), i = BANDS.indexOf(st.band), next = BANDS[i + 1];
   const r = st.rating;
   let pct = 0, left = '', right = '';
-  if (!next) { pct = 100; left = `${esc(st.band)} · top level`; right = r ? `Rating ${r}` : 'Add rating'; }
-  else if (r == null || r === '') { left = `${esc(st.band)} → ${esc(next)}`; right = 'Add your rating'; }
-  else { pct = clamp((r - lo) / (hi - lo) * 100, 0, 100); left = `${esc(st.band)} → ${esc(next)}`; right = r >= hi ? 'Ready to graduate!' : `${r} · ${hi - r} to go`; }
-  return `<button class="grad" id="gradBar" aria-label="Graduation progress: ${left.replace(/<[^>]*>/g, '')}. ${right}. Tap to update your rating.">
+  if (!next) { pct = 100; left = `${rankName(st.band)} · top rank`; right = r ? `Rating ${r}` : 'Add rating'; }
+  else if (r == null || r === '') { left = `${rankName(st.band)} → ${rankName(next)}`; right = 'Add your rating'; }
+  else { pct = clamp((r - lo) / (hi - lo) * 100, 0, 100); left = `${rankName(st.band)} → ${rankName(next)}`; right = r >= hi ? 'Ready to rank up!' : `${r} · ${hi - r} to go`; }
+  return `<button class="grad" id="gradBar" aria-label="Rank progress: ${left.replace(/<[^>]*>/g, '')}. ${right}. Tap to update your rating.">
     <span class="grad-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${CAP}</svg><span class="grow">${left}</span><span class="grad-r">${right}</span></span>
     <span class="grad-track"><b style="width:${pct}%"></b></span></button>`;
 }
 function ratingSheet() {
   const st = S.settings;
-  openSheet(`<h3>Your chess.com rating</h3><p class="mute small">Enter your current rating. Your rating band and training plan follow it, and you graduate when you reach the next band.</p>
+  openSheet(`<h3>Your chess.com rating</h3><p class="mute small">Enter your current rating. Your rank and training plan follow it, and you rank up when you reach the next rank's chess.com rapid range.</p>
     <form id="rtForm" novalidate><label class="field"><span>Rating</span><input class="input" id="rtVal" type="number" inputmode="numeric" min="0" max="3500" step="1" value="${st.rating ?? ''}" placeholder="for example 1250" autofocus></label>
     <div class="acts"><button type="button" class="btn ghost" id="rtClear">Clear rating</button><button class="btn primary">Save rating</button></div></form>`, s => {
     $('#rtForm', s).onsubmit = e => { e.preventDefault(); const v = $('#rtVal', s).value.trim(); if (v === '' || isNaN(+v) || +v < 0 || +v > 3500) { toast('Enter a rating from 0 to 3500'); return; } closeSheet(); setRating(Math.round(+v)); };
@@ -1727,44 +1737,34 @@ function ratingSheet() {
 }
 function setRating(r) {
   S.settings.rating = r; saveSettings();
-  setBand(bandOfRating(r));
-  if (!$('.grad-fx')) toast(`Rating saved: ${r}`);
+  if (!setBand(bandOfRating(r))) toast(`Rating saved: ${r}`);
 }
 function setBand(band) {
   const st = S.settings, up = BANDS.indexOf(band) > BANDS.indexOf(st.band);
   st.band = band; S.ui.recBand = null; saveSettings(); rerender();
   if (up) celebrate(band);
+  return up;
 }
 function celebrate(band) {
-  const [, p, name] = pieceFor(band);
-  const old = $('.grad-fx'); if (old) old.remove();
+  const old = $('.conf-fx'); if (old) old.remove();
   const colors = ['#81b64c', '#e8b931', '#d99bea', '#7fb8f0', '#f07a6a', '#ffffff'];
   let conf = '';
-  for (let i = 0; i < 120; i++) conf += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 8}px;animation-duration:${2.6 + Math.random() * 2.4}s;animation-delay:${1.5 + Math.random() * 1.6}s;--dx:${(Math.random() * 2 - 1) * 90}px;--r:${Math.random() * 900 - 450}deg"></i>`;
+  for (let i = 0; i < 120; i++) conf += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 8}px;animation-duration:${2.6 + Math.random() * 2.4}s;animation-delay:${Math.random() * 1.2}s;--dx:${(Math.random() * 2 - 1) * 90}px;--r:${Math.random() * 900 - 450}deg"></i>`;
   const el = document.createElement('div');
-  el.className = 'grad-fx'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'You graduated');
-  el.innerHTML = `<div class="confetti" aria-hidden="true">${conf}</div>
-    <div class="grad-card">
-      <div class="egg" aria-hidden="true"><span class="rays"></span><span class="newp pc-w${p}"></span>
-        <span class="half l pc-wp"></span><span class="half r pc-wp"></span>
-        <svg class="crack" viewBox="0 0 100 100"><polyline points="52,4 46,22 55,38 44,55 54,72 47,96"/></svg></div>
-      <h2>You graduated!</h2>
-      <p class="g-band">Welcome to ${esc(band)}</p>
-      <p class="g-sub">Your pawn promoted to a ${name}. New books are waiting in your training plan.</p>
-      <div class="acts" style="justify-content:center"><button class="btn primary" id="gradGo">See my new plan</button><button class="btn ghost" id="gradClose">Close</button></div>
-    </div>`;
+  el.className = 'conf-fx confetti'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = conf;
   document.body.appendChild(el);
-  try { setTimeout(() => navigator.vibrate && navigator.vibrate([25, 40, 25, 40, 60]), 1300); } catch (e) { /* ignore */ }
-  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
-  $('#gradClose', el).onclick = close;
-  $('#gradGo', el).onclick = () => { close(); S.settings.homeTab = 'plan'; saveSettings(); if (location.hash !== '#home') location.hash = '#home'; else rerender(); };
-  setTimeout(() => { const b = $('#gradGo', el); if (b) b.focus(); }, 50);
+  toast(`You reached ${rankName(band)}!`);
+  try { navigator.vibrate && navigator.vibrate([25, 40, 25, 40, 60]); } catch (e) { /* ignore */ }
+  setTimeout(() => el.remove(), 6500);
 }
 
 /* ---------------- CUSTOM TASKS ---------------- */
 const TCATS = { games: 'Games/Analysis', tactics: 'Tactics', openings: 'Openings', middlegame: 'Middlegame', endgame: 'Endgame' };
 const TACT = { games: 'games', tactics: 'tactics', openings: 'openings', middlegame: 'main', endgame: 'endgames' };
-const UNITS = ['minutes', 'hours', 'games', 'puzzles', 'exercises', 'pages', 'chapters', 'times'];
+const UNITS = ['minutes', 'hours', 'games', 'puzzles', 'exercises', 'pages', 'chapters', 'times', 'score'];
+const unitLabel = u => u === 'score' ? 'target score' : u;
+const isScore = t => t.unit === 'score';
 const saveTasks = () => DB.put('kv', S.tasks, 'tasks');
 const fmtN = n => Math.round(n * 100) / 100;
 function customRow(t) {
@@ -1772,7 +1772,7 @@ function customRow(t) {
   return `<div class="task">
     <button class="check${t.completed ? ' on' : ''}" data-tdone="${esc(t.id)}" aria-pressed="${!!t.completed}" aria-label="${t.completed ? 'Mark not completed' : 'Mark completed'}: ${esc(t.name)}">${t.completed ? icon('check') : ''}</button>
     <button class="task-btn" data-tedit="${esc(t.id)}"><div class="t-main"><span class="chip cat-${esc(t.cat)}">${esc(TCATS[t.cat] || 'Custom')}</span><h4>${esc(t.name)}</h4>
-      <div class="bar"><b style="width:${pct}%;background:var(--${t.completed ? 'gold' : 'blue'})"></b></div><div class="meta">${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}${t.note ? ' · ' + esc(t.note) : ''}</div>${t.target ? `<div class="tk-target${t.best >= t.target ? ' hit' : ''}">${icon('target')} Target score ${fmtN(t.target)} · best ${t.best != null ? fmtN(t.best) : '–'}${t.best >= t.target ? ' · reached' : ''}</div>` : ''}</div></button>
+      <div class="bar"><b style="width:${pct}%;background:var(--${t.completed ? 'gold' : 'blue'})"></b></div><div class="meta">${isScore(t) ? `Best ${t.best != null ? fmtN(t.best) : '–'} / target ${fmtN(t.goal)}` : `${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}`}${t.note ? ' · ' + esc(t.note) : ''}</div>${t.target && !isScore(t) ? `<div class="tk-target${t.best >= t.target ? ' hit' : ''}">${icon('target')} Target score ${fmtN(t.target)} · best ${t.best != null ? fmtN(t.best) : '–'}${t.best >= t.target ? ' · reached' : ''}</div>` : ''}</div></button>
     <button class="icon-btn" data-tlog="${esc(t.id)}" aria-label="Log progress on ${esc(t.name)}">${icon('plus')}</button></div>`;
 }
 function customSectionHTML() {
@@ -1789,9 +1789,9 @@ function taskSheet(id) {
     <form id="tkForm">
     <label class="field"><span>Task name</span><input class="input" id="tkName" maxlength="80" required value="${esc(v.name)}" placeholder="for example Solve Polgar mate-in-one puzzles" autofocus></label>
     <label class="field"><span>Category</span><select class="input" id="tkCat">${Object.entries(TCATS).map(([k, l]) => `<option value="${k}" ${v.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <div class="field"><span>Goal</span><div class="row"><input class="input" id="tkGoal" type="number" inputmode="decimal" min="0.1" step="any" required value="${v.goal}" style="max-width:120px" aria-label="Goal amount"><select class="input" id="tkUnit" aria-label="Goal unit">${UNITS.map(u => `<option ${v.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
-    <div class="field"><span>Target score (optional)</span><div class="row"><input class="input" id="tkTarget" type="number" inputmode="decimal" min="0" step="any" value="${v.target != null ? v.target : ''}" placeholder="for example 30" style="max-width:120px" aria-label="Target score">${t ? `<label class="row small mute" style="gap:6px">Best so far <input class="input" id="tkBest" type="number" inputmode="decimal" min="0" step="any" value="${v.best != null ? v.best : ''}" style="max-width:100px" aria-label="Best score so far"></label>` : ''}</div><small class="mute">A score to aim for each time, like 30 on Puzzle Rush.</small></div>
-    ${t ? `<label class="field"><span>Progress so far</span><input class="input" id="tkDone" type="number" inputmode="decimal" min="0" step="any" value="${v.done}"></label>` : ''}
+    <div class="field"><span>Goal</span><div class="row"><input class="input" id="tkGoal" type="number" inputmode="decimal" min="0.1" step="any" required value="${v.goal}" style="max-width:120px" aria-label="Goal amount"><select class="input" id="tkUnit" aria-label="Goal unit">${UNITS.map(u => `<option value="${u}" ${v.unit === u ? 'selected' : ''}>${unitLabel(u)}</option>`).join('')}</select></div><small class="mute" id="tkHint">${isScore(v) ? 'Pick target score to aim for a score, like 30 on Puzzle Rush. Log each score you get; your best counts.' : 'Choose target score to aim for a score instead, like 30 on Puzzle Rush.'}</small></div>
+    ${t && t.target && !isScore(t) ? `<label class="check-row"><input type="checkbox" id="tkKeepT" checked> Keep target score ${fmtN(t.target)}</label>` : ''}
+    ${t ? `<label class="field"><span id="tkDoneL">${isScore(v) ? 'Best score so far' : 'Progress so far'}</span><input class="input" id="tkDone" type="number" inputmode="decimal" min="0" step="any" value="${isScore(v) ? (v.best ?? '') : v.done}"></label>` : ''}
     <label class="field"><span>Notes (optional)</span><input class="input" id="tkNote" maxlength="120" value="${esc(v.note || '')}" placeholder="for example 20 a day before bed"></label>
     <div class="acts">${t ? `<button type="button" class="btn danger" id="tkDel">${icon('trash')} Delete</button>` : '<button type="button" class="btn ghost" id="tkCancel">Cancel</button>'}<button class="btn primary">${t ? 'Save task' : 'Add task'}</button></div></form>`, s => {
     $('#tkForm', s).onsubmit = async e => {
@@ -1801,14 +1801,21 @@ function taskSheet(id) {
       if (!(goal > 0)) { toast('Set a goal above zero'); return; }
       const o = t || { id: uid(), done: 0, completed: false, createdAt: Date.now() };
       Object.assign(o, { name, goal, cat: $('#tkCat', s).value, unit: $('#tkUnit', s).value, note: $('#tkNote', s).value.trim() });
-      const tv = $('#tkTarget', s).value.trim(), tgt = tv === '' ? null : +tv;
-      if (tgt != null && !(tgt > 0)) { toast('Set a target score above zero, or leave it empty'); return; }
-      if (tgt) o.target = tgt; else delete o.target;
-      const bf = $('#tkBest', s); if (bf) { const bv = bf.value.trim(); if (bv === '') delete o.best; else o.best = Math.max(0, +bv || 0); }
-      if (t) o.done = Math.max(0, +$('#tkDone', s).value || 0);
+      const kt = $('#tkKeepT', s); if (kt && !kt.checked) { delete o.target; delete o.best; }
+      if (isScore(o)) {
+        delete o.target;
+        if (t) { const bv = $('#tkDone', s).value.trim(); if (bv === '') delete o.best; else o.best = Math.max(0, +bv || 0); }
+        o.done = o.best || 0;
+      } else if (t) o.done = Math.max(0, +$('#tkDone', s).value || 0);
       o.completed = o.done >= o.goal ? true : (t ? o.completed && o.done >= o.goal : false);
       if (!t) S.tasks.push(o);
       await saveTasks(); closeSheet(); rerender(); toast(t ? 'Task saved' : 'Task added to your plan');
+    };
+    $('#tkUnit', s).onchange = e => {
+      const sc = e.target.value === 'score', l = $('#tkDoneL', s);
+      $('#tkHint', s).textContent = sc ? 'Log each score you get; your best counts toward the target.' : 'Choose target score to aim for a score instead, like 30 on Puzzle Rush.';
+      $('#tkGoal', s).setAttribute('aria-label', sc ? 'Target score' : 'Goal amount');
+      if (l) { l.textContent = sc ? 'Best score so far' : 'Progress so far'; $('#tkDone', s).value = sc ? (t.best ?? '') : t.done; }
     };
     const c = $('#tkCancel', s); if (c) c.onclick = closeSheet;
     const d = $('#tkDel', s); if (d) d.onclick = async () => { closeSheet(); if (await confirmSheet('Delete this task?', t.name, 'Delete', true)) { S.tasks = S.tasks.filter(x => x.id !== t.id); await saveTasks(); rerender(); toast('Task deleted'); } };
@@ -1817,10 +1824,11 @@ function taskSheet(id) {
 function logSheet(id) {
   const t = S.tasks.find(x => x.id === id); if (!t) return;
   const quick = t.unit === 'minutes' ? [5, 10, 15, 30] : t.unit === 'hours' ? [0.25, 0.5, 1, 2] : [1, 5, 10, 20];
-  openSheet(`<h3>Log progress</h3><p class="mute" style="margin:0 0 10px">${esc(t.name)} · ${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}</p>
-    <div class="row wrap">${quick.map(q => `<button class="btn" data-q="${q}">+${q} ${esc(t.unit)}</button>`).join('')}</div>
-    <form id="lgForm" class="row" style="margin-top:12px"><input class="input" id="lgVal" type="number" inputmode="decimal" step="any" placeholder="Other amount" aria-label="Amount"><button class="btn primary">Add</button></form>
-    ${t.target ? `<h4 style="margin:16px 0 4px">Record a score</h4><p class="mute small" style="margin:0 0 8px">Target ${fmtN(t.target)} · best ${t.best != null ? fmtN(t.best) : 'none yet'}</p>
+  const sc = isScore(t), tgt = sc ? t.goal : t.target;
+  openSheet(`<h3>${sc ? 'Record a score' : 'Log progress'}</h3><p class="mute" style="margin:0 0 10px">${esc(t.name)} · ${sc ? `target ${fmtN(t.goal)} · best ${t.best != null ? fmtN(t.best) : 'none yet'}` : `${fmtN(t.done)} / ${fmtN(t.goal)} ${esc(t.unit)}`}</p>
+    ${sc ? '' : `<div class="row wrap">${quick.map(q => `<button class="btn" data-q="${q}">+${q} ${esc(t.unit)}</button>`).join('')}</div>
+    <form id="lgForm" class="row" style="margin-top:12px"><input class="input" id="lgVal" type="number" inputmode="decimal" step="any" placeholder="Other amount" aria-label="Amount"><button class="btn primary">Add</button></form>`}
+    ${sc || t.target ? `${sc ? '' : '<h4 style="margin:16px 0 4px">Record a score</h4>'}${sc ? '' : `<p class="mute small" style="margin:0 0 8px">Target ${fmtN(t.target)} · best ${t.best != null ? fmtN(t.best) : 'none yet'}</p>`}
     <form id="lgScore" class="row"><input class="input" id="lgScoreVal" type="number" inputmode="decimal" min="0" step="any" placeholder="Your score" aria-label="Score"><button class="btn primary">Save score</button></form>` : ''}`, s => {
     const add = async n => {
       if (!n) return;
@@ -1833,15 +1841,16 @@ function logSheet(id) {
       toast(!was && t.completed ? `Goal reached: ${t.name}` : `Logged ${fmtN(n)} ${t.unit}`);
     };
     $$('[data-q]', s).forEach(b => b.onclick = () => add(+b.dataset.q));
-    $('#lgForm', s).onsubmit = e => { e.preventDefault(); add(+$('#lgVal', s).value); };
+    const lf = $('#lgForm', s); if (lf) lf.onsubmit = e => { e.preventDefault(); add(+$('#lgVal', s).value); };
     const sf = $('#lgScore', s);
     if (sf) sf.onsubmit = async e => {
       e.preventDefault();
       const v = $('#lgScoreVal', s).value.trim(), n = +v; if (v === '' || !(n >= 0)) { toast('Enter your score'); return; }
-      const had = t.best != null && t.best >= t.target, prev = t.best;
+      const had = t.best != null && t.best >= tgt, prev = t.best;
       if (t.best == null || n > t.best) t.best = n;
+      if (sc) { t.done = t.best; if (t.done >= t.goal) t.completed = true; }
       await saveTasks(); closeSheet(); rerender();
-      toast(!had && t.best >= t.target ? `Target reached: ${fmtN(n)}!` : prev != null && n > prev ? `New best: ${fmtN(n)}` : `Score saved · best ${fmtN(t.best)}`);
+      toast(!had && t.best >= tgt ? `Target reached: ${fmtN(n)}!` : prev != null && n > prev ? `New best: ${fmtN(n)}` : `Score saved · best ${fmtN(t.best)}`);
     };
   });
 }
@@ -2074,8 +2083,8 @@ async function ccCheck(opts = {}) {
     local.checked = Date.now(); local.err = null;
     await DB.put('kv', local, 'cc');
     if (n) rerender();
-    if (msg.length && !$('.grad-fx')) toast('chess.com: ' + msg.join(', '));
-    else if (!opts.quiet && !$('.grad-fx')) toast('chess.com: everything is up to date');
+    if (msg.length && !$('.conf-fx')) toast('chess.com: ' + msg.join(', '));
+    else if (!opts.quiet && !$('.conf-fx')) toast('chess.com: everything is up to date');
     return { rating: r, games: n };
   } catch (e) {
     try { const local = (await DB.get('kv', 'cc')) || {}; local.err = e.message; local.checked = Date.now(); await DB.put('kv', local, 'cc'); } catch (e2) { /* ignore */ }
@@ -2120,7 +2129,7 @@ function ccSheet(back) {
       st.ccUser = u.toLowerCase(); st.ccType = type; st.ccAuto = $('#ccAuto', s).checked; saveSettings();
       closeSheet();
       await ccCheck({ games: true });
-      if (back && !$('.grad-fx')) openSettings();
+      if (back && !$('.conf-fx')) openSettings();
     };
   });
 }
@@ -2550,7 +2559,7 @@ function openBookSheet(id, o = {}) {
   openSheet(`<div class="sheet-book"><div style="perspective:900px">${book3d(b, 'div')}</div>
       <div class="grow"><h3>${esc(b.title)}</h3><div class="mute">${esc(b.author || 'Unknown author')}</div>
       <div class="row wrap small" style="margin-top:8px"><span class="chip cat-${esc(b.category)}">${esc(CATS[b.category] || 'Other')}</span>${b.fileId ? `<span class="mute">${esc((b.format || '').toUpperCase())} · ${fmtSize(b.size || 0)}</span>` : '<span class="mute">Paper copy</span>'}</div>
-      ${rec ? `<div class="small" style="margin-top:6px;color:var(--pink)">Recommended for ${esc(rec.bands[0])}${rec.bands.length > 1 ? ' to ' + esc(rec.bands[rec.bands.length - 1]) : ''}</div>` : ''}</div></div>
+      ${rec ? `<div class="small" style="margin-top:6px;color:var(--pink)">Recommended for ${rankName(rec.bands[0])}${rec.bands.length > 1 ? ' to ' + rankName(rec.bands[rec.bands.length - 1]) : ''}</div>` : ''}</div></div>
     <div class="field"><span>Bookmark: how far you've read</span>
       <div class="prog-row"><input type="range" id="bsProg" min="0" max="100" step="1" value="${b.done ? 100 : Math.floor(b.progress)}" aria-label="Percent read"><output id="bsOut">${b.done ? 100 : Math.floor(b.progress)}%</output></div></div>
     <div class="acts" style="margin-top:0">
@@ -2613,27 +2622,27 @@ function renderRecs() {
   const band = S.ui.recBand || S.settings.band;
   const q = S.ui.recQuery.trim();
   const v = $('#view');
-  v.innerHTML = `<h1>Recommended books</h1><p class="sub">Chosen by rating band. Add a book to your shelf, then attach the file or track your paper copy.</p>
-    <div class="search"><i data-icon="search"></i><input class="input" id="recQ" type="search" placeholder="Search all bands by title or author" value="${esc(q)}" aria-label="Search recommended books"></div>
-    <div class="pills" id="bandPills" role="tablist" aria-label="Rating band">${BANDS.map(b => `<button class="pill${b === band && !q ? ' on' : ''}" data-band="${esc(b)}" role="tab" aria-selected="${b === band && !q}">${esc(b)}${b === S.settings.band ? ' · you' : ''}</button>`).join('')}</div>
+  v.innerHTML = `${shelfSwitch('books')}<h1>Recommended books</h1><p class="sub">Chosen by rank (chess.com rapid rating). Add a book to your shelf, then attach the file or track your paper copy.</p>
+    <div class="search"><i data-icon="search"></i><input class="input" id="recQ" type="search" placeholder="Search all ranks by title or author" value="${esc(q)}" aria-label="Search recommended books"></div>
+    <div class="pills" id="bandPills" role="tablist" aria-label="Rank">${BANDS.map(b => `<button class="pill${b === band && !q ? ' on' : ''}" data-band="${esc(b)}" role="tab" aria-selected="${b === band && !q}" title="chess.com rapid ${rankCC(b)}">${rankName(b)}${b === S.settings.band ? ' · you' : ''}</button>`).join('')}</div>
     <div id="recBody"></div>`;
   const body = $('#recBody');
   if (q) {
     const nq = norm(q);
     const hits = Object.values(REC).filter(r => norm(r.title + ' ' + r.author).includes(nq));
-    body.innerHTML = `<div class="sect-h"><h2>${hits.length} result${hits.length === 1 ? '' : 's'}</h2></div><div class="rec-list">${hits.map(r => recRow([r.author, r.title, `Rated ${r.bands[0]}${r.bands.length > 1 ? ' to ' + r.bands[r.bands.length - 1] : ''}`], r.cat)).join('') || '<div class="empty">No recommended book matches that search.</div>'}</div>`;
+    body.innerHTML = `<div class="sect-h"><h2>${hits.length} result${hits.length === 1 ? '' : 's'}</h2></div><div class="rec-list">${hits.map(r => recRow([r.author, r.title, `${rankName(r.bands[0])}${r.bands.length > 1 ? ' to ' + rankName(r.bands[r.bands.length - 1]) : ''}`], r.cat)).join('') || '<div class="empty">No recommended book matches that search.</div>'}</div>`;
   } else {
     const b = window.REC_BANDS.find(x => x.band === band);
-    body.innerHTML = [['main', 'Main recommendations'], ['tactics', 'Tactics'], ['endgames', 'Endgames']].filter(([c]) => b[c].length).map(([c, l]) => {
+    body.innerHTML = `<p class="mute small" id="rankInfo" style="margin:10px 0 0">${rankName(band)} · chess.com rapid ${rankCC(band)}</p>` + [['main', 'Main recommendations'], ['tactics', 'Tactics'], ['endgames', 'Endgames']].filter(([c]) => b[c].length).map(([c, l]) => {
       const dn = b[c].filter(r => { const s = shelfFor(recKey(r[0], r[1])); return s && s.done; }).length;
       return `<div class="sect-h"><h2>${l}</h2><span class="chip cat-${c}">${dn} / ${b[c].length} complete</span></div><div class="rec-list">${b[c].map(r => recRow(r, c)).join('')}</div>`;
-    }).join('') + (band !== S.settings.band ? `<div class="acts" style="margin-top:18px"><button class="btn ghost" id="setMyBand">Make ${esc(band)} my rating band</button></div>` : '');
+    }).join('') + (band !== S.settings.band ? `<div class="acts" style="margin-top:18px"><button class="btn ghost" id="setMyBand">Make ${rankName(band)} my rank</button></div>` : '');
   }
   const qi = $('#recQ');
   qi.oninput = () => { S.ui.recQuery = qi.value; const pos = qi.selectionStart; renderRecs(); paintIcons(v); const n = $('#recQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
   $$('[data-band]', v).forEach(p => p.onclick = () => { S.ui.recBand = p.dataset.band; S.ui.recQuery = ''; renderRecs(); paintIcons(v); });
   const on = $('#bandPills .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-  const mb = $('#setMyBand'); if (mb) mb.onclick = () => { const up = BANDS.indexOf(band) > BANDS.indexOf(S.settings.band); setBand(band); if (!up) toast(`Your band is now ${band}`); };
+  const mb = $('#setMyBand'); if (mb) mb.onclick = () => { const up = BANDS.indexOf(band) > BANDS.indexOf(S.settings.band); setBand(band); if (!up) toast(`You are now ${rankName(band)}`); };
   bindRecButtons(body);
 }
 function bindRecButtons(root) {
@@ -2645,11 +2654,86 @@ function openRecSheet(k, cat) {
   const b = shelfFor(k);
   if (b) { openBookSheet(b.id); return; }
   openSheet(`<div class="sheet-book"><div style="perspective:900px">${book3d(newBook({ title: r.title, author: r.author }), 'div')}</div>
-    <div class="grow"><h3>${esc(r.title)}</h3><div class="mute">${esc(r.author)}</div><div class="small" style="margin-top:8px;color:var(--pink)">Recommended in ${r.bands.length} band${r.bands.length > 1 ? 's' : ''}: ${esc(r.bands.join(', '))}</div></div></div>
+    <div class="grow"><h3>${esc(r.title)}</h3><div class="mute">${esc(r.author)}</div><div class="small" style="margin-top:8px;color:var(--pink)">Recommended in ${r.bands.length} rank${r.bands.length > 1 ? 's' : ''}: ${esc(r.bands.map(rankName).join(', '))}</div></div></div>
     <div class="acts"><button class="btn primary" id="rsFile">${icon('upload')} Add with book file</button><button class="btn" id="rsPaper">${icon('plus')} Add paper copy</button></div>`, s => {
     $('#rsPaper', s).onclick = () => { const bk = bookFromRec(k, cat); closeSheet(); rerender(); toast('Added to your shelf'); openBookSheet(bk.id); };
     $('#rsFile', s).onclick = () => { const bk = bookFromRec(k, cat); attachTarget = bk.id; closeSheet(); rerender(); $('#fileAttach').click(); };
   });
+}
+
+/* ---------------- NEW (+) AND TRAIN ---------------- */
+const saveNotes = () => DB.put('kv', S.notes, 'qnotes');
+const newBoard = () => openBoardView({ startFen: K.START, moves: [], ply: 0, meta: {} });
+function fabSheet() {
+  const acts = [['book', 'Add a book', 'PDF, EPUB and more', '#7b8cf6', 'book'], ['upload', 'Import games', 'PGN file, paste or chess.com', '#f2a541', 'import'], ['board', 'Analysis board', 'Empty board with Stockfish', '#81b64c', 'board'], ['target', 'Guess the move', 'Play through a saved game', '#d99bea', 'guess'], ['note', 'Quick note', 'Jot down an idea', '#7fb8f0', 'note']];
+  openSheet(`<h3>New</h3><div class="fab-list">${acts.map(([ic, l, sub, c, k]) => `<button class="fab-act" data-fa="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow"><b>${l}</b><small>${sub}</small></span>${icon('fwd')}</button>`).join('')}</div>`, s => {
+    $$('[data-fa]', s).forEach(b => b.onclick = () => {
+      const k = b.dataset.fa; closeSheet();
+      if (k === 'book') $('#fileBooks').click();
+      else if (k === 'import') importSheet();
+      else if (k === 'board') newBoard();
+      else if (k === 'guess') pickGuessGame();
+      else quickNoteSheet();
+    });
+  });
+}
+function importSheet() {
+  openSheet(`<h3>Import games</h3><div class="fab-list">
+    <button class="fab-act" data-im="file"><span class="fa-ic" style="background:#f2a541">${icon('upload')}</span><span class="grow"><b>PGN file</b><small>One file with one game or many</small></span>${icon('fwd')}</button>
+    <button class="fab-act" data-im="paste"><span class="fa-ic" style="background:#f2a541">${icon('keys')}</span><span class="grow"><b>Paste PGN</b><small>Moves copied from anywhere</small></span>${icon('fwd')}</button>
+    <button class="fab-act" data-im="cc"><span class="fa-ic" style="background:#81b64c">${icon('link')}</span><span class="grow"><b>chess.com</b><small>${S.settings.ccUser ? 'Fetch your latest games as ' + esc(S.settings.ccUser) : 'Connect your account'}</small></span>${icon('fwd')}</button></div>`, s => {
+    $('[data-im="file"]', s).onclick = () => { closeSheet(); $('#filePgn').click(); };
+    $('[data-im="paste"]', s).onclick = pastePgnSheet;
+    $('[data-im="cc"]', s).onclick = () => { if (S.settings.ccUser) { closeSheet(); toast('Checking chess.com…'); ccCheck({ games: true }); } else ccSheet(); };
+  });
+}
+const playable = () => S.games.filter(g => (g.moves || []).length >= 2);
+function pickGuessGame() {
+  const gs = playable();
+  if (!gs.length) { toast('Import or save a game first'); importSheet(); return; }
+  const list = gs.slice().sort((a, b) => Math.max(b.openedAt || 0, b.createdAt || 0) - Math.max(a.openedAt || 0, a.createdAt || 0)).slice(0, 12);
+  openSheet(`<h3>Guess the move</h3><p class="mute small">Pick a game to play through.</p><div class="fab-list">${list.map(g => `<button class="fab-act" data-pg="${esc(g.id)}"><span class="mini-board" aria-hidden="true">${K.miniBoardHTML(g.finalFen)}</span><span class="grow"><b>${esc(g.name)}</b><small>${Math.ceil(g.moves.length / 2)} moves${g.guess ? ` · best ${g.guess.best}%` : ''}</small></span>${icon('fwd')}</button>`).join('')}</div>`, s => {
+    $$('[data-pg]', s).forEach(b => b.onclick = () => { closeSheet(); openGame(b.dataset.pg); guessSheet(); });
+  });
+}
+function lastGame() {
+  const gs = playable(); if (!gs.length) return null;
+  const cc = gs.filter(g => g.src === 'chesscom');
+  return (cc.length ? cc : gs).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+}
+function reviewLast() {
+  const g = lastGame(); if (!g) { toast('Import or save a game first'); importSheet(); return; }
+  openGame(g.id);
+  const b = $('[data-bv="review"]'); if (b) b.click();
+}
+function quickNoteSheet(id) {
+  const n = id ? S.notes.find(x => x.id === id) : null;
+  openSheet(`<h3>${n ? 'Edit note' : 'Quick note'}</h3><form id="qnForm"><textarea class="input" id="qnText" maxlength="4000" rows="6" placeholder="An idea, a plan, a move to check…" aria-label="Note" autofocus>${esc(n ? n.text : '')}</textarea>
+    <div class="acts">${n ? `<button type="button" class="btn danger" id="qnDel">${icon('trash')} Delete</button>` : '<button type="button" class="btn ghost" id="qnCancel">Cancel</button>'}<button class="btn primary">Save note</button></div></form>`, s => {
+    $('#qnForm', s).onsubmit = async e => {
+      e.preventDefault();
+      const text = $('#qnText', s).value.trim(); if (!text) { toast('Write something first'); return; }
+      if (n) { n.text = text; n.at = Date.now(); } else S.notes.unshift({ id: uid(), text, at: Date.now() });
+      await saveNotes(); closeSheet(); rerender(); toast(n ? 'Note saved' : 'Note saved in Train');
+    };
+    const c = $('#qnCancel', s); if (c) c.onclick = closeSheet;
+    const d = $('#qnDel', s); if (d) d.onclick = async () => { closeSheet(); if (await confirmSheet('Delete this note?', n.text.slice(0, 80), 'Delete', true)) { S.notes = S.notes.filter(x => x.id !== n.id); await saveNotes(); rerender(); toast('Note deleted'); } };
+  });
+}
+function renderTrain() {
+  const lg = lastGame(), v = $('#view');
+  const card = (k, ic, c, l, sub) => `<button class="tr-card" data-tr="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><b>${l}</b><small>${sub}</small></button>`;
+  v.innerHTML = `<h1>Train</h1><p class="sub">Practise with your own games and keep your ideas in one place.</p>
+    <div class="tr-grid">
+      ${card('guess', 'target', '#d99bea', 'Guess the move', playable().length ? 'Play through a saved game' : 'Import a game to start')}
+      ${card('review', 'spark', '#f2a541', 'Review your last game', lg ? esc(lg.name) : 'No games yet')}
+      ${card('board', 'board', '#81b64c', 'Analysis board', 'Set up any position')}
+      ${card('note', 'note', '#7fb8f0', 'Quick note', 'Write a new note')}
+    </div>
+    <div class="sect-h"><h2>Quick notes</h2><span class="mute small">${S.notes.length}</span></div>
+    <div id="qnList">${S.notes.map(n => `<button class="qn" data-qn="${esc(n.id)}"><span class="qn-t">${esc(n.text)}</span><small class="mute">${esc(new Date(n.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</small></button>`).join('') || '<div class="empty">No notes yet. Tap the green + and choose Quick note.</div>'}</div>`;
+  $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'guess') pickGuessGame(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
+  $$('[data-qn]', v).forEach(b => b.onclick = () => quickNoteSheet(b.dataset.qn));
 }
 
 /* ---------------- GAMES ---------------- */
@@ -2667,7 +2751,7 @@ function renderGames() {
     <div id="gList">${list.map(gameCard).join('') || (S.games.length ? '<div class="empty">No games match.</div>' : `<div class="empty"><b>No games yet</b>Import a PGN file, or open a book and save a game from the board.</div>`)}</div>`;
   $('#gImport').onclick = () => $('#filePgn').click();
   $('#gPaste').onclick = pastePgnSheet;
-  $('#gNew').onclick = () => openBoardView({ startFen: K.START, moves: [], ply: 0, meta: {} });
+  $('#gNew').onclick = newBoard;
   const gq = $('#gQ'); if (gq) gq.oninput = () => { S.ui.gameQuery = gq.value; const p = gq.selectionStart; renderGames(); paintIcons(v); const n = $('#gQ'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) { /* ignore */ } };
   $$('[data-og]', v).forEach(b => b.onclick = () => openGame(b.dataset.og));
   $$('[data-bk]', v).forEach(b => b.onclick = e => { e.stopPropagation(); const g = S.games.find(x => x.id === b.dataset.bk); if (g) openReader(g.bookId, { pos: g.pos, game: { startFen: g.startFen, moves: g.moves, meta: { gameId: g.id, src: { bookId: g.bookId, pos: g.pos } } } }); });
@@ -2725,6 +2809,7 @@ function tick() {
 function bind() {
   window.addEventListener('hashchange', route);
   $('#sheetBg').onclick = closeSheet;
+  $('#fab').onclick = fabSheet;
   $('#fileBooks').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) importFiles(f); };
   $('#fileAttach').onchange = e => { const f = [...e.target.files]; e.target.value = ''; const t = attachTarget; attachTarget = null; if (f.length && t) importFiles([f[0]], t).then(() => { if (!$('#sheetWrap').hidden) openBookSheet(t); }); };
   $('#filePgn').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; let n = 0; for (const f of fs) n += await importPgnText(await f.text(), f.name, true); if (n) toast(`${n} game${n > 1 ? 's' : ''} imported`); };
@@ -2800,6 +2885,7 @@ async function start() {
   try {
     const [books, games, settings, activity, tasks] = await Promise.all([DB.all('books'), DB.all('games'), DB.get('kv', 'settings'), DB.get('kv', 'activity'), DB.get('kv', 'tasks')]);
     if (Array.isArray(tasks)) S.tasks = tasks;
+    try { const qn = await DB.get('kv', 'qnotes'); if (Array.isArray(qn)) S.notes = qn; } catch (e) { /* ignore */ }
     S.books = (books || []).map(b => Object.assign(newBook({}), b));
     S.games = (games || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     if (settings) Object.assign(S.settings, settings);
@@ -2968,6 +3054,7 @@ async function syncNow(opts = {}) {
       const books = merge3(S.books.map(bookOut), rem.books || [], base.books, combineBook);
       const games = merge3(S.games, rem.games || [], base.games);
       const tasks = merge3(S.tasks, rem.tasks || [], base.tasks);
+      const notes = merge3(S.notes, rem.notes || [], base.notes).sort((a, b) => (b.at || 0) - (a.at || 0));
       // settings, key by key
       const st = {}, bs = base.settings || {}, rs = rem.settings || {};
       for (const k of SYNC_KEYS) {
@@ -2991,6 +3078,7 @@ async function syncNow(opts = {}) {
         for (const id of oldG.keys()) if (!games.find(g => g.id === id)) { changedHere = true; await DB.del('games', id); }
         S.games = games.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         if (hsh(S.tasks) !== hsh(tasks)) { changedHere = true; S.tasks = tasks; await saveTasks(); }
+        if (hsh(S.notes) !== hsh(notes)) { changedHere = true; S.notes = notes; await saveNotes(); }
         for (const k of SYNC_KEYS) if (hsh(S.settings[k] ?? null) !== hsh(st[k])) { changedHere = true; S.settings[k] = st[k]; }
         await saveSettings();
         const act = actOp(mine, others, 1);
@@ -2998,11 +3086,11 @@ async function syncNow(opts = {}) {
         await DB.put('kv', S.activity, 'activity');
       } finally { SY.quiet = false; }
       // write back
-      const doc = { app: 'chess-shelf-sync', v: 1, at: new Date().toISOString(), books: S.books.map(bookOut), games: S.games, tasks: S.tasks, settings: st, activity: acts, devices: Object.assign({}, rem.devices, { [c.dev]: { name: c.devName, at: Date.now() } }) };
-      if (hsh(doc.books) !== hsh(rem.books || []) || hsh(doc.games) !== hsh(rem.games || []) || hsh(doc.tasks) !== hsh(rem.tasks || []) || hsh(st) !== hsh(rem.settings || {}) || hsh(acts) !== hsh(rem.activity || {}) || !rem.devices || !rem.devices[c.dev]) {
+      const doc = { app: 'chess-shelf-sync', v: 1, at: new Date().toISOString(), books: S.books.map(bookOut), games: S.games, tasks: S.tasks, notes: S.notes, settings: st, activity: acts, devices: Object.assign({}, rem.devices, { [c.dev]: { name: c.devName, at: Date.now() } }) };
+      if (hsh(doc.books) !== hsh(rem.books || []) || hsh(doc.games) !== hsh(rem.games || []) || hsh(doc.tasks) !== hsh(rem.tasks || []) || hsh(doc.notes) !== hsh(rem.notes || []) || hsh(st) !== hsh(rem.settings || {}) || hsh(acts) !== hsh(rem.activity || {}) || !rem.devices || !rem.devices[c.dev]) {
         await gh('/gists/' + c.gistId, { method: 'PATCH', body: JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(doc) } } }) });
       }
-      c.base = { books: baseOf(doc.books), games: baseOf(S.games), tasks: baseOf(S.tasks), settings: Object.fromEntries(SYNC_KEYS.map(k => [k, hsh(st[k])])) };
+      c.base = { books: baseOf(doc.books), games: baseOf(S.games), tasks: baseOf(S.tasks), notes: baseOf(S.notes), settings: Object.fromEntries(SYNC_KEYS.map(k => [k, hsh(st[k])])) };
       SY.upl = syncPrint(); c.others = others; c.last = Date.now(); c.devices = doc.devices; SY.err = ''; SY.dirty = false;
       await saveSyncCfg();
       if (changedHere) { applyLook(); rerender(); if (!opts.quiet) toast('Synced with your other devices'); }
@@ -3025,7 +3113,7 @@ async function syncNow(opts = {}) {
   })();
   return SY.busy;
 }
-const syncPrint = () => hsh([S.books.map(bookOut), S.games, S.tasks, SYNC_KEYS.map(k => S.settings[k] ?? null)]);
+const syncPrint = () => hsh([S.books.map(bookOut), S.games, S.tasks, S.notes, SYNC_KEYS.map(k => S.settings[k] ?? null)]);
 function scheduleSync(ms = 15000) { if (!syncOn()) return; SY.dirty = true; clearTimeout(SY.t); SY.t = setTimeout(() => syncNow({ quiet: true }), ms); }
 function ago(t) { if (!t) return 'never'; const s = (Date.now() - t) / 1000; return s < 50 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : new Date(t).toLocaleDateString(); }
 function syncStatusHTML() {
@@ -3036,7 +3124,7 @@ function syncStatusHTML() {
 function syncSheet() {
   const on = syncOn();
   openSheet(`<h3>Sync across devices</h3>
-    <p class="mute small">Keep your shelf, bookmarks, reading progress, games, reviews, tasks, activity and profile the same on your phone and computer. Everything is saved in a secret gist in <b>your own</b> GitHub account; nothing goes anywhere else.</p>
+    <p class="mute small">Keep your shelf, bookmarks, reading progress, games, reviews, tasks, quick notes, activity and profile the same on your phone and computer. Everything is saved in a secret gist in <b>your own</b> GitHub account; nothing goes anywhere else.</p>
     <div class="sync-box" id="syncStatus">${syncStatusHTML()}</div>
     ${on ? `<div class="acts"><button class="btn primary" id="syNow">${icon('sync')} Sync now</button><button class="btn ghost" id="syOff">Disconnect this device</button></div>
       ${SY.err && /token/.test(SY.err) ? `<label class="field"><span>New token</span><input class="input" id="syTok" type="password" autocomplete="off" placeholder="ghp_…" spellcheck="false"></label><div class="acts"><button class="btn primary" id="syGo">Use new token</button></div>` : ''}`

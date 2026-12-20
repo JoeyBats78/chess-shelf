@@ -1,7 +1,7 @@
 # Chess Shelf
 
 A mobile-first chess library: read chess books (PDF, EPUB, TXT, HTML, Markdown, DOCX, CBZ), follow the games
-on a built-in board, track progress on a 3D bookshelf, browse recommended books by rating, import PGNs.
+on a built-in board, track progress on a 3D bookshelf, browse recommended books by rank, import PGNs.
 
 Run locally: `python3 -m http.server` in this folder and open http://localhost:8000 (on a phone: "Add to Home Screen").
 Libraries load from jsDelivr, with a fallback to `vendor/` when offline. Data stays in the browser (IndexedDB);
@@ -20,11 +20,19 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 
 - **Look and sound** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; synthesised move sounds (no audio files).
 - **Notes and highlights**: select text in a PDF, EPUB, HTML, DOCX or text book to highlight it in one of four colours or attach a note. The Notes button in the reader lists every note and jumps to it; you can also add a note to a whole page (works for CBZ scans too). Notes are saved with the book, so they are included in backups and sync.
-- **chess.com**: add your username in Settings. Your rating keeps the graduation bar up to date (confetti when you move up a band) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
+- **chess.com**: add your username in Settings. Your rating keeps the rank bar up to date (confetti when you move up a rank) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
 - **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
 - **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
 
-- **Custom tasks** (Training plan): set a goal, and optionally a target score under it, like 30 on Puzzle Rush. Tap + on the task to log progress or record a score; your best score is kept and marked when it reaches the target.
+- **Custom tasks** (Training plan): set a goal in minutes, games, puzzles and so on, or pick *target score* in the Goal list to aim for a score, like 30 on Puzzle Rush. Tap + on the task to log progress or record a score; for a target score your best is kept and the task completes when it reaches the target.
+
+## Ranks
+
+Books and training plans are grouped into 23 ranks set by your chess.com rapid rating. Rank 1 is 0-500, then one rank per 100 points up to Rank 17 (2000-2100), then steps of 90: Rank 18 2100-2190, Rank 19 2190-2280, Rank 20 2280-2370, Rank 21 2370-2460, Rank 22 2460-2550 and Rank 23 2550+. Each rank uses the book list of the matching row of the cohort table. Covers you upload show next to the books in your training plan.
+
+## Navigation
+
+The bottom bar holds Home, Shelf, a green **+**, Train and Games. The + opens Add a book, Import games (PGN file, paste or chess.com), Analysis board, Guess the move and Quick note. Train collects Guess the move, Review your last game, the analysis board and your quick notes (kept in backups and sync). Recommended books are under Shelf → Recommended.
 
 ## Reading with the board
 
