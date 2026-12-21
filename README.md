@@ -36,9 +36,21 @@ Books and training plans are grouped into 23 ranks set by your chess.com rapid r
 - **Weekly goal** (Activity tab): minutes to study Monday to Sunday, with a bar per day.
 - **Rating history** (Activity tab): a line of your chess.com rating, built from ratings the app has seen and the ratings in your imported chess.com games (same time control as Settings). Gold markers show when you finished each book. Tap the line for a date; a table view is included.
 
-## Puzzles from your games
+## Puzzles
 
-After a Stockfish review, every blunder you made becomes a puzzle in Train → Puzzles from your games. Find the better move; Stockfish accepts any move that is about as good as its top choice. Hint and Show the move are there if you're stuck; solved puzzles are remembered and synced.
+Train opens with your **puzzle rating**. It starts near your rank and moves up or down after every rated puzzle, Glicko-style. A sparkline shows your recent puzzles.
+
+- **Start rated puzzles**: puzzles picked near your rating. Your opponent's move is played first, then you find the best reply (and the rest of the line). Only a first-try solve counts; a miss costs rating once. Themes are revealed after you solve. Retry (unrated), Analyse (opens the analysis board) or Next.
+- **Daily puzzle**: the same puzzle all day; finishing it counts toward your study streak.
+- **Puzzle Rush**: 3 or 5 minutes, puzzles get harder as you go, three mistakes end the run. Your best is kept, and you can log a run to any custom task with a target score (a task named "Puzzle Rush" shows as your goal).
+- **Themes**: forks, pins, mates, endgames, openings and more, with your solve rate per theme.
+- **Puzzle stats**: rating, best, first-try rate, Rush bests, strongest and weakest themes, and a way to set your rating (for example your chess.com puzzle rating).
+
+About 10,600 puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) are bundled in `puzzles.json` (1.4 MB), so everything works offline. Your puzzle profile syncs with your other settings.
+
+### Your mistakes
+
+After a Stockfish review, every blunder you made becomes a puzzle in Train → Your mistakes. Find the better move; Stockfish accepts any move that is about as good as its top choice. Hint and Show the move are there if you're stuck; solved puzzles are remembered and synced.
 
 ## Search inside books
 
