@@ -30,7 +30,7 @@
     const c = new Chess(fen || START);
     const ok = [];
     for (const m of moves) {
-      const r = c.move(m, { sloppy: true });
+      const r = (c.move(m) || c.move(m, { sloppy: true }));
       if (!r) break;
       ok.push(r.san);
     }
@@ -187,7 +187,7 @@
         }
         if (t.k === 's') {
           if (broken) continue;
-          const r = c.move(t.s, { sloppy: true });
+          const r = (c.move(t.s) || c.move(t.s, { sloppy: true }));
           if (!r) { broken = true; continue; }
           node.m.push(r.san); fens.push(c.fen());
           if (t.nag) node.n[node.m.length - 1] = [t.nag];
@@ -358,7 +358,7 @@
       this.fens = [c.fen()]; this.vm = [null];
       const ok = [];
       for (const san of this.line) {
-        const m = c.move(san, { sloppy: true });
+        const m = (c.move(san) || c.move(san, { sloppy: true }));
         if (!m) break;
         ok.push(m.san); this.fens.push(c.fen()); this.vm.push(m);
       }

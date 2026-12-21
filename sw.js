@@ -1,6 +1,6 @@
 // Chess Shelf offline cache. Bump VERSION when you change any file.
-const VERSION = 'chess-shelf-v17';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'board.js', 'engine.js', 'scan.js', 'data.js', 'puzzles.json', 'pieces.css', 'manifest.webmanifest',
+const VERSION = 'chess-shelf-v18';
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'board.js', 'engine.js', 'scan.js', 'data.js', 'openings/vienna.json', 'puzzles.json', 'pieces.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/chess.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'vendor/stockfish.js', 'vendor/stockfish.wasm',
   'pieces/merida.css', 'pieces/chessnut.css', 'pieces/fantasy.css', 'pieces/celtic.css', 'pieces/spatial.css', 'pieces/papercut.css'];

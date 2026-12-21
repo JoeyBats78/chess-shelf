@@ -2217,14 +2217,29 @@ async function ccImport(user, since, limit) {
   for (const g of gs.reverse()) {
     newest = Math.max(newest, g.end_time);
     const id = 'cc-' + (g.uuid || g.end_time + '-' + g.white.username);
-    if (S.games.some(x => x.id === id)) continue;
     let p; try { p = K.parsePgn(g.pgn)[0]; } catch (e) { p = null; }
     if (!p || !p.moves.length) continue;
+    const had = S.games.find(x => x.id === id);
+    if (had) { ccRepair(had, p); continue; }
     const rec = { id, name: ccName(g), headers: p.headers, startFen: p.startFen, moves: p.moves, finalFen: p.finalFen, ann: p.ann || null, createdAt: g.end_time * 1000, bookId: null, pos: null, src: 'chesscom', url: g.url || null };
     S.games.push(rec); saveGame(rec); n++;
   }
   S.games.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return { n, newest };
+}
+// games stored before a fix to move parsing could stop early (at moves like bxc3): put the full game back
+function ccRepair(had, p) {
+  if (!had.moves || p.moves.length <= had.moves.length || !had.moves.every((m, i) => m === p.moves[i])) return false;
+  Object.assign(had, { moves: p.moves, finalFen: p.finalFen, ann: p.ann || null }); delete had.review; saveGame(had); return true;
+}
+async function ccRepairAll(user) {
+  const gs = await ccRecentGames(user, 0, 400); let n = 0;
+  for (const g of gs) {
+    const had = S.games.find(x => x.id === 'cc-' + (g.uuid || g.end_time + '-' + g.white.username)); if (!had) continue;
+    let p; try { p = K.parsePgn(g.pgn)[0]; } catch (e) { p = null; }
+    if (p && ccRepair(had, p)) n++;
+  }
+  return n;
 }
 // one check: rating + new games. quiet = no toast unless something changed
 async function ccCheck(opts = {}) {
@@ -2244,6 +2259,7 @@ async function ccCheck(opts = {}) {
       const res = await ccImport(user, local.last || 0, local.last ? 50 : 10);
       n = res.n; local.last = res.newest;
       if (n) msg.push(`${n} new game${n > 1 ? 's' : ''}`);
+      if (!local.fix1 && S.games.some(g => g.src === 'chesscom')) { const f = await ccRepairAll(user); local.fix1 = 1; if (f) { msg.push(`${f} game${f > 1 ? 's' : ''} restored in full`); rerender(); } } else local.fix1 = 1;
     }
     local.checked = Date.now(); local.err = null;
     await DB.put('kv', local, 'cc');
@@ -2446,7 +2462,7 @@ async function guessMove(m) {
 }
 function gmHint() {
   const bd = BV.board; if (!bd || !GM.on || GM.busy) return;
-  const p = bd.maxPly, c = new Chess(bd.fens[p]), mv = c.move(bd.main[p], { sloppy: true }); if (!mv) return;
+  const p = bd.maxPly, c = new Chess(bd.fens[p]), mv = (c.move(bd.main[p]) || c.move(bd.main[p], { sloppy: true })); if (!mv) return;
   GM.hint = true; bd.sel = mv.from; bd.render();
   GM.fb = { cls: 'wait', text: `Hint: move the piece on ${mv.from}. A correct guess now earns half points.` };
   drawGM();
@@ -2603,7 +2619,7 @@ function classify(evals, fens, moves) {
     const side = fens[i].split(' ')[1];
     const pov = x => side === 'w' ? x : 100 - x;
     const loss = Math.max(0, pov(E.winPct(a)) - pov(E.winPct(b)));
-    const c = new Chess(fens[i]); const m = c.move(moves[i], { sloppy: true });
+    const c = new Chess(fens[i]); const m = (c.move(moves[i]) || c.move(moves[i], { sloppy: true }));
     const played = m ? m.from + m.to + (m.promotion && m.promotion !== 'q' ? m.promotion : '') : '';
     const best = a.best || '';
     let cls = best && (played === best || played === best.slice(0, 4) && (!best[4] || best[4] === 'q')) ? 'best'
@@ -2622,7 +2638,7 @@ function keepReview(g) {
 }
 function reviewFens(bd) {
   const c = new Chess(bd.startFen); const f = [c.fen()];
-  for (const m of bd.main) { if (!c.move(m, { sloppy: true })) break; f.push(c.fen()); }
+  for (const m of bd.main) { if (!(c.move(m) || c.move(m, { sloppy: true }))) break; f.push(c.fen()); }
   return f;
 }
 function applyReview(rv) {
@@ -3008,7 +3024,7 @@ function gamePuzzles(g) {
   const ck = g.id + '|' + rv.at + '|' + (S.settings.ccUser || '') + (S.settings.name || '');
   if (PZ.cache.has(ck)) return PZ.cache.get(ck);
   const c = new Chess(g.startFen || K.START), fens = [c.fen()];
-  for (const m of g.moves) { if (!c.move(m, { sloppy: true })) break; fens.push(c.fen()); }
+  for (const m of g.moves) { if (!(c.move(m) || c.move(m, { sloppy: true }))) break; fens.push(c.fen()); }
   let out = [];
   try {
     const { marks } = classify(rv.evals, fens, g.moves.slice(0, fens.length - 1)), side = mySide(g);
@@ -3281,7 +3297,7 @@ const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'prom
 /* the puzzle screen */
 const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, themes: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false, list: null, ladder: null, drill: null, recorded: false, mileHit: null };
 const RATED_MODES = ['rated', 'theme', 'weak', 'daily', 'mates'];
-const pxKind = () => RATED_MODES.includes(PX.mode) ? 'rated' : PX.mode === 'rush' || PX.mode === 'survival' ? 'run' : PX.mode === 'drill' ? 'drill' : 'practice';
+const pxKind = () => RATED_MODES.includes(PX.mode) ? 'rated' : PX.mode === 'rush' || PX.mode === 'survival' ? 'run' : PX.mode === 'drill' ? 'drill' : PX.mode === 'op' ? 'op' : 'practice';
 const pxRated = () => pxKind() === 'rated' && !PX.retry;
 function pxScreen() {
   let el = $('#pxScreen'); if (el) return el;
@@ -3298,20 +3314,21 @@ function pxScreen() {
 }
 function pxLater(fn, ms) { const t = setTimeout(() => { PX.timers = PX.timers.filter(x => x !== t); fn(); }, ms); PX.timers.push(t); }
 function pxClear() { PX.timers.forEach(clearTimeout); PX.timers = []; }
-function pxStop() { pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv); if (PX.drill) { PX.drill.tok++; if (PX.drill.busy && EV()) EV().stop(); } }
+function pxStop() { pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv); if (PX.drill) { PX.drill.tok++; if (PX.drill.busy && EV()) EV().stop(); } if (PX.op) PX.op.tok++; }
 async function pxOpen(mode, opts = {}) {
-  if (mode !== 'drill') {
+  if (mode !== 'drill' && mode !== 'op') {
     try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
     if (!PDB.list.length) { toast('No puzzles available'); return; }
   }
   if (!$('#boardView').hidden) closeBoardView();
   const el = pxScreen();
   pxStop();
-  Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, list: opts.list || null, ladder: mode === 'mates' ? { i: 0 } : null, count: 0 });
+  Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, op: null, list: opts.list || null, ladder: mode === 'mates' ? { i: 0 } : null, count: 0 });
   el.hidden = false; document.body.classList.add('px-lock'); PDB.err = false;
   setTimeout(() => { const b = $('#pxBack'); if (b) b.focus({ preventScroll: true }); }, 50);
   if (mode === 'rush' || mode === 'survival') return runStart(mode, opts.min || 3);
   if (mode === 'drill') return drillStart(opts.d);
+  if (mode === 'op') return opStart(opts.op);
   const p = opts.p || pxNextFor(mode, null);
   if (!p) { pxClose(); toast(mode === 'review' ? 'Nothing to review right now' : 'No puzzles here yet'); return; }
   pxLoad(p, opts.retry || (mode === 'daily' && dayKey() in pxS().daily)); // the daily is rated once; replays are practice
@@ -3320,8 +3337,9 @@ function pxClose() {
   if (!PX.on) return;
   if (PX.rush && !PX.rush.over) runEnd('stopped');
   pxStop();
-  PX.on = false; const el = $('#pxScreen'); if (el) el.hidden = true; document.body.classList.remove('px-lock');
-  if (PX.board) PX.board.intercept = null;
+  PX.on = false; const el = $('#pxScreen'); if (el) el.hidden = true; const ops = $('#opScreen'); if (!ops || ops.hidden) document.body.classList.remove('px-lock');
+  if (PX.board) { PX.board.intercept = null; PX.board.setArrows([]); }
+  if (PX.mode === 'op' && typeof opRender === 'function') { opRender(); return; }
   if (S.route === 'train') rerender();
 }
 function pxNextFor(mode, cur) {
@@ -3464,6 +3482,7 @@ function pxModeTitle() {
   if (m === 'rush') return `Puzzle Rush · ${PX.rush.min} min`;
   if (m === 'survival') return 'Survival';
   if (m === 'drill') return PX.drill.d.name;
+  if (m === 'op') return opTitle();
   if (PX.retry && pxKind() === 'rated') return 'Retry · not rated';
   return ({ rated: 'Rated puzzle', daily: 'Daily puzzle', weak: 'Weak spots', review: 'Review misses', fav: 'Favourite', hist: 'From your history', mine: (PX.p && PX.p.name) || 'Your puzzle' })[m]
     || (m === 'theme' ? pxThemeName(PX.theme) : m === 'mates' ? `Mate in ${Math.min(4, 1 + Math.floor(PX.ladder.i / 3))}` : 'Puzzle');
@@ -3473,6 +3492,7 @@ function pxModeSub() {
   if (m === 'rush') return '3 mistakes and it’s over';
   if (m === 'survival') return 'One mistake and it’s over';
   if (m === 'drill') return goalText(PX.drill.d);
+  if (m === 'op') return opSub();
   if (m === 'daily') return new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   if (m === 'mates') return `Mate trainer · step ${Math.min(12, PX.ladder.i + (PX.done ? 0 : 1))} of 12`;
   if (m === 'weak') return (PX.themes || []).map(pxThemeName).join(' · ');
@@ -3485,10 +3505,11 @@ function pxDraw() {
   const x = pxS(), kind = pxKind(), run = kind === 'run';
   $('#pxTitle', el).textContent = pxModeTitle();
   $('#pxSub', el).textContent = pxModeSub();
-  $('#pxRate', el).innerHTML = run || kind === 'drill' ? '' : `<b>${x.r}</b><small>your rating</small>`;
+  $('#pxRate', el).innerHTML = run || kind === 'drill' || kind === 'op' ? '' : `<b>${x.r}</b><small>your rating</small>`;
   const fav = $('#pxFav', el), canFav = p && !p.self && kind !== 'run' && kind !== 'drill';
   fav.hidden = !canFav; if (canFav) { const on = !!x.fav[p.id]; fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', on); fav.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
   if (kind === 'drill') return drillDraw(el);
+  if (kind === 'op') return opDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
   $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
   const fb = PX.fb, dl = PX.delta;
@@ -3745,7 +3766,7 @@ function savePuzzleSheet(bd) {
   const fen = bd.curFen(), c = new Chess(fen);
   if (c.game_over()) { toast('The game is over in this position'); return; }
   const next = [];
-  { const g = new Chess(fen); for (const san of bd.line.slice(bd.ply, bd.ply + 5)) { const m = g.move(san, { sloppy: true }); if (!m) break; next.push(m.from + m.to + (m.promotion || '')); } }
+  { const g = new Chess(fen); for (const san of bd.line.slice(bd.ply, bd.ply + 5)) { const m = (g.move(san) || g.move(san, { sloppy: true })); if (!m) break; next.push(m.from + m.to + (m.promotion || '')); } }
   if (next.length && next.length % 2 === 0) next.pop();
   const book = bd.meta && bd.meta.src && S.books.find(b => b.id === bd.meta.src.bookId);
   const name0 = (bd === BV.board && BV.game && BV.game.name) || (book && book.title) || '';
@@ -3878,6 +3899,8 @@ function renderTrain() {
       <span class="grow"><b>Daily puzzle</b><small>${dp ? `${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${pxSolver(dp) === 'w' ? 'White' : 'Black'} to play · rated ${dp.r}` : PDB.list ? 'No puzzles available' : PDB.err ? 'Puzzles need one online visit to download' : 'Loading puzzles…'}</small>
       <span class="px-flame${dDone ? ' done' : ''}">${dDone ? `${icon('check')} Done today${x.daily[dayKey()] ? ' · solved first try' : ''}` : `${icon('flame')} ${sk.count ? `Counts toward your ${sk.count}-day streak` : 'Counts toward your study streak'}`}</span></span></button>
     ${bh ? `<button class="px-bookhint" id="pxBookHint" data-theme="${esc(bh.theme)}">${icon('book')}<span class="grow"><b>Reading “${esc(bh.book.title)}”?</b><small>Practise ${esc(pxThemeName(bh.theme).toLowerCase())} puzzles to match</small></span>${icon('fwd')}</button>` : ''}
+    <h2 class="px-h">Openings</h2>
+    <div class="px-rows">${OPENINGS.map(o => { const due = opDueCount(o.id); return `<button class="px-row" data-opn="${o.id}"><span class="fa-ic" style="background:${o.color}">${icon('knight')}</span><span class="grow"><b>${esc(o.name)}</b><small>${opRowSub(o)}</small></span>${due ? `<span class="px-badge">${due}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>
     <h2 class="px-h">Ways to train</h2>
     <div class="px-grid">
       ${mode('rush', 'clock', '#f2a541', 'Puzzle Rush', rb ? `Best ${rb}${rt ? ` · goal ${fmtN(rt.goal)}` : ''}` : '3 or 5 minutes, 3 strikes', rt && rb ? Math.min(100, Math.round(rb / Math.max(1, rt.goal) * 100)) : null)}
@@ -3912,6 +3935,7 @@ function renderTrain() {
   $$('[data-df]', v).forEach(b => b.onclick = () => { x.diff = +b.dataset.df; saveSettings(); $$('[data-df]', v).forEach(o => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); }); });
   const go = { rush: rushSheet, survival: () => pxOpen('survival'), themes: () => themesSheet(), mates: mateSheet, weak: weakSheet, drills: drillsSheet, review: reviewOpen, mistakes: puzzleSheet, mine: mineSheet, fav: favSheet, hist: histSheet, stats: () => pxStatsSheet() };
   $$('[data-px]', v).forEach(b => b.onclick = () => (go[b.dataset.px] || (() => {}))());
+  $$('[data-opn]', v).forEach(b => b.onclick = () => opOpen(b.dataset.opn));
   $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'guess') pickGuessGame(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
   $$('[data-qn]', v).forEach(b => b.onclick = () => quickNoteSheet(b.dataset.qn));
   if (!PDB.list && !PDB.err) loadPuzzles().then(() => { if (S.route === 'train' && $('#pxDailyBtn')) rerenderQuiet(); }, () => { PDB.err = true; if (S.route === 'train' && $('#pxDailyBtn')) rerenderQuiet(); });
@@ -4028,7 +4052,7 @@ function bind() {
   $('#bvMenu').onclick = gameMenu;
   // keyboard
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if (!$('#sheetWrap').hidden) closeSheet(); else if (PX.on) pxClose(); else if (!$('#boardView').hidden) closeBoardView(); else if (!$('#reader').hidden) closeReader(); return; }
+    if (e.key === 'Escape') { if (!$('#sheetWrap').hidden) closeSheet(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (!$('#boardView').hidden) closeBoardView(); else if (!$('#reader').hidden) closeReader(); return; }
     if (PX.on || !$('#sheetWrap').hidden || /input|textarea|select/i.test((e.target.tagName || '')) && e.target.type !== 'range') return;
     const bd = !$('#boardView').hidden ? BV.board : (!$('#reader').hidden && R.boardOpen ? R.board : null);
     if (bd) {
@@ -4166,7 +4190,7 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto'];
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op'];
 const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
@@ -4370,6 +4394,446 @@ async function bootSync() {
   if (syncOn()) syncNow({ quiet: true });
 }
 
-window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+/* ---------------- OPENING TRAINER ----------------
+   Courses built from Lichess game statistics (openings/*.json), drilled on the puzzle screen. */
+const OPENINGS = [
+  { id: 'vienna', name: 'Vienna Gambit', side: 'w', moves: '1.e4 e5 2.Nc3', file: 'openings/vienna.json', color: '#5fa8a0' }
+  // more openings: add an entry and a JSON file built with the same script
+];
+const ODB = {}; // id -> course data, loaded on demand
+
+/* chess.com rapid -> Lichess (approximate; the two sites use different rating pools) */
+const CC2LI = [[0, 1000], [400, 1150], [600, 1260], [800, 1380], [1000, 1500], [1200, 1630], [1400, 1760], [1600, 1890], [1800, 2010], [2000, 2130], [2200, 2250], [2500, 2430], [3000, 2800]];
+function lerpTab(t, x, a, b) {
+  if (x <= t[0][a]) return t[0][b];
+  for (let i = 1; i < t.length; i++) if (x <= t[i][a]) { const p = t[i - 1], q = t[i]; return p[b] + (x - p[a]) * (q[b] - p[b]) / (q[a] - p[a]); }
+  return t[t.length - 1][b];
+}
+const ccToLi = r => Math.round(lerpTab(CC2LI, r, 0, 1));
+const liToCc = r => Math.round(lerpTab(CC2LI, r, 1, 0) / 50) * 50;
+function opMyCc() { const st = S.settings; if (st.rating != null && st.rating !== '') return +st.rating; const rr = rankRange(st.band); return rr[0] + 50; }
+
+function opS() {
+  const st = S.settings;
+  if (!st.op || typeof st.op !== 'object') st.op = {};
+  const o = st.op;
+  if (!o.l || typeof o.l !== 'object') o.l = {};
+  return o;
+}
+async function opLoad(id) {
+  if (ODB[id]) return ODB[id];
+  const meta = OPENINGS.find(o => o.id === id);
+  const r = await fetch(meta.file); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  return (ODB[id] = opIndex(d, meta));
+}
+// derive parents, paths, lines, chapters and studies from the tree
+function opIndex(d, meta) {
+  const root = { m: null, n: d.rootN, c: d.tree, path: d.root.split(' '), par: null, white: false };
+  const lines = [];
+  (function walk(nd) {
+    for (const ch of nd.c) {
+      ch.par = nd; ch.path = nd.path.concat(ch.m); ch.white = ch.path.length % 2 === 1;
+      walk(ch);
+    }
+    if (!nd.c.length && nd !== root) {
+      let end = nd; if (!end.white && end.par !== root) end = end.par; // lines end on your move
+      if (end.white && !lines.some(l => l.end === end)) lines.push({ end, path: end.path });
+    }
+  })(root);
+  const C = { d, meta, root, lines, byKey: new Map() };
+  lines.forEach(l => { l.key = l.path.join(' '); l.id = d.id + ':' + hashN(l.key).toString(36); C.byKey.set(l.id, l); l.name = opName(C, l.path); });
+  // chapters: first matching prefix wins (they are listed most specific first)
+  C.chapters = d.chapters.map(([t, p, desc], i) => ({ i, t, p: p.split(' '), desc, studies: [] }));
+  for (const l of lines) {
+    const ch = C.chapters.find(c => c.p.every((m, j) => l.path[j] === m)); l.ch = ch;
+  }
+  for (const ch of C.chapters) {
+    const ls = lines.filter(l => l.ch === ch); if (!ls.length) continue;
+    // main path from the chapter start: Black's most played reply, your move
+    let nd = opNodeAt(C, ch.p); const main = ch.p.slice();
+    while (nd && nd.c.length) { const nx = nd.white ? nd.c.reduce((a, b) => tot(b) > tot(a) ? b : a) : nd.c[0]; main.push(nx.m); nd = nx; }
+    ch.main = main;
+    const groups = new Map();
+    for (const l of ls) {
+      let k = ch.p.length; while (k < l.path.length && l.path[k] === main[k]) k++;
+      let bi = 0; for (let j = ch.p.length; j < k; j++) if (j % 2 === 1) bi++; // Black moves before the branch
+      // Black's first choice makes a sideline; a branch one move later is a main-line variation; later ones stay in the main line
+      const kind = k >= l.path.length || bi >= 2 ? 'main' : bi === 1 ? 'var' : 'side';
+      const gk = kind === 'main' ? 'main' : l.path.slice(0, k + 1).join(' ');
+      if (!groups.has(gk)) groups.set(gk, { key: gk, kind, main: kind !== 'side', at: kind === 'main' ? null : l.path.slice(0, k + 1), lines: [] });
+      groups.get(gk).lines.push(l);
+      l.main = l.path.every((m, j) => j < ch.p.length || j % 2 === 0 || (() => { const n = opNodeAt(C, l.path.slice(0, j + 1)); return n && n.par && (n.par.c[0] === n || share(n) >= .25); })());
+    }
+    const rank = { main: 0, var: 1, side: 2 };
+    ch.studies = [...groups.values()].sort((a, b) => (rank[a.kind] - rank[b.kind]) || (opLike(C, b.lines[0].path) - opLike(C, a.lines[0].path)));
+    ch.studies.forEach(s => {
+      s.lines.sort((a, b) => opLike(C, b.path) - opLike(C, a.path));
+      const mv = s.at ? `${opMoveNo(s.at.length - 1)}${s.at[s.at.length - 1]}` : '';
+      s.t = s.kind === 'main' ? `Main line: ${opMoves(ch.main.slice(ch.p.length - 1, ch.p.length + 3), ch.p.length - 1)}` : s.kind === 'var' ? `Main line, then ${mv}` : `Black plays ${mv}`;
+      s.id = d.id + ':' + hashN(ch.i + '|' + s.key).toString(36);
+    });
+  }
+  C.chapters = C.chapters.filter(c => c.studies.length);
+  return C;
+}
+const tot = n => n.n.reduce((a, b) => a + b, 0);
+const share = n => n.par ? tot(n) / Math.max(1, tot(n.par)) : 1;
+function opNodeAt(C, path) {
+  const r = C.root.path; if (path.length < r.length || !r.every((m, i) => path[i] === m)) return null;
+  let nd = C.root;
+  for (let i = r.length; i < path.length; i++) { nd = nd.c.find(c => c.m === path[i]); if (!nd) return null; }
+  return nd;
+}
+const opNote = (C, path) => { const k = path.join(' '), n = (C.d.notes || []).find(x => x[0] === k); return n ? n[1] : ''; };
+const opMoveNo = i => `${Math.floor(i / 2) + 1}${i % 2 ? '…' : '.'}`;
+function opMoves(path, from = 0) { return path.map((m, i) => { const j = from + i; return (j % 2 === 0 ? `${j / 2 + 1}.` : i === 0 ? `${Math.floor(j / 2) + 1}…` : '') + m; }).join(' '); }
+function opName(C, path) {
+  let best = null;
+  for (const [p, name] of C.d.names) { const t = p.split(' '); if (t.length <= path.length && t.every((m, i) => path[i] === m) && (!best || t.length > best[0])) best = [t.length, name]; }
+  return best ? best[1] : C.d.name;
+}
+/* rating bands: the data is grouped by Lichess rating; you see chess.com numbers */
+function opBand(C) {
+  const o = opS(); if (o.band != null && o.band >= 0 && o.band < C.d.bands.length) return o.band;
+  const li = ccToLi(opMyCc()); let b = 0; C.d.bands.forEach((lo, i) => { if (li >= lo) b = i; }); return b;
+}
+function opBandLabel(C, b) {
+  const lo = C.d.bands[b], hi = C.d.bands[b + 1];
+  const cl = lo ? liToCc(lo) : 0, ch = hi ? liToCc(hi) : null;
+  return ch == null ? `${cl}+` : lo ? `${cl}–${ch}` : `under ${ch}`;
+}
+// how often Black's replies lead to this position, at a rating band (falls back to all games when thin)
+function opProb(nd, b) {
+  const p = nd.par; if (!p) return 1;
+  const pn = p.n[b], cn = nd.n[b];
+  return pn >= 12 ? cn / pn : tot(nd) / Math.max(1, tot(p));
+}
+function opLike(C, path, b = opBand(C)) {
+  let nd = C.root, pr = 1;
+  for (let i = C.root.path.length; i < path.length; i++) { nd = nd.c.find(c => c.m === path[i]); if (!nd) return 0; if (!nd.white) pr *= opProb(nd, b); }
+  return pr;
+}
+const opPct = p => p >= .095 ? Math.round(p * 100) + '%' : p >= .0095 ? (Math.round(p * 1000) / 10) + '%' : p > 0 ? '<1%' : '0%';
+const opEval = cp => cp >= 9000 ? 'mate' : cp <= -9000 ? 'mated' : (cp > 0 ? '+' : cp < 0 ? '−' : '') + (Math.abs(cp) / 100).toFixed(1);
+
+/* line progress: learned once, then spaced reviews; misses come back the next day */
+const OP_DAYS = [1, 3, 7, 14, 30];
+function opRec(id) { return opS().l[id] || null; }
+function opResult(l, ok) {
+  const o = opS(), r = o.l[l.id] || { lv: 0, n: 0, ok: 0 }, now = Date.now();
+  r.n++; if (ok) r.ok++;
+  r.ld = r.ld || now;
+  if (ok) { r.lv = Math.min(OP_DAYS.length - 1, (r.due && r.due > now ? r.lv : r.lv + (r.due ? 1 : 0))); r.due = now + OP_DAYS[r.lv] * DAY; }
+  else { r.lv = 0; r.due = now + DAY; r.miss = now; }
+  r.at = now; o.l[l.id] = r; saveSettings();
+}
+function opLearned(l) { const r = opRec(l.id); if (!r) { opS().l[l.id] = { lv: 0, n: 0, ok: 0, ld: Date.now(), due: Date.now() + DAY, at: Date.now() }; saveSettings(); } }
+const opDue = C => C.lines.filter(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
+const opDone = l => !!opRec(l.id);
+function opDueCount(id) { const l = opS().l, now = Date.now(); return Object.keys(l).filter(k => k.startsWith(id + ':') && l[k].due <= now).length; }
+function opRowSub(o) {
+  const C = ODB[o.id], l = opS().l, n = Object.keys(l).filter(k => k.startsWith(o.id + ':')).length;
+  if (!C && !opRowSub.busy) { opRowSub.busy = true; opLoad(o.id).then(() => { if (S.route === 'train') rerenderQuiet(); }, () => {}).finally(() => { opRowSub.busy = false; }); }
+  return C ? (n ? `${Math.min(n, C.lines.length)} of ${C.lines.length} lines learned · your games` : `${o.moves} · main lines, sidelines and your games`) : (n ? `${n} lines learned` : `${o.moves} · main lines, sidelines and your games`);
+}
+
+/* ---------- course screen ---------- */
+const OP = { id: null, C: null };
+function opScreen() {
+  let el = $('#opScreen'); if (el) return el;
+  el = document.createElement('div'); el.id = 'opScreen'; el.className = 'px-screen op-screen'; el.hidden = true;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'opTitle');
+  el.innerHTML = `<div class="px-top"><button class="icon-btn" id="opBack" aria-label="Close opening">${icon('back')}</button><div class="grow px-tt"><b id="opTitle">Openings</b><small id="opSub"></small></div></div><div class="px-body" id="opBody"></div>`;
+  document.body.appendChild(el);
+  $('#opBack', el).onclick = opClose;
+  return el;
+}
+async function opOpen(id = OPENINGS[0].id) {
+  let C;
+  try { C = await opLoad(id); } catch (e) { toast('The opening could not load. Open the app once while online to download it.'); return; }
+  OP.id = id; OP.C = C;
+  const el = opScreen(); el.hidden = false; document.body.classList.add('px-lock');
+  opRender();
+  setTimeout(() => { const b = $('#opBack'); if (b) b.focus({ preventScroll: true }); }, 50);
+}
+function opClose() { const el = $('#opScreen'); if (el) el.hidden = true; if (!PX.on) document.body.classList.remove('px-lock'); OP.id = null; if (S.route === 'train') rerenderQuiet(); }
+function opRender() {
+  const el = $('#opScreen'), C = OP.C; if (!el || el.hidden || !C) return;
+  const b = opBand(C), due = opDue(C), done = C.lines.filter(opDone).length, gm = opGames(C), auto = opS().band == null;
+  $('#opTitle', el).textContent = `${C.meta.name}`;
+  $('#opSub', el).textContent = `You play ${C.meta.side === 'w' ? 'White' : 'Black'} · ${C.meta.moves}`;
+  const left = gm.filter(x => x.dev || x.err).length;
+  const nx = C.chapters.flatMap(c => c.studies).find(st => st.lines.some(l => !opDone(l)));
+  $('#opBody', el).innerHTML = `
+    <section class="op-hero">
+      <div class="op-prog"><b>${done}</b><span>of ${C.lines.length} lines learned</span></div>
+      <div class="mk"><i style="width:${Math.round(done / Math.max(1, C.lines.length) * 100)}%"></i></div>
+      <div class="op-btns">
+        <button class="btn primary" id="opDueBtn" ${due.length || nx ? '' : 'disabled'}>${icon(due.length ? 'repeat' : 'book')} ${due.length ? `Review ${due.length} due` : nx ? 'Learn next lines' : 'All learned'}</button>
+        <button class="btn" id="opReal">${icon('target')} Play at my rating</button>
+      </div>
+      <button class="btn ghost op-ex" id="opExplore">${icon('board')} Explore moves at my rating</button>
+    </section>
+    <button class="px-row" id="opGames"><span class="fa-ic" style="background:#f07a6a">${icon('spark')}</span><span class="grow"><b>Your games</b><small>${gm.length ? `${gm.length} Vienna game${gm.length > 1 ? 's' : ''} as White${left ? ` · ${left} with something to fix` : ' · all on track'}` : opGamesHint()}</small></span>${icon('fwd')}</button>
+    <div class="op-band"><span class="mute small">Move stats for chess.com</span>
+      <select class="input sm" id="opBandSel" aria-label="Rating for move statistics">${C.d.bands.map((_, i) => `<option value="${i}" ${i === b ? 'selected' : ''}>${opBandLabel(C, i)}${auto && i === b ? ' (you)' : ''}</option>`).join('')}</select></div>
+    ${C.chapters.map(ch => opChapterHTML(C, ch)).join('')}
+    <p class="mute small op-foot">Lines and move stats come from ${C.d.games.toLocaleString()} Lichess games (CC0); Lichess ratings are converted to chess.com rapid, roughly. More openings are on the way.</p>`;
+  paintIcons(el);
+  $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) opLearn(nx.lines.filter(l => !opDone(l)), nx.t); };
+  $('#opReal', el).onclick = () => pxOpen('op', { op: { kind: 'real' } });
+  $('#opExplore', el).onclick = () => pxOpen('op', { op: { kind: 'explore', path: C.root.path.slice() } });
+  $('#opGames', el).onclick = () => opGamesSheet();
+  $('#opBandSel', el).onchange = e => { const o = opS(); o.band = null; const v = +e.target.value; if (v !== opBand(C)) o.band = v; saveSettings(); opRender(); };
+  $$('[data-st]', el).forEach(bt => bt.onclick = () => opStudySheet(bt.dataset.st));
+}
+function opChapterHTML(C, ch) {
+  const ls = ch.studies.flatMap(s => s.lines), dn = ls.filter(opDone).length;
+  // share of your games: reaching this chapter's moves, less the chapters inside it
+  const inner = C.chapters.filter(c => c !== ch && c.p.length > ch.p.length && ch.p.every((m, j) => c.p[j] === m) && !C.chapters.some(o => o !== c && o !== ch && o.p.length < c.p.length && o.p.length > ch.p.length && o.p.every((m, j) => c.p[j] === m)));
+  const like = Math.max(0, opLike(C, ch.p) - inner.reduce((a, c) => a + opLike(C, c.p), 0));
+  return `<details class="op-ch" ${ch.i === 0 ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${opPct(like)} of your games</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
+    <p class="mute small">${esc(ch.desc)}</p>
+    ${ch.studies.map((s, i) => { const d = s.lines.filter(opDone).length, all = d === s.lines.length, due = s.lines.some(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
+      return `<button class="op-st${all ? ' done' : ''}" data-st="${esc(s.id)}"><span class="op-tag ${s.main ? 't-main' : 't-side'}">${s.main ? 'Main' : 'Side'}</span><span class="grow"><b>${esc(s.t)}</b><small>${s.lines.length} line${s.lines.length > 1 ? 's' : ''} · ${opPct(s.lines.reduce((a, l) => a + opLike(C, l.path), 0))} at your rating${due ? ' · <span class="op-due">due</span>' : ''}</small></span>${all ? `<span class="op-ok" aria-label="Learned">${icon('check')}</span>` : d ? `<span class="op-cnt">${d}/${s.lines.length}</span>` : ''}</button>`; }).join('')}
+  </details>`;
+}
+function opStudy(C, id) { for (const ch of C.chapters) for (const s of ch.studies) if (s.id === id) return { ch, s }; return null; }
+function opStudySheet(id) {
+  const C = OP.C, f = opStudy(C, id); if (!f) return;
+  const { ch, s } = f;
+  openSheet(`<h3>${esc(s.t)}</h3><p class="mute small">${esc(ch.t)} · ${s.kind === 'main' ? 'the moves most players choose' : s.kind === 'var' ? 'the main line, then Black branches off' : 'a sideline: Black leaves the main line here'}</p>
+    <div class="acts op-acts"><button class="btn" id="stLearn">${icon('book')} Learn</button><button class="btn primary" id="stDrill">${icon('target')} Drill</button></div>
+    <div class="op-lines">${s.lines.map(l => { const r = opRec(l.id), mv = l.path.slice(ch.p.length - 1);
+      return `<button class="op-line" data-ln="${esc(l.id)}"><span class="grow"><b>${esc(l.name)}</b><small class="op-mv">${esc(opMoves(mv, ch.p.length - 1))}</small><small>${opPct(opLike(C, l.path))} at your rating${l.main ? '' : ' · sideline'}${r ? ` · ${r.n ? `${r.ok}/${r.n} drilled` : 'learned'}${r.due <= Date.now() ? ' · due' : ''}` : ''}</small></span>${r ? `<span class="op-ok">${icon('check')}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>`, sh => {
+    $('#stLearn', sh).onclick = () => { closeSheet(); opLearn(s.lines, s.t); };
+    $('#stDrill', sh).onclick = () => { closeSheet(); opDrill(s.lines, s.t); };
+    $$('[data-ln]', sh).forEach(b => b.onclick = () => { const l = C.byKey.get(b.dataset.ln); closeSheet(); opRec(l.id) ? opDrill([l], l.name) : opLearn([l], l.name); });
+  });
+}
+function opLearn(lines, title) { pxOpen('op', { op: { kind: 'learn', q: lines.slice(), title } }); }
+function opDrill(lines, title) { if (!lines.length) { toast('Nothing to drill here'); return; } pxOpen('op', { op: { kind: 'drill', q: lines.slice().sort(() => Math.random() - .5), title } }); }
+
+/* ---------- the trainer on the puzzle screen ---------- */
+// O: { kind, q (queue), title, line, i (ply), miss, done, msg, path (explore) }
+function opStart(o) {
+  const C = OP.C; if (!C) { pxClose(); return; }
+  PX.mode = 'op'; PX.p = null; PX.retry = false; PX.drill = null;
+  PX.op = Object.assign({ tok: ((PX.op && PX.op.tok) || 0) + 1, n: 0, good: 0 }, o);
+  if (o.kind === 'explore') return opExploreAt(o.path);
+  opNextLine();
+}
+function opNextLine() {
+  const O = PX.op, C = OP.C, bd = PX.board;
+  if (O.kind === 'real') O.line = null;
+  else { O.line = O.q.shift(); if (!O.line) { O.over = true; pxDraw(); return; } }
+  Object.assign(O, { i: C.root.path.length, miss: false, done: false, msg: null, shown: false, busy: false, end: O.line ? O.line.path.length : Infinity });
+  bd.intercept = null; bd.setArrows([]);
+  bd.restore({ startFen: K.START || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: C.root.path.slice(), ply: C.root.path.length, flipped: C.meta.side === 'b' });
+  bd.intercept = m => opMove(m);
+  opAdvance();
+}
+// Black (the computer side) moves until it is your turn
+function opAdvance() {
+  const O = PX.op, C = OP.C, bd = PX.board, tok = O.tok;
+  const real = O.kind === 'real', here = () => opNodeAt(C, bd.main.slice(0, O.i));
+  if (O.i >= O.end) return opLineEnd();
+  if (real) { const nd = here(); if (!nd || !nd.c.length) return opLineEnd(); }
+  const mineNext = O.i % 2 === (C.meta.side === 'w' ? 0 : 1);
+  if (mineNext) { opHintArrow(); pxDraw(); return; }
+  O.busy = true; pxDraw();
+  pxLater(() => {
+    if (!PX.on || PX.op !== O || O.tok !== tok) return;
+    if (real) { const nx = opPick(here(), opBand(C)); if (!nx) return opLineEnd(); opPlaySan(nx.m); }
+    else opPlaySan(O.line.path[O.i]);
+    O.i++; O.busy = false;
+    opAdvance();
+  }, O.i === C.root.path.length ? 450 : 520);
+}
+function opPlaySan(san) { const bd = PX.board, c = new Chess(bd.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) pxAuto(m.from + m.to + (m.promotion || '')); }
+function opExpected() { const O = PX.op, C = OP.C, bd = PX.board; if (O.kind === 'real') { const nd = opNodeAt(C, bd.main.slice(0, O.i)); return nd && nd.c[0] ? nd.c[0] : null; } return opNodeAt(C, O.line.path.slice(0, O.i + 1)); }
+function opArrow(san, color = '#81b64c') { const c = new Chess(PX.board.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) PX.board.setArrows([{ from: m.from, to: m.to, color, opacity: .8 }]); }
+function opHintArrow() { const O = PX.op; PX.board.setArrows([]); if (O.kind === 'learn' && !O.done) { const e = opExpected(); if (e) opArrow(e.m); } }
+function opMove(m) {
+  const O = PX.op, C = OP.C; if (!O || O.busy || O.done || !PX.on) return;
+  const e = opExpected(); if (!e) return;
+  const c = new Chess(PX.board.curFen()), mv = c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' }); if (!mv) return;
+  if (mv.san === e.m) {
+    pxAuto(m.from + m.to + (m.promotion || '')); O.i++; PX.board.setArrows([]);
+    O.msg = O.kind === 'learn' ? null : { cls: 'ok', text: `${opMoveNo(O.i - 1)}${e.m} ✓` };
+    return opAdvance();
+  }
+  if ((e.a || []).includes(mv.san)) { O.msg = { cls: 'miss', text: `${mv.san} is fine too`, sub: `But your line plays ${opMoveNo(O.i)}${e.m}. Try that.` }; pxDraw(); return; }
+  Sound.play('wrong');
+  if (O.kind !== 'learn' && !O.miss) { O.miss = true; }
+  O.msg = { cls: 'bad', text: `${mv.san} isn't your line`, sub: O.kind === 'learn' ? 'Follow the green arrow.' : 'Try again, or tap Show move.' };
+  if (O.kind === 'learn') opArrow(e.m);
+  pxDraw();
+}
+function opShowMove() { const O = PX.op; if (!O || O.done || O.busy) return; const e = opExpected(); if (!e) return; O.miss = true; O.shown = true; opArrow(e.m); O.msg = { cls: 'miss', text: `Your line: ${opMoveNo(O.i)}${e.m}`, sub: 'Play the arrow to carry on. This line comes back tomorrow.' }; pxDraw(); }
+function opLineEnd() {
+  const O = PX.op, C = OP.C, bd = PX.board; O.done = true; O.busy = false; bd.intercept = null;
+  let l = O.line;
+  if (O.kind === 'real') { const p = bd.main.slice(0, O.i).join(' '); l = C.lines.filter(x => x.key === p || p.startsWith(x.key + ' ')).sort((a, b) => b.key.length - a.key.length)[0] || null; O.line = l; }
+  O.n++;
+  if (O.kind === 'learn') { if (l) opLearned(l); O.msg = { cls: 'ok', text: 'Line learned', sub: O.q.length ? `${O.q.length} more in this study.` : 'Drill it to lock it in. It comes back for review tomorrow.' }; Sound.play('correct'); }
+  else { if (l) opResult(l, !O.miss); if (!O.miss) O.good++; O.msg = O.miss ? { cls: 'miss', text: 'Line finished with a slip', sub: 'It comes back for review tomorrow.' } : { cls: 'ok', text: 'Perfect line!', sub: l ? `${l.name}` : '' }; if (!O.miss) Sound.play('correct'); }
+  if (O.wasReal) { O.kind = 'real'; O.wasReal = false; }
+  pxDraw();
+}
+// sample a reply weighted by how often players at your rating choose it
+function opPick(nd, b) {
+  const ks = nd.c; if (!ks.length) return null; if (ks.length === 1) return ks[0];
+  const w = ks.map(k => Math.max(0, opProb(k, b))), s = w.reduce((a, x) => a + x, 0);
+  let r = Math.random() * s; for (let i = 0; i < ks.length; i++) { r -= w[i]; if (r <= 0) return ks[i]; }
+  return ks[0];
+}
+
+/* explore: every reply with its popularity at your rating */
+function opExploreAt(path) {
+  const O = PX.op, C = OP.C, bd = PX.board;
+  O.path = path.slice(); O.done = false; O.msg = null;
+  bd.intercept = null; bd.setArrows([]);
+  bd.restore({ startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: O.path, ply: O.path.length, flipped: C.meta.side === 'b' });
+  bd.intercept = m => { const c = new Chess(bd.curFen()), mv = c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' }); if (!mv) return; opExploreAt(O.path.concat(mv.san)); };
+  const nd = opNodeAt(C, O.path); if (nd && nd.c.length && nd.c[0].white) opArrow(nd.c[0].m);
+  pxDraw();
+}
+
+function opDraw(el) {
+  const O = PX.op, C = OP.C, b = opBand(C);
+  const acts = $('#pxActs', el), on = (id, fn) => { const x = $('#' + id, el); if (x) x.onclick = fn; };
+  $('#pxRush', el).innerHTML = ''; $('#pxGoal', el).innerHTML = '';
+  if (O.kind === 'explore') return opDrawExplore(el);
+  const l = O.line, mine = C.meta.side;
+  const kindT = { learn: 'Learn', drill: 'Drill', real: 'Play at my rating' }[O.kind];
+  if (O.over) {
+    $('#pxTurn', el).innerHTML = '';
+    $('#pxFb', el).innerHTML = `<div class="px-fb px-ok"><b>${O.kind === 'learn' ? 'Study learned' : 'Drill complete'}</b><div class="mute small">${O.kind === 'learn' ? `${O.n} line${O.n === 1 ? '' : 's'} played through. Drill them next to lock them in.` : `${O.good} of ${O.n} lines perfect.`}</div></div>`;
+    acts.className = 'px-acts'; acts.innerHTML = `<button class="btn primary" id="opFin">Done</button>`; on('opFin', pxClose); return;
+  }
+  const yourTurn = !O.done && !O.busy;
+  $('#pxTurn', el).innerHTML = `<i class="px-dot ${mine}"></i><span>${O.done ? kindT + ' · line over' : yourTurn ? `Your move${O.kind === 'learn' ? ' · play the arrow' : ''}` : 'Black is choosing…'}</span>`;
+  const nd = opNodeAt(C, PX.board.main.slice(0, O.i));
+  const last = nd && nd.m && !nd.white ? nd : null; // Black's last move
+  const name = opName(C, PX.board.main.slice(0, O.i));
+  let info = '';
+  if (last) {
+    const pr = opProb(last, b), q = last.q === 'b' ? ' A blunder: punish it!' : last.q === 'm' ? ' A dubious move: White can get an edge.' : '';
+    info = `<div class="op-info"><b>${opMoveNo(O.i - 1)}${esc(last.m)}</b> · played in ${opPct(pr)} of games at your rating${last.s[b] != null ? ` · White scores ${last.s[b]}%` : ''}${q ? `<span class="op-q ${last.q}">${q}</span>` : ''}</div>`;
+  }
+  const e = !O.done && O.kind === 'learn' ? opExpected() : null;
+  const idea = e ? opNote(C, PX.board.main.slice(0, O.i).concat(e.m)) : '';
+  const learnNote = e ? `<div class="op-info">Your move: <b>${opMoveNo(O.i)}${esc(e.m)}</b>${e.a && e.a.length ? ` · ${esc(e.a.join(', '))} also playable` : ''} · engine ${opEval(e.e)}${idea ? `<span class="op-idea">${esc(idea)}</span>` : ''}</div>` : '';
+  const msg = O.msg;
+  $('#pxFb', el).innerHTML = `<div class="px-fb px-${msg ? msg.cls : 'wait'}"><b>${esc(msg ? msg.text : name)}</b>${msg && msg.sub ? `<div class="mute small">${esc(msg.sub)}</div>` : ''}${!msg || O.done ? '' : `<div class="mute small">${esc(name)}</div>`}</div>${info}${learnNote}`;
+  acts.className = 'px-acts';
+  if (O.done) acts.innerHTML = `<button class="btn" id="opRetry">Again</button>${O.kind === 'real' || O.q.length ? `<button class="btn primary" id="opNext">Next line</button>` : `<button class="btn primary" id="opFin">Done</button>`}`;
+  else acts.innerHTML = O.kind === 'learn' ? `<button class="btn ghost" id="opSkip">Skip line</button>` : `<button class="btn ghost" id="opShow" ${O.busy ? 'disabled' : ''}>Show move</button>`;
+  on('opNext', () => { pxClear(); opNextLine(); });
+  on('opFin', () => { if (O.kind !== 'real' && !O.q.length) { O.over = true; pxDraw(); } else pxClose(); });
+  on('opRetry', () => { pxClear(); if (O.line && O.kind !== 'real') O.q.unshift(O.line); else if (O.line) { O.kind = 'drill'; O.q = [O.line]; O.wasReal = true; } opNextLine(); });
+  on('opShow', opShowMove);
+  on('opSkip', () => { pxClear(); O.tok++; opNextLine(); });
+}
+function opDrawExplore(el) {
+  const O = PX.op, C = OP.C, b = opBand(C), nd = opNodeAt(C, O.path), acts = $('#pxActs', el);
+  const myTurn = O.path.length % 2 === (C.meta.side === 'w' ? 0 : 1);
+  $('#pxTurn', el).innerHTML = `<i class="px-dot ${O.path.length % 2 ? 'b' : 'w'}"></i><span>${esc(opName(C, O.path))}</span>`;
+  let body;
+  if (!nd) body = `<div class="px-fb px-miss"><b>Out of the course</b><div class="mute small">Too few games reach this position to give reliable numbers. Go back a move.</div></div>`;
+  else if (!nd.c.length) body = `<div class="px-fb"><b>End of the course here</b><div class="mute small">From here, play on general principles. Go back to look at other moves.</div></div>`;
+  else if (myTurn) { const r = nd.c[0], idea = opNote(C, O.path.concat(r.m)); body = `<div class="px-fb px-ok"><b>Your move: ${opMoveNo(O.path.length)}${esc(r.m)}</b><div class="mute small">Engine ${opEval(r.e)}${r.a && r.a.length ? ` · also playable: ${esc(r.a.join(', '))}` : ''}</div>${idea ? `<div class="op-idea">${esc(idea)}</div>` : ''}</div>
+      <button class="op-rep" data-xm="${esc(r.m)}"><b>${opMoveNo(O.path.length)}${esc(r.m)}</b><span class="grow"></span>${icon('fwd')}</button>`; }
+  else {
+    const rows = nd.c.map(c => ({ c, p: opProb(c, b) })).sort((x, y) => y.p - x.p);
+    body = `<div class="op-xh"><span>Black's replies at chess.com ${opBandLabel(C, b)}</span><span>White scores</span></div>${rows.map(({ c, p }) => `<button class="op-x" data-xm="${esc(c.m)}"><b>${opMoveNo(O.path.length)}${esc(c.m)}</b>${c.q ? `<span class="op-q ${c.q}">${c.q === 'b' ? '??' : '?'}</span>` : ''}<span class="op-bar"><i style="width:${Math.round(p * 100)}%"></i></span><span class="op-p">${opPct(p)}</span><span class="op-s">${c.s[b] != null ? c.s[b] + '%' : '–'}</span></button>`).join('')}
+      <p class="mute small">? and ?? mark replies Stockfish says are mistakes. Tap a move to follow it.</p>`;
+  }
+  $('#pxFb', el).innerHTML = `<div class="op-path">${esc(opMoves(O.path)) || 'Start'}</div>${body}`;
+  $$('[data-xm]', el).forEach(x => x.onclick = () => opExploreAt(O.path.concat(x.dataset.xm)));
+  acts.className = 'px-acts';
+  acts.innerHTML = `<button class="btn" id="opXBack" ${O.path.length <= C.root.path.length ? 'disabled' : ''}>${icon('back')} Back</button><button class="btn" id="opXStart">Start</button><button class="btn primary" id="opXDrill" ${nd && C.lines.some(l => l.key.startsWith(O.path.join(' '))) ? '' : 'disabled'}>Drill from here</button>`;
+  paintIcons(acts);
+  $('#opXBack', el).onclick = () => opExploreAt(O.path.slice(0, -1));
+  $('#opXStart', el).onclick = () => opExploreAt(C.root.path.slice());
+  $('#opXDrill', el).onclick = () => { const p = O.path.join(' '); const ls = C.lines.filter(l => l.key === p || l.key.startsWith(p + ' ')); opStart({ kind: 'drill', q: ls.sort(() => Math.random() - .5), title: opName(C, O.path) }); };
+}
+function opTitle() { const O = PX.op; return O ? ({ learn: 'Learn', drill: 'Drill', real: 'Play at my rating', explore: 'Explore' }[O.kind]) : 'Opening'; }
+function opSub() { const O = PX.op, C = OP.C; if (!O || !C) return ''; if (O.kind === 'explore') return `${C.meta.name} · stats for chess.com ${opBandLabel(C, opBand(C))}`; if (O.kind === 'real') return 'Black replies like players at your rating'; return `${O.title || C.meta.name}${O.q && O.q.length ? ` · ${O.q.length} more` : ''}`; }
+
+/* ---------- your games: where you left the line, and early mistakes ---------- */
+function opGamesHint() { return S.settings.ccUser ? 'No Vienna games as White yet. They appear as chess.com games come in.' : 'Connect chess.com in Settings, or import PGNs, to check your games.'; }
+function opGames(C) {
+  const r = C.root.path, out = [];
+  for (const g of S.games) {
+    if (!g.moves || g.moves.length < r.length || (g.startFen && !/^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w/.test(g.startFen))) continue;
+    if (mySide(g) !== C.meta.side) continue;
+    const mv = g.moves.map(m => String(m).replace(/[?!]+$/, ''));
+    if (!r.every((m, i) => mv[i] === m)) continue;
+    out.push(opCheckGame(C, g, mv));
+  }
+  return out.sort((a, b) => (b.g.createdAt || 0) - (a.g.createdAt || 0));
+}
+function opCheckGame(C, g, mv) {
+  let nd = C.root, i = r0(C), res = { g, dev: null, opp: null, err: null, deep: 0 };
+  const mineAt = j => j % 2 === (C.meta.side === 'w' ? 0 : 1);
+  for (; i < mv.length && nd && nd.c.length; i++) {
+    const nx = nd.c.find(c => c.m === mv[i]);
+    if (mineAt(i)) {
+      if (!nx) { const want = nd.c[0]; if (!(want.a || []).includes(mv[i])) res.dev = { ply: i, played: mv[i], want: want.m, path: mv.slice(0, i) }; break; }
+    } else if (!nx) { res.opp = { ply: i, played: mv[i] }; break; }
+    nd = nx; res.deep = i + 1;
+  }
+  // with a Stockfish review: your first real mistake in the first 15 moves
+  const rv = g.review;
+  if (rv && rv.evals && EV()) {
+    const E = EV();
+    for (let j = 0; j < Math.min(30, mv.length); j++) {
+      if (!mineAt(j)) continue;
+      const a = rv.evals[j], b2 = rv.evals[j + 1]; if (!a || !b2) continue;
+      const pov = x => C.meta.side === 'w' ? x : 100 - x, loss = pov(E.winPct(a)) - pov(E.winPct(b2));
+      if (loss >= 10) { let best = ''; try { const c = new Chess(); mv.slice(0, j).forEach(m => (c.move(m) || c.move(m, { sloppy: true }))); best = a.best ? E.uciToSan(c.fen(), [a.best], 1)[0] : ''; } catch (e) { best = ''; } res.err = { ply: j, played: mv[j], best, loss: Math.round(loss) }; break; }
+    }
+  }
+  return res;
+}
+const r0 = C => C.root.path.length;
+function opGamesSheet() {
+  const C = OP.C, gm = opGames(C);
+  const rep = new Map(); // the same slip in several games
+  gm.forEach(x => { if (x.dev) { const k = x.dev.path.join(' ') + '|' + x.dev.played; const e = rep.get(k) || { x, n: 0 }; e.n++; rep.set(k, e); } });
+  const reps = [...rep.values()].sort((a, b) => b.n - a.n);
+  const res = g => { const h = g.headers || {}, me = mySide(g), r = h.Result; return r === '1/2-1/2' ? 'Draw' : (r === '1-0') === (me === 'w') && r && r !== '*' ? 'Won' : r && r !== '*' ? 'Lost' : ''; };
+  const verdict = x => x.dev ? `<span class="op-v bad">Left your line at ${opMoveNo(x.dev.ply)}${esc(x.dev.played)} · yours: ${esc(x.dev.want)}</span>`
+    : x.err ? `<span class="op-v bad">Mistake ${opMoveNo(x.err.ply)}${esc(x.err.played)}${x.err.best ? ` · better ${esc(x.err.best)}` : ''}</span>`
+    : x.opp ? `<span class="op-v">Opponent left the book with ${opMoveNo(x.opp.ply)}${esc(x.opp.played)}</span>`
+    : `<span class="op-v ok">On your line to move ${Math.ceil(x.deep / 2)}</span>`;
+  openSheet(`<h3>Your Vienna games</h3>
+    ${gm.length ? `<p class="mute small">Where each game left your course. Review a game in Games to catch Stockfish mistakes too${gm.some(x => !x.g.review) ? ` (${gm.filter(x => !x.g.review).length} not reviewed yet)` : ''}.</p>
+    ${reps.length ? `<h4 class="op-h4">Slips to fix</h4>${reps.slice(0, 5).map((e, i) => `<div class="op-rep2"><span class="grow"><b>${opMoveNo(e.x.dev.ply)}${esc(e.x.dev.played)} instead of ${esc(e.x.dev.want)}</b><small>${e.n} game${e.n > 1 ? 's' : ''} · after ${esc(opMoves(e.x.dev.path.slice(-3), e.x.dev.ply - 3))}</small></span><button class="btn sm primary" data-fix="${i}">Drill it</button></div>`).join('')}` : ''}
+    <h4 class="op-h4">Games</h4>
+    <div class="op-gl">${gm.map((x, i) => `<button class="op-g" data-g="${i}"><span class="grow"><b>${esc(x.g.name)}</b><small>${res(x.g)}${x.g.review ? '' : ' · not reviewed'}</small>${verdict(x)}</span>${icon('fwd')}</button>`).join('')}</div>`
+    : `<div class="empty">${esc(opGamesHint())}</div>`}`, sh => {
+    $$('[data-fix]', sh).forEach(b => b.onclick = () => { const e = reps[+b.dataset.fix], p = e.x.dev.path.concat(e.x.dev.want).join(' '); const ls = C.lines.filter(l => l.key === p || l.key.startsWith(p + ' ')); closeSheet(); if (!ls.length) { toast('No course line continues from here'); return; } opFlag(ls); opDrill(ls.slice(0, 6), 'Fix: ' + e.x.dev.want); });
+    $$('[data-g]', sh).forEach(b => b.onclick = () => opGameSheet(gm[+b.dataset.g]));
+  });
+}
+function opFlag(ls) { const o = opS(), now = Date.now(); ls.forEach(l => { const r = o.l[l.id] || { lv: 0, n: 0, ok: 0, ld: now }; r.due = now; r.lv = 0; o.l[l.id] = r; }); saveSettings(); }
+function opGameSheet(x) {
+  const C = OP.C, g = x.g, at = x.dev ? x.dev.ply : x.err ? x.err.ply : x.opp ? x.opp.ply : x.deep;
+  const p = x.dev ? x.dev.path.concat(x.dev.want).join(' ') : null, ls = p ? C.lines.filter(l => l.key === p || l.key.startsWith(p + ' ')) : [];
+  openSheet(`<h3>${esc(g.name)}</h3>
+    <div class="mini-board op-mb" aria-hidden="true">${K.miniBoardHTML(opFenAt(g.moves, at))}</div>
+    <p>${x.dev ? `You played <b>${opMoveNo(x.dev.ply)}${esc(x.dev.played)}</b>. Your line is <b>${esc(x.dev.want)}</b>.` : x.err ? `<b>${opMoveNo(x.err.ply)}${esc(x.err.played)}</b> lost about ${x.err.loss}% winning chances.${x.err.best ? ` Stockfish preferred <b>${esc(x.err.best)}</b>.` : ''}` : x.opp ? `Your opponent played <b>${opMoveNo(x.opp.ply)}${esc(x.opp.played)}</b>, a move outside the course. Explore the position to see what players do.` : `You stayed on your line for the whole course (${Math.ceil(x.deep / 2)} moves).`}</p>
+    <div class="acts">${ls.length ? `<button class="btn primary" id="ogDrill">${icon('target')} Drill this line</button>` : ''}<button class="btn" id="ogOpen">${icon('board')} Open game</button></div>`, sh => {
+    const d = $('#ogDrill', sh); if (d) d.onclick = () => { closeSheet(); opFlag(ls); opDrill(ls.slice(0, 6), 'Fix: ' + x.dev.want); };
+    $('#ogOpen', sh).onclick = () => { closeSheet(); opClose(); openGame(g.id); setTimeout(() => { if (BV.board) BV.board.go(Math.min(at + 1, g.moves.length)); }, 60); };
+  });
+}
+function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
+
+window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
