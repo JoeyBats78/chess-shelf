@@ -24,7 +24,7 @@ const P = {
   board: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', fwd: '<path d="M9 18l6-6-6-6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', list: '<path d="M4 6h16M4 12h10M4 18h6"/>', stats: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.6 1 2.6 2 3 0-3.2-.4-5.6.8-8.2z"/>', snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10.5l3.5-.5L6 6.8M20 13.5l-3.5.5 1.5 3.2M4 13.5l3.5.5L6 17.2M20 10.5l-3.5-.5 1.5-3.2"/>', puzzle: '<path d="M10 3h4v2.5a1.5 1.5 0 0 0 3 0V3h4v7h-2.5a1.5 1.5 0 0 0 0 3H21v8h-7v-2.5a1.5 1.5 0 0 0-3 0V21H3v-8h2.5a1.5 1.5 0 0 0 0-3H3V3h7z"/>', train: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', repeat: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', list: '<path d="M4 6h16M4 12h10M4 18h6"/>', stats: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.6 1 2.6 2 3 0-3.2-.4-5.6.8-8.2z"/>', snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10.5l3.5-.5L6 6.8M20 13.5l-3.5.5 1.5 3.2M4 13.5l3.5.5L6 17.2M20 10.5l-3.5-.5 1.5-3.2"/>', puzzle: '<path d="M10 3h4v2.5a1.5 1.5 0 0 0 3 0V3h4v7h-2.5a1.5 1.5 0 0 0 0 3H21v8h-7v-2.5a1.5 1.5 0 0 0-3 0V21H3v-8h2.5a1.5 1.5 0 0 0 0-3H3V3h7z"/>', train: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', check: '<path d="M5 12l5 5 9-10"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   toc: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
@@ -491,6 +491,8 @@ async function openSettings() {
     <div class="set-av"><span class="lk-mini" aria-hidden="true">${K.miniBoardHTML('4k3/8/8/8/8/8/8/4K2N w - - 0 1')}</span><div class="grow small">${esc((S.settings.theme || 'dark') === 'auto' ? 'Matches your device' : (S.settings.theme === 'light' ? 'Light' : 'Dark') + ' theme')} · ${esc((BOARDS.find(b => b[0] === (S.settings.boardTheme || 'green')) || BOARDS[0])[1])} board · ${esc((PIECE_SETS.find(p => p[0] === (S.settings.pieces || 'cburnett')) || PIECE_SETS[0])[1])} pieces · sounds ${S.settings.sound === false ? 'off' : 'on'}</div><button class="btn sm" id="setLook">Change</button></div>
     <h3 style="margin-top:22px;font-size:18px">Sync across devices</h3>
     <div class="set-av"><span class="sync-ic">${icon('sync')}</span><div class="grow small" id="setSyncSt">${syncStatusHTML()}</div><button class="btn sm" id="setSync">${syncOn() ? 'Manage' : 'Set up'}</button></div>
+    <h3 style="margin-top:22px;font-size:18px">Puzzles</h3>
+    <div class="set-av"><span class="sync-ic">${icon('puzzle')}</span><div class="grow small" id="setPzSt">${pxXlStatus()}</div><button class="btn sm" id="setPzXl">${st.pzxl ? 'Remove' : 'Download'}</button></div>
     <h3 style="margin-top:22px;font-size:18px">Your data</h3>
     <p class="mute small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'}${est ? ' ' + esc(est) + '.' : ''}</p>
     <div class="acts">
@@ -516,6 +518,7 @@ async function openSettings() {
     if ($('#setCcNow', s)) $('#setCcNow', s).onclick = async e => { e.target.disabled = true; e.target.textContent = 'Checking…'; await ccCheck({ games: true }); if ($('#setCcSt')) { $('#setCcSt').innerHTML = await ccStatusHTML(); e.target.disabled = false; e.target.textContent = 'Check now'; } };
     $('#setLook', s).onclick = () => { closeSheet(); lookSheet(true); };
     $('#setSync', s).onclick = () => { closeSheet(); syncSheet(); };
+    $('#setPzXl', s).onclick = e => pxXlToggle(e.currentTarget, $('#setPzSt', s));
     $('#setAv', s).onclick = () => { closeSheet(); avatarSheet(true); };
     $('#setPgn', s).onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
     $('#setExport', s).onclick = exportBackup;
@@ -1413,7 +1416,8 @@ function ensureBoard() {
       <button class="btn sm" data-ba="fen">${icon('grid')} Set up</button>
       <button class="btn sm" data-ba="scan">${icon('camera')} Scan</button>
       <button class="btn sm" data-ba="new">${icon('plus')} New</button>
-      <button class="btn sm" data-ba="save">${icon('save')} Save</button></div>`,
+      <button class="btn sm" data-ba="save">${icon('save')} Save</button>
+      <button class="btn sm" data-ba="pzsave">${icon('puzzle')} Save as puzzle</button></div>`,
     onChange: () => { renderFound(); },
     onPos: () => rdEngPos(),
     onMore: () => boardMoreSheet()
@@ -1424,6 +1428,7 @@ function ensureBoard() {
     const a = b.dataset.ba, bd = R.board;
     if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
+    else if (a === 'pzsave') savePuzzleSheet(bd);
     else if (a === 'scan') scanSheet(bd);
     else if (a === 'new') { bd.load({ meta: { src: { bookId: R.book.id, pos: Object.assign({}, R.book.pos) } } }); toast('Fresh board'); }
     else if (a === 'save') saveBoardGame(bd);
@@ -1433,7 +1438,7 @@ function ensureBoard() {
   return R.board;
 }
 function boardMoreSheet() {
-  const acts = [['type', 'keys', 'Type or paste moves'], ['fen', 'grid', 'Set up the board (place pieces)'], ['scan', 'camera', 'Scan a diagram (page or photo)'], ['save', 'save', 'Save to Games'], ['new', 'plus', 'New empty board'], ['expand', 'expand', 'Full-screen board']];
+  const acts = [['type', 'keys', 'Type or paste moves'], ['fen', 'grid', 'Set up the board (place pieces)'], ['scan', 'camera', 'Scan a diagram (page or photo)'], ['save', 'save', 'Save to Games'], ['pzsave', 'puzzle', 'Save as a puzzle for Train'], ['new', 'plus', 'New empty board'], ['expand', 'expand', 'Full-screen board']];
   openSheet(`<h3>Board</h3><div class="toc">${acts.map(([a, i, l]) => `<button data-sa="${a}"><span class="row">${icon(i)} ${l}</span></button>`).join('')}</div>`, s => {
     $$('[data-sa]', s).forEach(b => b.onclick = () => {
       closeSheet(); const a = b.dataset.sa, bd = R.board;
@@ -1913,19 +1918,7 @@ function setBand(band) {
   if (up) celebrate(band);
   return up;
 }
-function celebrate(band) {
-  const old = $('.conf-fx'); if (old) old.remove();
-  const colors = ['#81b64c', '#e8b931', '#d99bea', '#7fb8f0', '#f07a6a', '#ffffff'];
-  let conf = '';
-  for (let i = 0; i < 120; i++) conf += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 8}px;animation-duration:${2.6 + Math.random() * 2.4}s;animation-delay:${Math.random() * 1.2}s;--dx:${(Math.random() * 2 - 1) * 90}px;--r:${Math.random() * 900 - 450}deg"></i>`;
-  const el = document.createElement('div');
-  el.className = 'conf-fx confetti'; el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = conf;
-  document.body.appendChild(el);
-  toast(`You reached ${rankName(band)}!`);
-  try { navigator.vibrate && navigator.vibrate([25, 40, 25, 40, 60]); } catch (e) { /* ignore */ }
-  setTimeout(() => el.remove(), 6500);
-}
+function celebrate(band) { confetti(`You reached ${rankName(band)}!`); }
 
 /* ---------------- CUSTOM TASKS ---------------- */
 const TCATS = { games: 'Games/Analysis', tactics: 'Tactics', openings: 'Openings', middlegame: 'Middlegame', endgame: 'Endgame' };
@@ -2046,6 +2039,7 @@ function openBoardView(state, opts = {}) {
       <button class="btn sm" data-bv="type">${icon('keys')} Type moves</button>
       <button class="btn sm" data-bv="guess">${icon('target')} Guess the move</button>
       <button class="btn sm" data-bv="fen">${icon('grid')} Set up board</button>
+      <button class="btn sm" data-bv="pzsave">${icon('puzzle')} Save as puzzle</button>
       <button class="btn sm" data-bv="pgn">${icon('copy')} Copy PGN</button>
       <button class="btn sm" data-bv="book" hidden>${icon('book')} Back to book</button></div>`,
     onChange: () => { if (AN.review && AN.review.key !== reviewKey(BV.board)) { AN.review = null; BV.board.marks = null; } renderBVSide(); },
@@ -2061,6 +2055,7 @@ function openBoardView(state, opts = {}) {
     else if (a === 'guess') { if (PZ.on) { toast('Finish or stop the puzzle first'); return; } if (GM.on) exitGuess(); guessSheet(); }
     else if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
+    else if (a === 'pzsave') savePuzzleSheet(bd);
     else if (a === 'pgn') copyText(K.toPgn({ headers: BV.game ? BV.game.headers : {}, startFen: bd.startFen, moves: bd.main }), 'PGN copied');
     else if (a === 'book') backToBook();
   });
@@ -3151,15 +3146,25 @@ const PX_THEMES = {
 };
 const PX_GROUPS = { all: 'All', t: 'Tactics', m: 'Mates', e: 'Endgames', o: 'Openings' };
 const PDB = { list: null, loading: null, byId: null, counts: null, src: '' };
+const DAY = 864e5;
+const pxParse = arr => (arr || []).map(a => ({ id: a[0], fen: a[1], moves: String(a[2]).split(' '), r: +a[3], th: a[4] ? a[4].split(' ') : [], op: a[5] || '' })).filter(p => p.moves.length >= 2);
+function pxIndex(list) {
+  list.sort((x, y) => x.r - y.r);
+  const counts = {};
+  for (const p of list) { for (const t of p.th) counts[t] = (counts[t] || 0) + 1; if (p.op) counts['op:' + p.op] = (counts['op:' + p.op] || 0) + 1; }
+  Object.assign(PDB, { list, byId: new Map(list.map(p => [p.id, p])), counts });
+}
 function loadPuzzles() {
   if (PDB.list) return Promise.resolve(PDB.list);
-  return PDB.loading || (PDB.loading = fetch('puzzles.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => {
-    const list = (d.p || []).map(a => ({ id: a[0], fen: a[1], moves: String(a[2]).split(' '), r: +a[3], th: a[4] ? a[4].split(' ') : [], op: a[5] || '' })).filter(p => p.moves.length >= 2).sort((x, y) => x.r - y.r);
-    const counts = {};
-    for (const p of list) { for (const t of p.th) counts[t] = (counts[t] || 0) + 1; if (p.op) counts['op:' + p.op] = (counts['op:' + p.op] || 0) + 1; }
-    Object.assign(PDB, { list, byId: new Map(list.map(p => [p.id, p])), counts, src: d.src || '' });
-    return list;
-  }).catch(e => { PDB.loading = null; throw e; }));
+  return PDB.loading || (PDB.loading = (async () => {
+    const r = await fetch('puzzles.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    let list = pxParse(d.p); PDB.src = d.src || ''; PDB.base = list.length; PDB.xl = 0;
+    let xl = null; try { xl = await DB.get('kv', 'pzxl'); } catch (e) { xl = null; }
+    if (xl && xl.p) { const have = new Set(list.map(p => p.id)); const extra = pxParse(xl.p).filter(p => !have.has(p.id)); extra.forEach(p => { p.x = 1; }); list = list.concat(extra); PDB.xl = extra.length; }
+    pxIndex(list);
+    return PDB.list;
+  })().catch(e => { PDB.loading = null; throw e; }));
 }
 const pxHas = (p, t) => t.startsWith('op:') ? p.op === t.slice(3) : p.th.includes(t);
 const pxThemeName = t => t.startsWith('op:') ? t.slice(3).replace(/_/g, ' ') : (PX_THEMES[t] || [t])[0];
@@ -3169,9 +3174,12 @@ function pxS() {
   if (!st.px || typeof st.px !== 'object') st.px = {};
   const x = st.px;
   if (typeof x.r !== 'number') { x.r = pxStartRating(); x.rd = 300; x.peak = x.r; }
-  for (const k of ['seen', 'th', 'rush', 'daily']) if (!x[k] || typeof x[k] !== 'object') x[k] = {};
+  for (const k of ['seen', 'th', 'rush', 'daily', 'srs', 'fav', 'drills']) if (!x[k] || typeof x[k] !== 'object' || Array.isArray(x[k])) x[k] = {};
   if (!Array.isArray(x.h)) x.h = [];
-  x.n = x.n || 0; x.w = x.w || 0;
+  if (!Array.isArray(x.log)) x.log = [];
+  x.n = x.n || 0; x.w = x.w || 0; x.ps = x.ps || 0; x.psb = x.psb || 0; x.surv = x.surv || 0;
+  if (typeof x.mile !== 'number') x.mile = Math.floor(Math.max(x.peak || 0, x.r) / 100) * 100;
+  if (![-200, 0, 200].includes(x.diff)) x.diff = 0;
   return x;
 }
 function pxRate(p, win) {
@@ -3179,12 +3187,15 @@ function pxRate(p, win) {
   let d = Math.round(k * ((win ? 1 : 0) - E));
   if (win && d < 1) d = 1; if (!win && d > -1) d = -1;
   x.r = clamp(x.r + d, 100, 3300); x.rd = Math.max(60, Math.round(x.rd * 0.94)); x.peak = Math.max(x.peak || 0, x.r);
-  x.h.push([Date.now(), x.r]); if (x.h.length > 300) x.h.splice(0, x.h.length - 300);
+  x.h.push([Date.now(), x.r]); if (x.h.length > 1000) x.h.splice(0, x.h.length - 1000);
+  const m = Math.floor(x.r / 100) * 100;
+  if (win && m > x.mile) { x.mile = m; PX.mileHit = m; } // a new hundred: confetti once
   return d;
 }
 function pxToday() { const x = pxS(), t0 = new Date(); t0.setHours(0, 0, 0, 0); const h = x.h.filter(e => e[0] >= +t0); const before = x.h.filter(e => e[0] < +t0).pop(); return { n: h.length, delta: h.length ? x.r - (before ? before[1] : h[0][1]) : 0 }; }
+const pxTarget = () => { const x = pxS(); return x.r + x.diff; };
 function pxPick(opts = {}) {
-  const L = PDB.list || [], x = pxS(), target = opts.near ?? x.r, avoid = opts.avoid || new Set();
+  const L = PDB.list || [], x = pxS(), target = opts.near ?? pxTarget(), avoid = opts.avoid || new Set();
   const pool = opts.theme ? L.filter(p => pxHas(p, opts.theme)) : L;
   for (const w of [80, 150, 250, 400, 700, 5000]) {
     const c = pool.filter(p => Math.abs(p.r - target) <= w && !avoid.has(p.id) && (opts.repeat || !(p.id in x.seen)));
@@ -3193,13 +3204,16 @@ function pxPick(opts = {}) {
   const c = pool.filter(p => !avoid.has(p.id)); if (!c.length) return pool[0] || null;
   return c.reduce((a, b) => Math.abs(b.r - target) < Math.abs(a.r - target) ? b : a);
 }
-function pxDaily() {
+function pxDaily() { // chosen from the built-in set, so it is the same with or without the extra download
   const L = PDB.list || []; if (!L.length) return null;
-  const c = L.filter(p => p.r >= 1300 && p.r <= 1900), pool = c.length ? c : L;
+  const base = L.filter(p => !p.x), c = base.filter(p => p.r >= 1300 && p.r <= 1900), pool = c.length ? c : base.length ? base : L;
   return pool[hashN('daily:' + dayKey()) % pool.length];
 }
-const pxSolver = p => p.fen.split(' ')[1] === 'w' ? 'b' : 'w';
-function pxFenAfterFirst(p) { try { const c = new Chess(p.fen); c.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] }); return c.fen(); } catch (e) { return p.fen; } }
+const pxMine = () => { const st = S.settings; if (!Array.isArray(st.upz)) st.upz = []; return st.upz; };
+const pxGet = id => (PDB.byId && PDB.byId.get(id)) || pxMine().find(q => q.id === id) || null;
+const pxSolver = p => { const t = p.fen.split(' ')[1]; return p.self ? t : (t === 'w' ? 'b' : 'w'); };
+function pxShowFen(p) { if (p.self) return p.fen; try { const c = new Chess(p.fen); c.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] }); return c.fen(); } catch (e) { return p.fen; } }
+const pxFenAfterFirst = pxShowFen;
 function pxSpark(h, W = 340, H = 46, cls = 'px-spark') {
   const pts = h.slice(-40).map(e => e[1]); if (pts.length < 2) return '';
   let lo = Math.min(...pts), hi = Math.max(...pts); if (hi - lo < 20) { lo -= 10; hi += 10; }
@@ -3208,112 +3222,222 @@ function pxSpark(h, W = 340, H = 46, cls = 'px-spark') {
 }
 const rushTask = () => S.tasks.find(t => isScore(t) && /rush/i.test(t.title || ''));
 const pxRushBest = () => { const r = pxS().rush; return Math.max(r[3] || 0, r[5] || 0); };
+/* spaced repetition: a missed puzzle comes back after 1, 3 and 7 days until it is solved cleanly three times */
+const SRS_DAYS = [1, 3, 7];
+function pxDue() { const x = pxS(), now = Date.now(); return Object.keys(x.srs).filter(id => x.srs[id].due <= now && pxGet(id)).sort((a, b) => x.srs[a].due - x.srs[b].due); }
+function pxWaiting() { const x = pxS(), now = Date.now(); return Object.keys(x.srs).filter(id => x.srs[id].due > now); }
+function pxSrs(p, win) {
+  const x = pxS(), s = x.srs[p.id], now = Date.now();
+  if (!win) x.srs[p.id] = { due: now + DAY, l: 0 };
+  else if (s && s.due <= now) { const l = s.l + 1; if (l >= SRS_DAYS.length) delete x.srs[p.id]; else x.srs[p.id] = { due: now + SRS_DAYS[l] * DAY, l }; }
+  const ks = Object.keys(x.srs); if (ks.length > 500) ks.sort((a, b) => x.srs[a].due - x.srs[b].due).slice(0, ks.length - 500).forEach(k => delete x.srs[k]);
+}
+/* weak spots: your three lowest themes (at least three tries each), or the main tactics you have tried least */
+const WEAK_FALLBACK = ['fork', 'pin', 'skewer', 'discoveredAttack', 'deflection', 'hangingPiece', 'mateIn2', 'backRankMate', 'rookEndgame', 'pawnEndgame'];
+function weakThemes() {
+  const x = pxS(), pct = k => x.th[k][0] / x.th[k][1];
+  const tried = Object.keys(x.th).filter(k => x.th[k][1] >= 3 && PDB.counts && PDB.counts[k] >= 10).sort((a, b) => pct(a) - pct(b) || x.th[b][1] - x.th[a][1]);
+  const out = tried.slice(0, 3);
+  for (const t of WEAK_FALLBACK.slice().sort((a, b) => ((x.th[a] || [0, 0])[1]) - ((x.th[b] || [0, 0])[1]))) { if (out.length >= 3) break; if (!out.includes(t)) out.push(t); }
+  return out;
+}
+/* a puzzle theme that fits the book you are reading */
+function bookHint() {
+  const b = S.books.filter(b => b.lastOpened && Date.now() - b.lastOpened < 21 * DAY).sort((a, b) => b.lastOpened - a.lastOpened)[0];
+  if (!b) return null;
+  const t = (b.title || '').toLowerCase();
+  const kw = [[/rook (end|ending)/, 'rookEndgame'], [/pawn (end|ending)/, 'pawnEndgame'], [/mate|mating|checkmat/, 'mateIn2'], [/sacrific/, 'sacrifice'], [/endgame|ending/, 'endgame'], [/tactic|combination|puzzle/, 'fork'], [/opening/, 'opening']];
+  let theme = (kw.find(([re]) => re.test(t)) || [])[1];
+  if (!theme) theme = ({ tactics: 'middlegame', endgames: 'endgame', openings: 'opening' })[b.category];
+  if (!theme || (PDB.counts && !PDB.counts[theme])) return null;
+  return { book: b, theme };
+}
+function confetti(msg) {
+  const old = $('.conf-fx'); if (old) old.remove();
+  const colors = ['#81b64c', '#e8b931', '#d99bea', '#7fb8f0', '#f07a6a', '#ffffff'];
+  let conf = '';
+  for (let i = 0; i < 120; i++) conf += `<i style="left:${Math.random() * 100}%;background:${colors[i % colors.length]};width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 8}px;animation-duration:${2.6 + Math.random() * 2.4}s;animation-delay:${Math.random() * 1.2}s;--dx:${(Math.random() * 2 - 1) * 90}px;--r:${Math.random() * 900 - 450}deg"></i>`;
+  const el = document.createElement('div');
+  el.className = 'conf-fx confetti'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = conf;
+  document.body.appendChild(el);
+  if (msg) toast(msg);
+  try { navigator.vibrate && navigator.vibrate([25, 40, 25, 40, 60]); } catch (e) { /* ignore */ }
+  setTimeout(() => el.remove(), 6500);
+}
+
+/* endgame drills against Stockfish */
+const DRILLS = [
+  { id: 'kqk', name: 'Queen checkmate', desc: 'King and queen against a lone king', fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1', goal: 'win', side: 'w' },
+  { id: 'krk', name: 'Rook checkmate', desc: 'King and rook against a lone king', fen: '8/8/8/4k3/8/8/8/R3K3 w - - 0 1', goal: 'win', side: 'w' },
+  { id: 'kpk', name: 'King in front of the pawn', desc: 'Win with king and pawn: use the opposition', fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', goal: 'promote', side: 'w' },
+  { id: 'opp', name: 'Hold the opposition', desc: 'Defend king against king and pawn', fen: '4k3/8/8/4P3/4K3/8/8/8 b - - 0 1', goal: 'draw', side: 'b' },
+  { id: 'luc', name: 'Lucena: build a bridge', desc: 'Promote the pawn in a rook endgame', fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1', goal: 'promote', side: 'w' },
+  { id: 'phi', name: 'Philidor defence', desc: 'Hold a rook endgame a pawn down', fen: '4k3/7R/8/3KP3/8/8/8/r7 b - - 0 1', goal: 'draw', side: 'b' },
+  { id: 'kbbk', name: 'Two bishops checkmate', desc: 'Drive the king to a corner with both bishops', fen: '8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1', goal: 'win', side: 'w' }
+];
+const DRILL_HOLD = 15; // moves to survive in a defence drill
+const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'promote' ? 'Promote the pawn safely' : `Hold the draw for ${DRILL_HOLD} moves`;
 
 /* the puzzle screen */
-const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false };
+const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, themes: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false, list: null, ladder: null, drill: null, recorded: false, mileHit: null };
+const RATED_MODES = ['rated', 'theme', 'weak', 'daily', 'mates'];
+const pxKind = () => RATED_MODES.includes(PX.mode) ? 'rated' : PX.mode === 'rush' || PX.mode === 'survival' ? 'run' : PX.mode === 'drill' ? 'drill' : 'practice';
+const pxRated = () => pxKind() === 'rated' && !PX.retry;
 function pxScreen() {
   let el = $('#pxScreen'); if (el) return el;
   el = document.createElement('div'); el.id = 'pxScreen'; el.className = 'px-screen'; el.hidden = true;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pxTitle');
-  el.innerHTML = `<div class="px-top"><button class="icon-btn" id="pxBack" aria-label="Close puzzles">${icon('back')}</button><div class="grow px-tt"><b id="pxTitle">Puzzle</b><small id="pxSub"></small></div><div class="px-rate" id="pxRate"></div></div>
+  el.innerHTML = `<div class="px-top"><button class="icon-btn" id="pxBack" aria-label="Close puzzles">${icon('back')}</button><div class="grow px-tt"><b id="pxTitle">Puzzle</b><small id="pxSub"></small></div><button class="icon-btn px-fav" id="pxFav" aria-label="Add to favourites" aria-pressed="false" hidden>${icon('star')}</button><div class="px-rate" id="pxRate"></div></div>
     <div class="px-body"><div class="px-main"><div id="pxRush"></div><div class="px-turn" id="pxTurn" aria-live="polite"></div><div class="px-board" id="pxBoardHost"></div></div>
     <div class="px-side"><div id="pxFb" aria-live="polite"></div><div class="px-acts" id="pxActs"></div><div id="pxGoal"></div></div></div>`;
   document.body.appendChild(el);
   $('#pxBack', el).onclick = () => pxClose();
+  $('#pxFav', el).onclick = pxFavToggle;
   PX.board = new K.BoardUI($('#pxBoardHost', el), { noExplore: true });
   return el;
 }
 function pxLater(fn, ms) { const t = setTimeout(() => { PX.timers = PX.timers.filter(x => x !== t); fn(); }, ms); PX.timers.push(t); }
 function pxClear() { PX.timers.forEach(clearTimeout); PX.timers = []; }
+function pxStop() { pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv); if (PX.drill) { PX.drill.tok++; if (PX.drill.busy && EV()) EV().stop(); } }
 async function pxOpen(mode, opts = {}) {
-  try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
-  if (!PDB.list.length) { toast('No puzzles available'); return; }
+  if (mode !== 'drill') {
+    try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
+    if (!PDB.list.length) { toast('No puzzles available'); return; }
+  }
   if (!$('#boardView').hidden) closeBoardView();
   const el = pxScreen();
-  pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv);
-  Object.assign(PX, { on: true, mode, theme: opts.theme || null, rush: null, count: 0 });
-  el.hidden = false; document.body.classList.add('px-lock');
-  if (mode === 'rush') return rushStart(opts.min || 3);
-  PDB.err = false;
-  const p = opts.p || (mode === 'daily' ? pxDaily() : pxPick({ theme: opts.theme }));
-  pxLoad(p, mode === 'daily' && dayKey() in pxS().daily); // the daily is rated once; replays are practice
+  pxStop();
+  Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, list: opts.list || null, ladder: mode === 'mates' ? { i: 0 } : null, count: 0 });
+  el.hidden = false; document.body.classList.add('px-lock'); PDB.err = false;
   setTimeout(() => { const b = $('#pxBack'); if (b) b.focus({ preventScroll: true }); }, 50);
+  if (mode === 'rush' || mode === 'survival') return runStart(mode, opts.min || 3);
+  if (mode === 'drill') return drillStart(opts.d);
+  const p = opts.p || pxNextFor(mode, null);
+  if (!p) { pxClose(); toast(mode === 'review' ? 'Nothing to review right now' : 'No puzzles here yet'); return; }
+  pxLoad(p, opts.retry || (mode === 'daily' && dayKey() in pxS().daily)); // the daily is rated once; replays are practice
 }
 function pxClose() {
   if (!PX.on) return;
-  if (PX.rush && !PX.rush.over) rushEnd('stopped');
-  pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv);
+  if (PX.rush && !PX.rush.over) runEnd('stopped');
+  pxStop();
   PX.on = false; const el = $('#pxScreen'); if (el) el.hidden = true; document.body.classList.remove('px-lock');
   if (PX.board) PX.board.intercept = null;
   if (S.route === 'train') rerender();
 }
+function pxNextFor(mode, cur) {
+  const avoid = new Set(cur ? [cur.id] : []);
+  if (mode === 'daily') return pxDaily();
+  if (mode === 'rated') return pxPick({ avoid });
+  if (mode === 'theme') return pxPick({ theme: PX.theme, avoid });
+  if (mode === 'weak') { const ts = PX.themes || weakThemes(); return pxPick({ theme: ts[Math.floor(Math.random() * ts.length)], avoid }); }
+  if (mode === 'mates') { const n = 1 + Math.floor(PX.ladder.i / 3); return n > 4 ? null : pxPick({ theme: 'mateIn' + n, avoid }); }
+  if (mode === 'review') { const d = pxDue().filter(id => !avoid.has(id)); return d.length ? pxGet(d[0]) : null; }
+  const L = PX.list || [], i = cur ? L.indexOf(cur.id) : -1; // favourites, history, your puzzles: walk the list
+  for (let j = i + 1; j < L.length; j++) { const p = pxGet(L[j]); if (p) return p; }
+  return null;
+}
 function pxLoad(p, retry) {
   const bd = PX.board; if (!p || !bd) return;
   pxClear();
-  Object.assign(PX, { p, step: 0, fail: false, done: false, busy: true, delta: null, t0: Date.now(), fb: null, retry: !!retry, shown: false });
+  Object.assign(PX, { p, step: 0, fail: false, done: false, busy: true, delta: null, t0: Date.now(), fb: null, retry: !!retry, shown: false, alt: false, recorded: false, mileHit: null });
   bd.intercept = null; bd.setArrows([]);
   bd.restore({ startFen: p.fen, moves: [], ply: 0, flipped: pxSolver(p) === 'b' });
   bd.intercept = m => pxMove(m);
+  if (p.self) { PX.busy = false; pxDraw(); return; } // your own puzzles start with your move
   pxDraw();
-  pxLater(() => { pxAuto(p.moves[0]); PX.step = 1; PX.busy = false; PX.t0 = Date.now(); pxDraw(); }, PX.mode === 'rush' ? 250 : 550);
+  pxLater(() => { pxAuto(p.moves[0]); PX.step = 1; PX.busy = false; PX.t0 = Date.now(); pxDraw(); }, pxKind() === 'run' ? 250 : 550);
 }
 function pxAuto(uci) { const bd = PX.board, f = bd.intercept; bd.intercept = null; bd.playUci(uci); bd.intercept = f; }
-const pxRated = () => !PX.retry && PX.mode !== 'rush';
 function pxMove(m) {
   const p = PX.p, bd = PX.board; if (!PX.on || PX.busy || PX.done || !p) return;
   const uci = m.from + m.to + (m.promotion || ''), want = p.moves[PX.step];
   const after = new Chess(bd.curFen()); after.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
   const ok = uci === want || (want && uci === want.slice(0, 4) && !want[4]) || after.in_checkmate();
-  if (!ok) return pxWrong(m);
+  if (!ok) { if (p.self && PX.step === 0 && !PX.fail) return pxEngineCheck(m, uci); return pxWrong(m); }
   pxAuto(uci); PX.step++;
   if (PX.step >= p.moves.length || after.in_checkmate()) return pxFinish(true);
   PX.busy = true; PX.fb = { cls: 'ok', text: 'Best move! Keep going…' }; pxDraw();
   pxLater(() => { pxAuto(p.moves[PX.step]); PX.step++; PX.busy = false; PX.fb = { cls: 'ok', text: 'Best move! Keep going…' }; pxDraw(); }, 420);
 }
+// your own puzzles: Stockfish accepts another move that is about as good as the saved answer
+async function pxEngineCheck(m, uci) {
+  const p = PX.p; PX.busy = true; PX.fb = { cls: 'wait', text: `${m.san}? Checking it with Stockfish…` }; pxDraw();
+  let loss = null;
+  try {
+    const E = EV();
+    if (E && await E.start()) {
+      const r0 = await E.analyse(p.fen, { depth: E.state.slow ? 10 : 13 });
+      const c = new Chess(p.fen); c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
+      const r1 = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 13 });
+      if (!r0.cancelled && !r1.cancelled && r0.lines[0] && r1.lines[0]) { const pov = v => pxSolver(p) === 'w' ? v : 100 - v; loss = pov(E.winPct(r0.lines[0])) - pov(E.winPct(r1.lines[0])); }
+    }
+  } catch (e) { loss = null; }
+  PX.busy = false;
+  if (!PX.on || PX.p !== p) return;
+  if (loss != null && loss < 3) { PX.alt = m.san; pxAuto(uci); PX.step = p.moves.length; return pxFinish(true); }
+  pxWrong(m);
+}
 function pxWrong(m) {
-  const p = PX.p; Sound.play('wrong');
-  if (PX.mode === 'rush') { rushResult(false); return; }
-  if (!PX.fail) { PX.fail = true; if (pxRated()) { PX.delta = pxRate(p, false); pxRecord(false); saveSettings(); } }
-  PX.fb = { cls: 'bad', text: `${m.san} isn't it.`, sub: pxRated() || PX.delta != null ? 'Keep trying, or show the solution.' : 'Try again.' };
+  Sound.play('wrong');
+  if (pxKind() === 'run') { runResult(false); return; }
+  if (!PX.fail) { PX.fail = true; pxOutcome(false); }
+  PX.fb = { cls: 'bad', text: `${m.san} isn't it.`, sub: 'Keep trying, or show the solution.' };
   pxDraw();
 }
-function pxRecord(win) {
-  const x = pxS(), p = PX.p;
-  x.n++; if (win) x.w++;
-  x.seen[p.id] = win ? 1 : 0;
-  const ks = Object.keys(x.seen); if (ks.length > 5000) for (const k of ks.slice(0, ks.length - 5000)) delete x.seen[k];
-  for (const t of p.th.concat(p.op ? ['op:' + p.op] : [])) { if (!PX_THEMES[t] && !t.startsWith('op:')) continue; const a = x.th[t] || (x.th[t] = [0, 0]); a[1]++; if (win) a[0]++; }
+// the first result of each attempt: rating, stats, streak, review schedule and history
+function pxOutcome(win) {
+  if (PX.recorded) return; PX.recorded = true;
+  const x = pxS(), p = PX.p, rated = pxRated();
+  let d = null;
+  if (rated) {
+    d = pxRate(p, win); PX.delta = d;
+    x.n++; if (win) x.w++;
+    x.seen[p.id] = win ? 1 : 0;
+    const ks = Object.keys(x.seen); if (ks.length > 5000) for (const k of ks.slice(0, ks.length - 5000)) delete x.seen[k];
+    for (const t of p.th.concat(p.op ? ['op:' + p.op] : [])) { if (!PX_THEMES[t] && !t.startsWith('op:')) continue; const a = x.th[t] || (x.th[t] = [0, 0]); a[1]++; if (win) a[0]++; }
+    if (win) { x.ps++; x.psb = Math.max(x.psb, x.ps); } else x.ps = 0;
+  }
+  pxSrs(p, win);
+  x.log.push({ id: p.id, t: Date.now(), ok: win ? 1 : 0, d, m: PX.mode }); if (x.log.length > 100) x.log.splice(0, x.log.length - 100);
+  saveSettings();
 }
 function pxFinish(win) {
   const p = PX.p; PX.done = true; PX.busy = false;
-  if (PX.mode === 'rush') { rushResult(true); return; }
-  const secs = Math.round((Date.now() - PX.t0) / 1000);
-  if (pxRated() && !PX.fail) { PX.delta = pxRate(p, true); pxRecord(true); }
-  if (PX.mode === 'daily' && !PX.retry) { const x = pxS(); x.daily[dayKey()] = PX.fail || PX.shown ? 0 : 1; const ks = Object.keys(x.daily).sort(); while (ks.length > 60) delete x.daily[ks.shift()]; const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}); d.daily = 1; saveActivity(); }
+  if (pxKind() === 'run') { runResult(true); return; }
+  const secs = Math.round((Date.now() - PX.t0) / 1000), clean = !PX.fail;
+  if (clean) pxOutcome(true);
+  if (PX.mode === 'daily' && !PX.retry) { const x = pxS(); x.daily[dayKey()] = clean ? 1 : 0; const ks = Object.keys(x.daily).sort(); while (ks.length > 60) delete x.daily[ks.shift()]; const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}); d.daily = 1; saveActivity(); }
+  if (PX.mode === 'mates') PX.ladder.i++;
   saveSettings(); if (!PX.retry) PX.count = (PX.count || 0) + 1;
-  if (win && !PX.fail) Sound.play('correct');
-  const last = PX.board.main[PX.board.main.length - 1] || '';
-  PX.fb = PX.shown ? { cls: 'miss', text: 'Solution shown', sub: 'Have another look, then retry it or move on.' }
-    : PX.fail ? { cls: 'miss', text: `Solved: ${last}`, sub: 'You got there in the end. Only a first-try solve counts for your rating.' }
-    : { cls: 'ok', text: `Correct! ${last}`, sub: `Solved first try in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.` };
+  if (clean) Sound.play('correct');
+  const x = pxS(), last = PX.board.main[PX.board.main.length - 1] || '', time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const streak = pxRated() && clean && x.ps >= 2 ? ` · ${x.ps} in a row${x.ps === x.psb && x.ps >= 3 ? ' (best!)' : ''}` : '';
+  PX.fb = PX.shown ? { cls: 'miss', text: 'Solution shown', sub: 'Have another look, then retry it or move on. It comes back for review tomorrow.' }
+    : PX.fail ? { cls: 'miss', text: `Solved: ${last}`, sub: pxRated() ? 'You got there in the end. Only a first-try solve counts for your rating.' : 'You got there. It comes back for review tomorrow.' }
+    : PX.alt ? { cls: 'ok', text: `Correct! ${PX.alt} works too`, sub: `Stockfish agrees. The saved answer was ${p.moves[0]}.` }
+    : { cls: 'ok', text: `Correct! ${last}`, sub: `Solved first try in ${time}${streak}.` };
+  if (PX.mode === 'mates' && PX.ladder.i >= 12) PX.fb.sub += ' Mate ladder complete!';
   pxDraw();
-  if (PX.mode === 'daily' && !PX.retry) { rerenderQuiet(); }
+  if (PX.mileHit) { const m = PX.mileHit; PX.mileHit = null; confetti(`Puzzle rating ${m}! A new milestone.`); }
+  if (PX.mode === 'daily' && !PX.retry) rerenderQuiet();
 }
 function rerenderQuiet() { if (S.route === 'train' || S.route === 'home') { const y = scrollY; rerender(); scrollTo(0, y); } }
 function pxShow() {
   const p = PX.p; if (!PX.on || PX.done || PX.busy || !p) return;
-  if (!PX.fail && pxRated()) { PX.fail = true; PX.delta = pxRate(p, false); pxRecord(false); saveSettings(); }
-  PX.fail = true; PX.shown = true; PX.busy = true; pxDraw();
+  if (!PX.fail) { PX.fail = true; pxOutcome(false); }
+  PX.shown = true; PX.busy = true; pxDraw();
   const stepOn = () => {
     if (!PX.on || PX.p !== p) return;
     if (PX.step >= p.moves.length) { PX.busy = false; pxFinish(false); return; }
-    const u = p.moves[PX.step]; pxAuto(u);
-    if (pxSolver(p) === (PX.board.curFen().split(' ')[1] === 'w' ? 'b' : 'w')) PX.board.setArrows([{ from: u.slice(0, 2), to: u.slice(2, 4), color: '#81b64c', opacity: .75 }]);
+    const u = p.moves[PX.step], mine = PX.board.curFen().split(' ')[1] === pxSolver(p);
+    pxAuto(u);
+    if (mine) PX.board.setArrows([{ from: u.slice(0, 2), to: u.slice(2, 4), color: '#81b64c', opacity: .75 }]);
     PX.step++; pxLater(stepOn, 650);
   };
   stepOn();
 }
 function pxTags(p) {
+  if (p.self) return ['Your puzzle', p.name ? p.name : ''].filter(Boolean);
   const th = p.th.filter(t => PX_THEMES[t]).map(t => PX_THEMES[t][0]);
   const n = Math.floor(p.moves.length / 2);
   return th.slice(0, 4).concat(p.op ? [p.op.replace(/_/g, ' ')] : [], [`${n === 1 ? 'One move' : n + ' moves'}`, `Rated ${p.r}`]);
@@ -3324,46 +3448,77 @@ function pxAnalyse() {
   pxClose(); newBoard(); BV.board.restore(Object.assign({ line: null, branch: -1 }, st)); renderBVSide(); anPos(BV.board);
 }
 function pxNext() {
-  const avoid = new Set([PX.p && PX.p.id]);
-  if (PX.mode === 'daily') { PX.mode = 'rated'; PX.theme = null; }
-  pxLoad(pxPick({ theme: PX.theme, avoid }));
+  if (PX.mode === 'daily') PX.mode = 'rated';
+  const p = pxNextFor(PX.mode, PX.p);
+  if (!p) { toast(PX.mode === 'review' ? 'All caught up on reviews' : 'That was the last one'); pxClose(); return; }
+  pxLoad(p, false);
+}
+function pxFavToggle() {
+  const p = PX.p; if (!p) return;
+  const x = pxS();
+  if (x.fav[p.id]) delete x.fav[p.id]; else { x.fav[p.id] = Date.now(); const ks = Object.keys(x.fav); if (ks.length > 500) delete x.fav[ks.sort((a, b) => x.fav[a] - x.fav[b])[0]]; }
+  saveSettings(); pxDraw(); toast(x.fav[p.id] ? 'Added to favourites' : 'Removed from favourites');
+}
+function pxModeTitle() {
+  const m = PX.mode;
+  if (m === 'rush') return `Puzzle Rush · ${PX.rush.min} min`;
+  if (m === 'survival') return 'Survival';
+  if (m === 'drill') return PX.drill.d.name;
+  if (PX.retry && pxKind() === 'rated') return 'Retry · not rated';
+  return ({ rated: 'Rated puzzle', daily: 'Daily puzzle', weak: 'Weak spots', review: 'Review misses', fav: 'Favourite', hist: 'From your history', mine: (PX.p && PX.p.name) || 'Your puzzle' })[m]
+    || (m === 'theme' ? pxThemeName(PX.theme) : m === 'mates' ? `Mate in ${Math.min(4, 1 + Math.floor(PX.ladder.i / 3))}` : 'Puzzle');
+}
+function pxModeSub() {
+  const m = PX.mode, k = pxKind();
+  if (m === 'rush') return '3 mistakes and it’s over';
+  if (m === 'survival') return 'One mistake and it’s over';
+  if (m === 'drill') return goalText(PX.drill.d);
+  if (m === 'daily') return new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  if (m === 'mates') return `Mate trainer · step ${Math.min(12, PX.ladder.i + (PX.done ? 0 : 1))} of 12`;
+  if (m === 'weak') return (PX.themes || []).map(pxThemeName).join(' · ');
+  if (m === 'review') { const n = pxDue().length; return `Practice · ${n} more due`; }
+  if (k === 'practice' || PX.retry) return 'Practice · not rated';
+  return `Puzzle ${pxToday().n + (PX.done ? 0 : 1)} today`;
 }
 function pxDraw() {
   const el = $('#pxScreen'), p = PX.p; if (!el || !PX.on) return;
-  const x = pxS(), rush = PX.mode === 'rush';
-  const title = rush ? `Puzzle Rush · ${PX.rush.min} min` : PX.retry ? 'Retry · not rated' : PX.mode === 'daily' ? 'Daily puzzle' : PX.theme ? pxThemeName(PX.theme) : 'Rated puzzle';
-  $('#pxTitle', el).textContent = title;
-  $('#pxSub', el).textContent = rush ? '3 mistakes and it’s over' : PX.mode === 'daily' ? new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : `Puzzle ${pxToday().n + (PX.done ? 0 : 1)} today`;
-  $('#pxRate', el).innerHTML = rush ? '' : `<b>${x.r}</b><small>your rating</small>`;
+  const x = pxS(), kind = pxKind(), run = kind === 'run';
+  $('#pxTitle', el).textContent = pxModeTitle();
+  $('#pxSub', el).textContent = pxModeSub();
+  $('#pxRate', el).innerHTML = run || kind === 'drill' ? '' : `<b>${x.r}</b><small>your rating</small>`;
+  const fav = $('#pxFav', el), canFav = p && !p.self && kind !== 'run' && kind !== 'drill';
+  fav.hidden = !canFav; if (canFav) { const on = !!x.fav[p.id]; fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', on); fav.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
+  if (kind === 'drill') return drillDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
-  $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
+  $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
   const fb = PX.fb, dl = PX.delta;
-  $('#pxFb', el).innerHTML = rush ? rushPanel() : fb ? `<div class="px-fb px-${fb.cls}">${dl != null && !PX.retry ? `<span class="px-delta ${dl >= 0 ? 'up' : 'down'}">${dl >= 0 ? '+' : '−'}${Math.abs(dl)}</span>` : ''}<b>${esc(fb.text)}</b>${fb.sub ? `<div class="mute small">${esc(fb.sub)}</div>` : ''}${PX.done ? `<div class="px-tags">${pxTags(p).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>` : '';
+  $('#pxFb', el).innerHTML = run ? runPanel() : fb ? `<div class="px-fb px-${fb.cls}">${dl != null && !PX.retry ? `<span class="px-delta ${dl >= 0 ? 'up' : 'down'}">${dl >= 0 ? '+' : '−'}${Math.abs(dl)}</span>` : ''}<b>${esc(fb.text)}</b>${fb.sub ? `<div class="mute small">${esc(fb.sub)}</div>` : ''}${PX.done ? `<div class="px-tags">${pxTags(p).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>` : '';
   const acts = $('#pxActs', el);
-  if (rush) acts.innerHTML = PX.rush.over ? `<button class="btn" id="pxRushAgain">Play again</button><button class="btn primary" id="pxDone">Done</button>` : `<button class="btn ghost" id="pxRushStop">End run</button>`;
-  else if (PX.done) acts.innerHTML = `<button class="btn" id="pxRetry">Retry</button><button class="btn" id="pxAna">Analyse</button><button class="btn primary" id="pxNx">${PX.mode === 'daily' ? 'Rated puzzles' : 'Next puzzle'}</button>`;
-  else acts.innerHTML = `<button class="btn ghost" id="pxShow" ${PX.busy || PX.step === 0 ? 'disabled' : ''}>Show solution</button>${PX.fail || !pxRated() ? `<button class="btn" id="pxSkip" ${PX.busy ? 'disabled' : ''}>Skip</button>` : ''}`;
-  acts.className = 'px-acts' + (PX.done && !rush ? ' three' : '');
+  const hasNext = PX.done && !run && (PX.mode === 'daily' || pxNextFor(PX.mode === 'daily' ? 'rated' : PX.mode, p));
+  if (run) acts.innerHTML = PX.rush.over ? `<button class="btn" id="pxRushAgain">Play again</button><button class="btn primary" id="pxDone">Done</button>` : `<button class="btn ghost" id="pxRushStop">End run</button>`;
+  else if (PX.done) acts.innerHTML = `<button class="btn" id="pxRetry">Retry</button><button class="btn" id="pxAna">Analyse</button>${hasNext ? `<button class="btn primary" id="pxNx">${PX.mode === 'daily' ? 'Rated puzzles' : PX.mode === 'review' ? 'Next review' : 'Next puzzle'}</button>` : `<button class="btn primary" id="pxDone">Done</button>`}`;
+  else acts.innerHTML = `<button class="btn ghost" id="pxShow" ${PX.busy || (PX.step === 0 && !p.self) ? 'disabled' : ''}>Show solution</button>${PX.fail || !pxRated() ? `<button class="btn" id="pxSkip" ${PX.busy ? 'disabled' : ''}>Skip</button>` : ''}`;
+  acts.className = 'px-acts' + (PX.done && !run ? ' three' : '');
   const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
   on('pxRetry', () => pxLoad(PX.p, true)); on('pxAna', pxAnalyse); on('pxNx', pxNext); on('pxShow', pxShow);
-  on('pxSkip', () => { if (PX.mode === 'daily' && !PX.retry) { PX.mode = 'rated'; } pxNext(); });
-  on('pxRushAgain', () => rushStart(PX.rush.min)); on('pxDone', pxClose); on('pxRushStop', () => rushEnd('stopped'));
-  $('#pxRush', el).innerHTML = rush ? rushBar() : '';
-  $('#pxGoal', el).innerHTML = rush ? rushGoal() : '';
-  if (rush && PX.rush.over) bindRushEnd(el);
+  on('pxSkip', () => { if (PX.mode === 'daily' && !PX.retry) PX.mode = 'rated'; pxNext(); });
+  on('pxRushAgain', () => runStart(PX.mode, PX.rush.min)); on('pxDone', pxClose); on('pxRushStop', () => runEnd('stopped'));
+  $('#pxRush', el).innerHTML = run ? runBar() : '';
+  $('#pxGoal', el).innerHTML = run ? runGoal() : '';
+  if (run && PX.rush.over) bindRunEnd(el);
 }
 
-/* Puzzle Rush: solve as many as you can before the clock runs out; three mistakes end the run */
-function rushStart(min) {
-  pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv);
-  PX.mode = 'rush'; PX.retry = false;
-  PX.rush = { min, end: Date.now() + min * 60000, score: 0, strikes: 0, trail: [], i: 0, used: new Set(), over: false, iv: null, best0: pxS().rush[min] || 0 };
-  PX.rush.iv = setInterval(rushTick, 250);
-  rushNext();
+/* Puzzle Rush (clock, three strikes) and Survival (no clock, one life): puzzles get harder as you go */
+function runStart(type, min) {
+  pxStop();
+  const x = pxS(); PX.mode = type; PX.retry = false; PX.drill = null;
+  PX.rush = { type, min, end: type === 'rush' ? Date.now() + min * 60000 : Infinity, score: 0, strikes: 0, limit: type === 'rush' ? 3 : 1, trail: [], i: 0, used: new Set(), over: false, iv: null, best0: type === 'rush' ? x.rush[min] || 0 : x.surv, base: type === 'rush' ? 600 : Math.max(500, x.r - 400) };
+  if (type === 'rush') PX.rush.iv = setInterval(rushTick, 250);
+  runNext();
 }
-function rushNext() {
-  const R0 = PX.rush, target = Math.min(2800, 600 + R0.i * 60 + (R0.i > 10 ? (R0.i - 10) * 30 : 0));
-  const p = pxPick({ near: target, avoid: R0.used, repeat: true });
+const runTarget = R0 => R0.type === 'rush' ? Math.min(2800, 600 + R0.i * 60 + (R0.i > 10 ? (R0.i - 10) * 30 : 0)) : Math.min(2900, R0.base + R0.i * 35);
+function runNext() {
+  const R0 = PX.rush, p = pxPick({ near: runTarget(R0), avoid: R0.used, repeat: true });
   R0.used.add(p.id); R0.i++;
   pxLoad(p);
 }
@@ -3371,42 +3526,45 @@ function rushTick() {
   const R0 = PX.rush; if (!R0 || R0.over) return;
   const c = $('#pxClock'); const left = Math.max(0, R0.end - Date.now());
   if (c) { const s = Math.ceil(left / 1000); c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; c.classList.toggle('low', s <= 15); }
-  if (!left) rushEnd('time');
+  if (!left) runEnd('time');
 }
-function rushResult(win) {
+function runResult(win) {
   const R0 = PX.rush; if (!R0 || R0.over) return;
   if (win) { R0.score++; Sound.play('correct'); } else R0.strikes++;
   R0.trail.push(win ? 1 : 0);
   PX.done = true; PX.busy = true;
-  if (R0.strikes >= 3) { pxDraw(); pxLater(() => rushEnd('strikes'), 500); return; }
+  if (R0.strikes >= R0.limit) { pxDraw(); pxLater(() => runEnd('strikes'), 500); return; }
   pxDraw();
-  pxLater(() => { if (PX.rush === R0 && !R0.over) rushNext(); }, win ? 350 : 700);
+  pxLater(() => { if (PX.rush === R0 && !R0.over) runNext(); }, win ? 350 : 700);
 }
-function rushEnd(why) {
+function runEnd(why) {
   const R0 = PX.rush; if (!R0 || R0.over) return;
   R0.over = true; R0.why = why; clearInterval(R0.iv); pxClear();
   PX.busy = true; PX.done = true; if (PX.board) PX.board.intercept = null;
-  const x = pxS(); R0.newBest = R0.score > (x.rush[R0.min] || 0) && R0.score > 0;
-  if (R0.newBest) x.rush[R0.min] = R0.score;
-  x.rush.runs = (x.rush.runs || 0) + 1;
+  const x = pxS();
+  if (R0.type === 'rush') { R0.newBest = R0.score > (x.rush[R0.min] || 0) && R0.score > 0; if (R0.newBest) x.rush[R0.min] = R0.score; x.rush.runs = (x.rush.runs || 0) + 1; }
+  else { R0.newBest = R0.score > x.surv && R0.score > 0; if (R0.newBest) x.surv = R0.score; x.survRuns = (x.survRuns || 0) + 1; }
   saveSettings();
   pxDraw();
 }
-function rushBar() {
-  const R0 = PX.rush, left = Math.max(0, R0.end - Date.now()), s = Math.ceil(left / 1000);
-  return `<div class="px-rush"><div class="px-clock${s <= 15 ? ' low' : ''}" id="pxClock" role="timer" aria-label="Time left">${R0.over && R0.why !== 'time' ? '–' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</div>
-    <div class="px-x" aria-label="${R0.strikes} of 3 mistakes">${[0, 1, 2].map(i => `<span class="${i < R0.strikes ? 'bad' : ''}">✕</span>`).join('')}</div>
-    <div class="px-score"><b id="pxScore">${R0.score}</b><small>solved</small></div></div>
+function runBar() {
+  const R0 = PX.rush;
+  const left = R0.type === 'rush' ? `<div class="px-clock${Math.ceil(Math.max(0, R0.end - Date.now()) / 1000) <= 15 ? ' low' : ''}" id="pxClock" role="timer" aria-label="Time left">${(() => { const s = Math.ceil(Math.max(0, R0.end - Date.now()) / 1000); return R0.over && R0.why !== 'time' ? '–' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; })()}</div>
+    <div class="px-x" aria-label="${R0.strikes} of 3 mistakes">${[0, 1, 2].map(i => `<span class="${i < R0.strikes ? 'bad' : ''}">✕</span>`).join('')}</div>`
+    : `<div class="px-lvl"><b>${PX.p ? PX.p.r : runTarget(R0)}</b><small>puzzle rating</small></div><div class="px-x" aria-label="${R0.strikes ? 'No lives left' : 'One life'}"><span class="${R0.strikes ? 'bad' : 'life'}">${R0.strikes ? '✕' : '♥'}</span></div>`;
+  return `<div class="px-rush">${left}<div class="px-score"><b id="pxScore">${R0.score}</b><small>solved</small></div></div>
     ${R0.trail.length ? `<div class="px-trail">${R0.trail.map((w, i) => `<i class="${w ? '' : 'bad'}">${w ? R0.trail.slice(0, i + 1).filter(Boolean).length : '✕'}</i>`).join('')}</div>` : ''}`;
 }
-function rushPanel() {
+function runPanel() {
   const R0 = PX.rush; if (!R0.over) return '';
-  const tasks = S.tasks.filter(t => isScore(t) && !t.completed);
-  return `<div class="px-fb px-${R0.newBest ? 'ok' : 'miss'}"><b>${R0.why === 'time' ? 'Time’s up!' : R0.why === 'strikes' ? 'Three mistakes: run over' : 'Run ended'}</b>
-    <div class="px-big">${R0.score}<small> solved</small></div><div class="mute small">${R0.newBest ? `New ${R0.min}-minute best! Before: ${R0.best0}` : `Your ${R0.min}-minute best: ${pxS().rush[R0.min] || 0}`}</div>
+  const tasks = S.tasks.filter(t => isScore(t) && !t.completed), rush = R0.type === 'rush';
+  const title = rush ? (R0.why === 'time' ? 'Time’s up!' : R0.why === 'strikes' ? 'Three mistakes: run over' : 'Run ended') : (R0.why === 'strikes' ? 'Run over' : 'Run ended');
+  const best = rush ? `Your ${R0.min}-minute best: ${pxS().rush[R0.min] || 0}` : `Your Survival best: ${pxS().surv}`;
+  return `<div class="px-fb px-${R0.newBest ? 'ok' : 'miss'}"><b>${title}</b>
+    <div class="px-big">${R0.score}<small> solved</small></div><div class="mute small">${R0.newBest ? `New ${rush ? R0.min + '-minute' : 'Survival'} best! Before: ${R0.best0}` : best}</div>
     ${tasks.length && R0.score ? `<div class="px-log"><span class="mute small">Log this score to a custom task:</span>${tasks.map(t => `<button class="btn sm" data-rlog="${esc(t.id)}">${icon('target')} ${esc(t.title)}</button>`).join('')}</div>` : ''}</div>`;
 }
-function bindRushEnd(el) {
+function bindRunEnd(el) {
   $$('[data-rlog]', el).forEach(b => b.onclick = async () => {
     const t = S.tasks.find(x => x.id === b.dataset.rlog); if (!t) return;
     const n = PX.rush.score, prev = t.best;
@@ -3416,18 +3574,111 @@ function bindRushEnd(el) {
     toast(t.completed && (prev == null || prev < t.goal) ? `Target reached: ${n}!` : prev != null && n > prev ? `New best for ${t.title}: ${n}` : `Score saved · best ${t.best}`);
   });
 }
-function rushGoal() {
-  const t = rushTask(), R0 = PX.rush, best = pxS().rush[R0.min] || 0;
+function runGoal() {
+  const R0 = PX.rush;
+  if (R0.type !== 'rush') return `<div class="px-goal">Your best: ${pxS().surv} · puzzles get about 35 points harder each time</div>`;
+  const t = rushTask(), best = pxS().rush[R0.min] || 0;
   if (!t) return `<div class="px-goal">Your ${R0.min}-minute best: ${best}</div>`;
   const g = Math.max(1, t.goal);
   return `<div class="px-goal">Your best ${best} · goal ${g} (custom task “${esc(t.title)}”)<div class="mk"><i style="width:${Math.min(100, R0.score / g * 100)}%"></i><em style="left:${Math.min(99, best / g * 100)}%"></em></div></div>`;
 }
+
+/* endgame drills: play the position out against Stockfish */
+function drillStart(d) {
+  const bd = PX.board, prev = PX.drill;
+  PX.mode = 'drill'; PX.p = null; PX.retry = false;
+  PX.drill = { d, moves: 0, over: false, ok: false, busy: false, msg: null, tok: (prev ? prev.tok : 0) + 1 };
+  bd.intercept = null; bd.setArrows([]);
+  bd.restore({ startFen: d.fen, moves: [], ply: 0, flipped: d.side === 'b' });
+  bd.intercept = m => drillMove(m);
+  pxDraw();
+}
+function drillEnd(ok, text, sub) {
+  const D = PX.drill; D.over = true; D.ok = ok; D.busy = false; PX.board.intercept = null; PX.board.setArrows([]);
+  D.msg = { cls: ok ? 'ok' : 'bad', text, sub };
+  if (ok) { const x = pxS(), pr = x.drills[D.d.id] || {}; x.drills[D.d.id] = { ok: 1, best: Math.min(pr.best || Infinity, D.moves), at: Date.now() }; saveSettings(); Sound.play('correct'); }
+  else Sound.play('wrong');
+  pxDraw();
+}
+function drillAfterUser(c, m) {
+  const D = PX.drill, g = D.d.goal;
+  if (c.in_checkmate()) { drillEnd(g !== 'draw', g !== 'draw' ? 'Checkmate!' : 'Checkmate?', `Done in ${D.moves} move${D.moves === 1 ? '' : 's'}.`); return true; }
+  if (g === 'promote' && m.promotion && !c.moves({ verbose: true }).some(x => x.to === m.to)) { drillEnd(true, 'Promoted safely!', `Done in ${D.moves} move${D.moves === 1 ? '' : 's'}.`); return true; }
+  if (c.in_draw() || c.in_stalemate()) { drillEnd(g === 'draw', g === 'draw' ? 'Draw! You held it.' : c.in_stalemate() ? 'Stalemate: the win is gone' : 'It’s a draw', g === 'draw' ? '' : 'Try again and leave the king a square.'); return true; }
+  return false;
+}
+async function drillMove(m) {
+  const D = PX.drill; if (!D || D.over || D.busy || !PX.on) return;
+  const bd = PX.board, uci = m.from + m.to + (m.promotion || '');
+  pxAuto(uci); D.moves++; bd.setArrows([]);
+  const c = new Chess(bd.curFen());
+  if (drillAfterUser(c, m)) return;
+  D.busy = true; D.msg = { cls: 'wait', text: 'Stockfish is thinking…' }; pxDraw();
+  const E = EV(), tok = D.tok; let r = null;
+  try { if (E && await E.start()) r = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 14 }); } catch (e) { r = null; }
+  if (!PX.on || PX.drill !== D || D.tok !== tok) return;
+  D.busy = false;
+  const line = r && !r.cancelled && r.lines && r.lines[0];
+  if (!line || !line.pv || !line.pv[0]) { D.msg = { cls: 'bad', text: 'Stockfish could not answer.', sub: 'Endgame drills need Stockfish. Tap Restart to try again.' }; pxDraw(); return; }
+  const g = D.d.goal, eng = D.d.side === 'w' ? 'b' : 'w', wp = E.winPct(line), engWin = eng === 'w' ? wp : 100 - wp;
+  if (g !== 'draw' && engWin > 40) { drillEnd(false, 'That lets the win slip', `After ${m.san} Stockfish can hold. Restart and try another way.`); return; }
+  if (g === 'draw' && engWin > 90) { drillEnd(false, 'That loses', `After ${m.san} Stockfish is winning. Restart and try another way.`); return; }
+  pxAuto(line.pv[0]);
+  const c2 = new Chess(bd.curFen());
+  if (c2.in_checkmate()) { drillEnd(false, 'You were checkmated'); return; }
+  if (c2.in_draw() || c2.in_stalemate()) { drillEnd(g === 'draw', g === 'draw' ? 'Draw! You held it.' : 'It’s a draw', g === 'draw' ? '' : 'Restart and try again.'); return; }
+  if (g === 'draw' && D.moves >= DRILL_HOLD) { drillEnd(true, `You held it for ${DRILL_HOLD} moves!`, 'Stockfish could not break through.'); return; }
+  D.msg = { cls: 'ok', text: 'Your move', sub: g === 'draw' ? `${D.moves} of ${DRILL_HOLD} moves held.` : `${D.moves} move${D.moves === 1 ? '' : 's'} so far.` };
+  pxDraw();
+}
+async function drillHint() {
+  const D = PX.drill; if (!D || D.over || D.busy) return;
+  D.busy = true; D.msg = { cls: 'wait', text: 'Looking for a good move…' }; pxDraw();
+  const E = EV(), tok = D.tok; let r = null;
+  try { if (E && await E.start()) r = await E.analyse(PX.board.curFen(), { depth: E.state.slow ? 10 : 14 }); } catch (e) { r = null; }
+  if (!PX.on || PX.drill !== D || D.tok !== tok) return;
+  D.busy = false;
+  const u = r && !r.cancelled && r.lines[0] && r.lines[0].pv && r.lines[0].pv[0];
+  if (u) { PX.board.setArrows([{ from: u.slice(0, 2), to: u.slice(2, 4), color: '#81b64c', opacity: .75 }]); D.msg = { cls: 'ok', text: 'Try the arrow', sub: 'Stockfish’s choice in this position.' }; }
+  else D.msg = { cls: 'bad', text: 'No hint available', sub: 'Stockfish could not start on this device.' };
+  pxDraw();
+}
+function drillDraw(el) {
+  const D = PX.drill, d = D.d;
+  $('#pxTurn', el).innerHTML = `<i class="px-dot ${d.side}"></i><span>You play ${d.side === 'w' ? 'White' : 'Black'} · ${esc(goalText(d))}</span>`;
+  const msg = D.msg || { cls: 'wait', text: goalText(d), sub: d.desc + '. Stockfish defends with its best moves.' };
+  $('#pxFb', el).innerHTML = `<div class="px-fb px-${msg.cls}"><b>${esc(msg.text)}</b>${msg.sub ? `<div class="mute small">${esc(msg.sub)}</div>` : ''}</div>`;
+  const acts = $('#pxActs', el); acts.className = 'px-acts';
+  acts.innerHTML = D.over ? `<button class="btn" id="pxDrills">All drills</button><button class="btn primary" id="pxDrillAgain">${D.ok ? 'Play again' : 'Try again'}</button>`
+    : `<button class="btn ghost" id="pxHint" ${D.busy ? 'disabled' : ''}>Hint</button><button class="btn" id="pxDrillAgain">Restart</button>`;
+  const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
+  on('pxHint', drillHint); on('pxDrillAgain', () => { pxStop(); drillStart(d); }); on('pxDrills', drillsSheet);
+  $('#pxRush', el).innerHTML = ''; $('#pxGoal', el).innerHTML = '';
+}
+function drillsSheet() {
+  const x = pxS();
+  openSheet(`<h3>Endgame drills</h3><p class="mute small">Play these positions out against Stockfish until you reach the goal. Every strong player knows them by heart.</p>
+    <div class="px-ths">${DRILLS.map(d => { const r = x.drills[d.id]; return `<button class="px-th" data-dr="${d.id}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(d.fen)}</span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small><small class="px-goaltag">${esc(goalText(d))}</small></span>${r ? `<span class="px-done" aria-label="Completed">${icon('check')}<small>${r.best} move${r.best === 1 ? '' : 's'}</small></span>` : ''}</button>`; }).join('')}</div>`, s => {
+    $$('[data-dr]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('drill', { d: DRILLS.find(d => d.id === b.dataset.dr) }); });
+  });
+}
+
+/* sheets */
 function rushSheet() {
   const r = pxS().rush;
   openSheet(`<h3>Puzzle Rush</h3><p class="mute small">Puzzles start easy and get harder. Solve as many as you can before the clock runs out. Three mistakes and the run is over.</p>
     <div class="fab-list">${[3, 5].map(m => `<button class="fab-act" data-rush="${m}"><span class="fa-ic" style="background:#f2a541">${icon('clock')}</span><span class="grow"><b>${m} minutes</b><small>${r[m] ? `Your best: ${r[m]}` : 'No score yet'}</small></span>${icon('fwd')}</button>`).join('')}</div>
     ${rushTask() ? '' : '<p class="mute small">Tip: add a custom task with a target score (Plan → Add task) to set a Rush goal. You can log each run to it.</p>'}`, s => {
     $$('[data-rush]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('rush', { min: +b.dataset.rush }); });
+  });
+}
+function mateSheet() {
+  const x = pxS(), pct = k => { const a = x.th[k]; return a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% of ${a[1]}` : 'Not tried yet'; };
+  openSheet(`<h3>Mate trainer</h3><p class="mute small">Checkmates only, shortest first. Mating patterns win games quickly.</p>
+    <button class="px-go" id="mtLadder">${icon('flag')} Mate ladder: 3 each of mate in 1 to 4</button>
+    <div class="px-ths" style="margin-top:12px">${[1, 2, 3, 4].map(n => `<button class="px-th" data-mt="mateIn${n}"><span class="grow"><b>Mate in ${n}</b><small>${(PDB.counts || {})['mateIn' + n] || 0} puzzles</small></span><span class="acc"><span>${pct('mateIn' + n)}</span></span></button>`).join('')}</div>`, s => {
+    $('#mtLadder', s).onclick = () => { closeSheet(); pxOpen('mates'); };
+    $$('[data-mt]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('theme', { theme: b.dataset.mt }); });
   });
 }
 async function themesSheet(group = 'all') {
@@ -3443,58 +3694,207 @@ async function themesSheet(group = 'all') {
   openSheet(`<h3>Practise a theme</h3>
     <div class="px-seg" role="tablist">${Object.entries(PX_GROUPS).map(([k, l]) => `<button role="tab" aria-selected="${k === group}" class="${k === group ? 'on' : ''}" data-tg="${k}">${l}</button>`).join('')}</div>
     <div class="px-ths">${rows.map(k => { const v = pct(k), a = x.th[k]; return `<button class="px-th" data-th="${esc(k)}"><span class="grow"><b>${esc(pxThemeName(k))}</b><small>${esc(k.startsWith('op:') ? 'Puzzles from this opening' : PX_THEMES[k][1])} · ${PDB.counts[k]}</small></span><span class="acc">${v == null ? '<span>Not tried yet</span>' : `<span class="bar"><i style="width:${v}%;background:${col(v)}"></i></span><span>${v}% of ${a[1]}</span>`}</span></button>`; }).join('') || '<div class="empty">No puzzles in this group yet.</div>'}</div>
-    <p class="mute small" style="margin-top:10px">${tried.length ? `Weakest first: ${esc(pxThemeName(tried[0]))} ${pct(tried[0])}%. ` : ''}Puzzles are picked near your rating (${x.r}).</p>`, s => {
+    <p class="mute small" style="margin-top:10px">${tried.length ? `Weakest first: ${esc(pxThemeName(tried[0]))} ${pct(tried[0])}%. ` : ''}Puzzles are picked near your rating (${pxTarget()}).</p>`, s => {
     $$('[data-tg]', s).forEach(b => b.onclick = () => themesSheet(b.dataset.tg));
     $$('[data-th]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('theme', { theme: b.dataset.th }); });
   });
 }
-function pxStatsSheet() {
+function weakSheet() {
+  const ts = weakThemes(), x = pxS(), pct = k => { const a = x.th[k]; return a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% of ${a[1]}` : 'not tried yet'; };
+  openSheet(`<h3>Weak spots</h3><p class="mute small">A rated mix of your three weakest themes${Object.keys(x.th).some(k => x.th[k][1] >= 3) ? '' : '. Until you have tried a few themes, it mixes the main ones you have tried least'}.</p>
+    <div class="px-ths">${ts.map(t => `<div class="px-th"><span class="grow"><b>${esc(pxThemeName(t))}</b><small>${esc((PX_THEMES[t] || ['', ''])[1])}</small></span><span class="acc"><span>${pct(t)}</span></span></div>`).join('')}</div>
+    <div class="acts"><button class="btn primary" id="wkGo">${icon('puzzle')} Train my weak spots</button></div>`, s => {
+    $('#wkGo', s).onclick = () => { closeSheet(); pxOpen('weak', { themes: ts }); };
+  });
+}
+function reviewOpen() {
+  const due = pxDue(), wait = pxWaiting(), x = pxS();
+  if (due.length) { pxOpen('review'); return; }
+  if (!wait.length) { toast('Nothing to review. Missed puzzles come back here the next day.'); return; }
+  const next = Math.min(...wait.map(id => x.srs[id].due));
+  toast(`Nothing due now. Next review ${new Date(next).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}.`);
+}
+function pzRow(p, extra, attr) {
+  return `<button class="px-hist" ${attr}${p ? '' : ' disabled'}><span class="mini-board px-hist-mb" aria-hidden="true">${p ? K.miniBoardHTML(pxShowFen(p)) : ''}</span><span class="grow">${extra}</span>${icon('fwd')}</button>`;
+}
+function favSheet() {
+  const x = pxS(), ids = Object.keys(x.fav).sort((a, b) => x.fav[b] - x.fav[a]);
+  openSheet(`<h3>Favourites</h3><p class="mute small">Puzzles you starred. Tap the star on any puzzle to add it here.</p>
+    <div class="px-hl">${ids.map(id => { const p = pxGet(id); return pzRow(p, p ? `<b>${esc(pxTags(p).slice(0, 2).join(' · ') || 'Puzzle')}</b><small>${pxSolver(p) === 'w' ? 'White' : 'Black'} to play · rated ${p.r}</small>` : '<b>Not on this device</b><small>It is in the extra puzzle download</small>', `data-fv="${esc(id)}"`); }).join('') || '<div class="empty">No favourites yet.</div>'}</div>`, s => {
+    $$('[data-fv]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('fav', { p: pxGet(b.dataset.fv), list: ids }); });
+  });
+}
+function histSheet() {
+  const x = pxS(), log = x.log.slice().reverse(), ids = log.map(e => e.id);
+  const mname = m => ({ rated: 'Rated', theme: 'Theme', weak: 'Weak spots', daily: 'Daily', mates: 'Mate trainer', review: 'Review', fav: 'Favourite', hist: 'History', mine: 'Your puzzle' })[m] || 'Puzzle';
+  openSheet(`<h3>Puzzle history</h3><p class="mute small">Your last ${log.length || 100} puzzles. Tap one to try it again (not rated).</p>
+    <div class="px-hl">${log.map((e, i) => { const p = pxGet(e.id); return pzRow(p, `<b><span class="px-res ${e.ok ? 'ok' : 'bad'}" aria-label="${e.ok ? 'Solved' : 'Missed'}">${e.ok ? '✓' : '✕'}</span>${esc(mname(e.m))}${p && !p.self ? ` · ${p.r}` : ''}${e.d != null ? ` <span class="px-d ${e.d >= 0 ? 'up' : 'down'}">${e.d >= 0 ? '+' : '−'}${Math.abs(e.d)}</span>` : ''}</b><small>${esc(p ? pxTags(p).filter(t => !/^Rated|moves?$/.test(t)).slice(0, 2).join(' · ') : 'Not on this device')} · ${esc(ago(e.t))}</small>`, `data-hi="${i}"`); }).join('') || '<div class="empty">No puzzles yet.</div>'}</div>`, s => {
+    $$('[data-hi]', s).forEach(b => b.onclick = () => { const e = log[+b.dataset.hi]; closeSheet(); pxOpen('hist', { p: pxGet(e.id), list: ids }); });
+  });
+}
+function mineSheet() {
+  const L = pxMine().slice().reverse(), ids = L.map(p => p.id);
+  openSheet(`<h3>Your puzzles</h3><p class="mute small">Positions you saved from your books and games. On any board, tap Save as puzzle. Stockfish checks other answers.</p>
+    <div class="px-hl">${L.map(p => `<div class="px-hrow">${pzRow(p, `<b>${esc(p.name || 'Your puzzle')}</b><small>${pxSolver(p) === 'w' ? 'White' : 'Black'} to play · ${Math.ceil(p.moves.length / 2)} move${p.moves.length > 2 ? 's' : ''} · ${esc(ago(p.at))}</small>`, `data-mp="${esc(p.id)}"`)}<button class="icon-btn" data-md="${esc(p.id)}" aria-label="Delete ${esc(p.name || 'puzzle')}">${icon('trash')}</button></div>`).join('') || '<div class="empty">No saved puzzles yet.</div>'}</div>`, s => {
+    $$('[data-mp]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('mine', { p: pxGet(b.dataset.mp), list: ids }); });
+    $$('[data-md]', s).forEach(b => b.onclick = async () => { const p = pxGet(b.dataset.md); closeSheet(); if (p && await confirmSheet('Delete this puzzle?', p.name || 'Your puzzle', 'Delete', true)) { S.settings.upz = pxMine().filter(q => q.id !== p.id); saveSettings(); rerender(); toast('Puzzle deleted'); } });
+  });
+}
+// save the board position as your own puzzle: the answer is the next moves played, or Stockfish's line
+function savePuzzleSheet(bd) {
+  const fen = bd.curFen(), c = new Chess(fen);
+  if (c.game_over()) { toast('The game is over in this position'); return; }
+  const next = [];
+  { const g = new Chess(fen); for (const san of bd.line.slice(bd.ply, bd.ply + 5)) { const m = g.move(san, { sloppy: true }); if (!m) break; next.push(m.from + m.to + (m.promotion || '')); } }
+  if (next.length && next.length % 2 === 0) next.pop();
+  const book = bd.meta && bd.meta.src && S.books.find(b => b.id === bd.meta.src.bookId);
+  const name0 = (bd === BV.board && BV.game && BV.game.name) || (book && book.title) || '';
+  openSheet(`<h3>Save as puzzle</h3><div class="px-save"><span class="mini-board" aria-hidden="true">${K.miniBoardHTML(fen)}</span><div class="grow"><b>${c.turn() === 'w' ? 'White' : 'Black'} to play</b><p class="mute small">The answer is checked by the saved moves, and Stockfish accepts other moves that are just as good.</p></div></div>
+    <label class="field"><span>Name</span><input class="input" id="psName" maxlength="60" value="${esc(name0)}" placeholder="e.g. Chapter 3, diagram 12"></label>
+    <div class="fab-list">${next.length ? `<button class="fab-act" data-ps="next"><span class="fa-ic" style="background:#81b64c">${icon('play')}</span><span class="grow"><b>Use the next ${next.length === 1 ? 'move' : next.length + ' moves'}</b><small>${esc(next.map((u, i) => { const g = new Chess(fen); next.slice(0, i).forEach(v => g.move({ from: v.slice(0, 2), to: v.slice(2, 4), promotion: v[4] })); const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); return m ? m.san : u; }).join(' '))}</small></span></button>` : ''}
+    <button class="fab-act" data-ps="sf"><span class="fa-ic" style="background:#7fb8f0">${icon('engine')}</span><span class="grow"><b>Let Stockfish find the answer</b><small>Its best line from here</small></span></button></div>`, s => {
+    const save = async moves => {
+      if (!moves || !moves.length) { toast('No answer found for this position'); return; }
+      const name = $('#psName', s).value.trim() || 'Your puzzle';
+      pxMine().push({ id: 'u' + uid(), fen, moves, r: pxS().r, th: [], op: '', self: true, name, at: Date.now() });
+      saveSettings(); closeSheet(); toast('Saved to Train → Your puzzles');
+    };
+    const n = $('[data-ps=next]', s); if (n) n.onclick = () => save(next);
+    $('[data-ps=sf]', s).onclick = async e => {
+      const b = e.currentTarget; b.disabled = true; $('small', b).textContent = 'Thinking…';
+      let pv = null;
+      try { const E = EV(); if (E && await E.start()) { const r = await E.analyse(fen, { depth: E.state.slow ? 12 : 16 }); if (!r.cancelled && r.lines[0]) pv = (r.lines[0].pv || []).slice(0, 3); } } catch (err) { pv = null; }
+      if (pv && pv.length % 2 === 0) pv.pop();
+      if (!pv || !pv.length) { b.disabled = false; $('small', b).textContent = 'Stockfish could not start on this device'; return; }
+      save(pv);
+    };
+  });
+}
+/* rating chart with dates and a range switch */
+let PXC = null;
+function pxChartHTML(range) {
+  const x = pxS(), now = Date.now(), from = range === 'w' ? now - 7 * DAY : range === 'm' ? now - 30 * DAY : 0;
+  const pts = x.h.filter(e => e[0] >= from);
+  if (pts.length < 2) { PXC = null; return '<div class="mute small px-chart-empty">Not enough rated puzzles in this range yet.</div>'; }
+  const W = 340, H = 170, L = 38, R = 8, T = 10, B = 22;
+  const t0 = pts[0][0], t1 = Math.max(pts[pts.length - 1][0], t0 + 1);
+  let lo = Math.min(...pts.map(e => e[1])), hi = Math.max(...pts.map(e => e[1]));
+  lo = Math.floor((lo - 10) / 50) * 50; hi = Math.ceil((hi + 10) / 50) * 50; if (hi - lo < 100) hi = lo + 100;
+  // spread points evenly when they came close together, so a burst of puzzles stays readable
+  const X = (e, i) => L + (pts.length > 1 ? i / (pts.length - 1) : 0) * (W - L - R), Y = r => T + (1 - (r - lo) / (hi - lo)) * (H - T - B);
+  const d = pts.map((e, i) => `${i ? 'L' : 'M'}${X(e, i).toFixed(1)},${Y(e[1]).toFixed(1)}`).join('');
+  const fd = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const mid = Math.floor((pts.length - 1) / 2);
+  const ys = [lo, (lo + hi) / 2, hi];
+  PXC = { pts, X, Y };
+  return `<svg class="px-chart-svg" id="pxcSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Puzzle rating from ${pts[0][1]} to ${pts[pts.length - 1][1]}">
+    ${ys.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="px-grid-l"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" class="px-ax">${Math.round(v)}</text>`).join('')}
+    ${[0, mid, pts.length - 1].filter((v, i, a) => a.indexOf(v) === i).map((i, k, a) => `<text x="${X(pts[i], i)}" y="${H - 6}" text-anchor="${k === 0 ? 'start' : k === a.length - 1 ? 'end' : 'middle'}" class="px-ax">${fd(pts[i][0])}</text>`).join('')}
+    <path d="${d}" fill="none" stroke="#81b64c" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle id="pxcDot" r="4.5" fill="#81b64c" stroke="#fff" stroke-width="1.5" visibility="hidden"/></svg><div class="px-ctip" id="pxcTip" aria-live="polite"></div>`;
+}
+function bindPxChart(root) {
+  const svg = $('#pxcSvg', root); if (!svg || !PXC) return;
+  const show = e => {
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * 340;
+    let best = 0, bd = Infinity; PXC.pts.forEach((p, i) => { const dd = Math.abs(PXC.X(p, i) - vx); if (dd < bd) { bd = dd; best = i; } });
+    const p = PXC.pts[best], dot = $('#pxcDot', svg);
+    dot.setAttribute('cx', PXC.X(p, best)); dot.setAttribute('cy', PXC.Y(p[1])); dot.setAttribute('visibility', 'visible');
+    $('#pxcTip', root).textContent = `${new Date(p[0]).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · ${p[1]}`;
+  };
+  svg.onpointermove = show; svg.onpointerdown = show;
+}
+function pxStatsSheet(range = 'm') {
   const x = pxS(), td = pxToday(), r = x.rush, mist = pzStats();
   const pct = k => { const a = x.th[k]; return a[1] ? Math.round(a[0] / a[1] * 100) : 0; };
   const tried = Object.keys(x.th).filter(k => x.th[k][1] >= 3).sort((a, b) => pct(b) - pct(a));
+  const drills = DRILLS.filter(d => x.drills[d.id]).length;
   openSheet(`<h3>Puzzle stats</h3>
     <div class="px-stat-grid">
       <div><b>${x.r}</b><small>Rating</small></div><div><b>${x.peak || x.r}</b><small>Best</small></div>
       <div><b>${x.n ? Math.round(x.w / x.n * 100) + '%' : '–'}</b><small>First-try solves</small></div><div><b>${x.n}</b><small>Puzzles done</small></div>
-      <div><b>${td.n}</b><small>Today</small></div><div><b>${r[3] || 0} · ${r[5] || 0}</b><small>Rush best 3 · 5 min</small></div>
     </div>
-    ${x.h.length >= 2 ? `<div class="px-chart">${pxSpark(x.h, 340, 90, 'px-spark big')}<div class="mute small">Your last ${Math.min(40, x.h.length)} rated puzzles</div></div>` : ''}
+    <div class="px-chart"><div class="px-chart-h"><b>Rating</b><div class="px-seg sm" role="tablist">${[['w', 'Week'], ['m', 'Month'], ['a', 'All']].map(([k, l]) => `<button role="tab" aria-selected="${k === range}" class="${k === range ? 'on' : ''}" data-rg="${k}">${l}</button>`).join('')}</div></div>${pxChartHTML(range)}</div>
+    <div class="px-stat-grid three">
+      <div><b>${x.ps} · ${x.psb}</b><small>First-try streak · best</small></div><div><b>${td.n}</b><small>Today</small></div><div><b>${Object.keys(x.srs).length}</b><small>Puzzles to review</small></div>
+      <div><b>${r[3] || 0} · ${r[5] || 0}</b><small>Rush best 3 · 5 min</small></div><div><b>${x.surv}</b><small>Survival best</small></div><div><b>${drills} / ${DRILLS.length}</b><small>Endgame drills done</small></div>
+    </div>
     ${tried.length ? `<h4 class="px-h4">Strongest themes</h4><p class="small">${tried.slice(0, 3).map(k => `${esc(pxThemeName(k))} ${pct(k)}%`).join(' · ')}</p>
       <h4 class="px-h4">Needs work</h4><p class="small">${tried.slice(-3).reverse().map(k => `${esc(pxThemeName(k))} ${pct(k)}%`).join(' · ')}</p>` : '<p class="mute small">Solve a few puzzles in each theme to see your strengths here.</p>'}
     <p class="small">Your mistakes: ${mist.solved} of ${mist.all.length} solved.</p>
     <details class="px-set"><summary>Set my puzzle rating</summary><form id="pxRateForm" class="row" novalidate style="margin-top:8px"><input class="input" id="pxRateIn" type="number" inputmode="numeric" min="400" max="3000" value="${x.r}" aria-label="Puzzle rating" style="max-width:120px"><button class="btn primary">Save</button></form><p class="mute small">Use your chess.com or Lichess puzzle rating so the first puzzles fit. It keeps adjusting as you solve.</p></details>
-    <p class="mute small">Puzzles: ${esc(PDB.src || 'Lichess puzzle database')}, free to use (CC0).</p>`, s => {
+    <p class="mute small">Puzzles: ${esc(PDB.src || 'Lichess puzzle database')}, free to use (CC0).${PDB.xl ? ` Plus ${fmtN(PDB.xl)} downloaded.` : ''}</p>`, s => {
+    $$('[data-rg]', s).forEach(b => b.onclick = () => pxStatsSheet(b.dataset.rg));
+    bindPxChart(s);
     $('#pxRateForm', s).onsubmit = e => {
       e.preventDefault(); const v = Math.round(+$('#pxRateIn', s).value);
       if (!(v >= 400 && v <= 3000)) { toast('Enter a rating from 400 to 3000'); return; }
-      x.r = v; x.rd = Math.max(x.rd, 200); x.peak = Math.max(x.peak || 0, v); x.h.push([Date.now(), v]); saveSettings(); closeSheet(); rerender(); toast(`Puzzle rating set to ${v}`);
+      x.r = v; x.rd = Math.max(x.rd, 200); x.peak = Math.max(x.peak || 0, v); x.mile = Math.max(x.mile, Math.floor(v / 100) * 100); x.h.push([Date.now(), v]); saveSettings(); closeSheet(); rerender(); toast(`Puzzle rating set to ${v}`);
     };
   });
+}
+/* the optional extra puzzle pack: downloaded on request and kept in this browser's storage */
+const pxXlStatus = () => S.settings.pzxl ? `${fmtN(S.settings.pzxl)} extra puzzles on this device, also offline.` : `${PDB.base ? fmtN(PDB.base) : 'About 10,600'} puzzles built in. Heavy users can download 50,000 more (about 7 MB).`;
+async function pxXlToggle(btn, statusEl) {
+  const st = S.settings;
+  if (st.pzxl) {
+    if (!await confirmSheet('Remove extra puzzles?', 'The built-in puzzles stay. Your ratings and history are kept.', 'Remove', true)) return;
+    await DB.del('kv', 'pzxl'); delete st.pzxl; saveSettings();
+    PDB.list = null; PDB.loading = null; try { await loadPuzzles(); } catch (e) { /* offline: reload later */ }
+    toast('Extra puzzles removed'); openSettings(); return;
+  }
+  btn.disabled = true; btn.textContent = 'Downloading…';
+  try {
+    const r = await fetch('puzzles-xl.json', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json(); if (!d || !Array.isArray(d.p)) throw new Error('bad file');
+    await DB.put('kv', d, 'pzxl'); st.pzxl = d.p.length; saveSettings();
+    PDB.list = null; PDB.loading = null; await loadPuzzles();
+    toast(`${fmtN(PDB.xl)} more puzzles ready, also offline`);
+  } catch (e) { toast('Download failed. Check your connection and try again.'); }
+  btn.disabled = false; btn.textContent = st.pzxl ? 'Remove' : 'Download';
+  if (statusEl) statusEl.textContent = pxXlStatus();
 }
 function renderTrain() {
   const lg = lastGame(), v = $('#view'), x = pxS(), td = pxToday(), mist = pzStats();
   const card = (k, ic, c, l, sub) => `<button class="tr-card" data-tr="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><b>${l}</b><small>${sub}</small></button>`;
   const mode = (k, ic, c, l, sub, bar) => `<button class="px-mode" data-px="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><b>${l}</b><small>${sub}</small>${bar != null ? `<span class="px-mini"><i style="width:${bar}%"></i></span>` : ''}</button>`;
+  const row = (k, ic, c, l, sub, badge) => `<button class="px-row" data-px="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow"><b>${l}</b><small>${sub}</small></span>${badge ? `<span class="px-badge">${badge}</span>` : ''}${icon('fwd')}</button>`;
   const rt = rushTask(), rb = pxRushBest(), dp = PDB.list ? pxDaily() : null, dDone = dayKey() in x.daily, sk = streakInfo();
-  const dl = td.delta;
+  const dl = td.delta, due = PDB.list ? pxDue().length : 0, wait = pxWaiting().length, bh = PDB.list ? bookHint() : null;
+  const favN = Object.keys(x.fav).length, mineN = pxMine().length, drillsDone = DRILLS.filter(d => x.drills[d.id]).length;
   v.innerHTML = `<h1>Train</h1><p class="sub">Puzzles, your own games and your notes.</p>
     <section class="px-hero" aria-label="Puzzle rating">
       <div class="lbl">Puzzle rating</div>
       <div class="num"><b id="pxHeroR">${x.r}</b>${td.n && dl ? `<span class="${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '▲ +' : '▼ −'}${Math.abs(dl)} today</span>` : ''}</div>
       <div class="mute small">Best ${x.peak || x.r} · ${x.w} solved first try${x.n ? ` of ${x.n}` : ''}</div>
+      <div class="px-streak" id="pxStreak">${icon('flame')} First-try streak <b>${x.ps}</b> · best ${x.psb}</div>
       ${pxSpark(x.h) || '<div class="px-spark-empty mute small">Your rating line appears after a couple of puzzles.</div>'}
       <button class="px-go" id="pxGo">${icon('puzzle')} Start rated puzzles</button>
+      <div class="px-seg px-diff" role="radiogroup" aria-label="Difficulty">${[[-200, 'Easier'], [0, 'Normal'], [200, 'Harder']].map(([d, l]) => `<button role="radio" aria-checked="${x.diff === d}" class="${x.diff === d ? 'on' : ''}" data-df="${d}">${l}</button>`).join('')}</div>
     </section>
+    ${due ? `<button class="px-review" id="pxReview">${icon('repeat')}<span class="grow"><b>Review misses</b><small>${due} puzzle${due > 1 ? 's' : ''} you missed ${due > 1 ? 'are' : 'is'} due today</small></span>${icon('fwd')}</button>` : ''}
     <button class="px-daily" id="pxDailyBtn" ${PDB.list && !dp ? 'disabled' : ''}>
       <span class="mb" aria-hidden="true">${dp ? K.miniBoardHTML(pxFenAfterFirst(dp)) : ''}</span>
       <span class="grow"><b>Daily puzzle</b><small>${dp ? `${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${pxSolver(dp) === 'w' ? 'White' : 'Black'} to play · rated ${dp.r}` : PDB.list ? 'No puzzles available' : PDB.err ? 'Puzzles need one online visit to download' : 'Loading puzzles…'}</small>
       <span class="px-flame${dDone ? ' done' : ''}">${dDone ? `${icon('check')} Done today${x.daily[dayKey()] ? ' · solved first try' : ''}` : `${icon('flame')} ${sk.count ? `Counts toward your ${sk.count}-day streak` : 'Counts toward your study streak'}`}</span></span></button>
+    ${bh ? `<button class="px-bookhint" id="pxBookHint" data-theme="${esc(bh.theme)}">${icon('book')}<span class="grow"><b>Reading “${esc(bh.book.title)}”?</b><small>Practise ${esc(pxThemeName(bh.theme).toLowerCase())} puzzles to match</small></span>${icon('fwd')}</button>` : ''}
     <h2 class="px-h">Ways to train</h2>
     <div class="px-grid">
       ${mode('rush', 'clock', '#f2a541', 'Puzzle Rush', rb ? `Best ${rb}${rt ? ` · goal ${fmtN(rt.goal)}` : ''}` : '3 or 5 minutes, 3 strikes', rt && rb ? Math.min(100, Math.round(rb / Math.max(1, rt.goal) * 100)) : null)}
-      ${mode('themes', 'list', '#d99bea', 'Themes', 'Forks, pins, mate in 2, endgames…')}
-      ${mode('mistakes', 'puzzle', '#f07a6a', 'Your mistakes', mist.all.length ? `${mist.left} to solve · ${mist.solved} solved` : 'Review a game to make puzzles')}
-      ${mode('stats', 'stats', '#7fb8f0', 'Puzzle stats', x.n ? `${Math.round(x.w / x.n * 100)}% first try · ${x.n} done` : 'No puzzles yet')}
+      ${mode('survival', 'heart', '#f07a6a', 'Survival', x.surv ? `Best ${x.surv} · one mistake ends it` : 'No clock, one life, harder each time')}
+      ${mode('themes', 'list', '#d99bea', 'Themes', 'Forks, pins, endgames, openings…')}
+      ${mode('mates', 'flag', '#e8b931', 'Mate trainer', 'Mate in 1 to 4, shortest first')}
+      ${mode('weak', 'target', '#7fb8f0', 'Weak spots', esc(PDB.list ? weakThemes().map(pxThemeName).join(', ') : 'Your three weakest themes'))}
+      ${mode('drills', 'knight', '#81b64c', 'Endgame drills', drillsDone ? `${drillsDone} of ${DRILLS.length} done · play Stockfish` : 'Win or hold key endgames against Stockfish')}
+    </div>
+    <h2 class="px-h">Your puzzles</h2>
+    <div class="px-rows">
+      ${row('review', 'repeat', '#5fa8a0', 'Review misses', due ? `${due} due today${wait ? ` · ${wait} later` : ''}` : wait ? `${wait} coming back over the next days` : 'Missed puzzles come back after 1, 3 and 7 days', due || '')}
+      ${row('mistakes', 'puzzle', '#f07a6a', 'Your mistakes', mist.all.length ? `${mist.left} to solve · ${mist.solved} solved` : 'Review a game to make puzzles')}
+      ${row('mine', 'book', '#c98b5a', 'Saved from your books', mineN ? `${mineN} puzzle${mineN > 1 ? 's' : ''}` : 'On any board, tap Save as puzzle')}
+      ${row('fav', 'star', '#e8b931', 'Favourites', favN ? `${favN} starred` : 'Star puzzles you love to replay them')}
+      ${row('hist', 'hist', '#9a958d', 'History', x.log.length ? `Your last ${x.log.length} puzzles` : 'Your last 100 puzzles appear here')}
+      ${row('stats', 'stats', '#7fb8f0', 'Puzzle stats', x.n ? `${Math.round(x.w / x.n * 100)}% first try · ${x.n} done` : 'No puzzles yet')}
     </div>
     <h2 class="px-h">More training</h2>
     <div class="tr-grid">
@@ -3507,7 +3907,11 @@ function renderTrain() {
     <div id="qnList">${S.notes.map(n => `<button class="qn" data-qn="${esc(n.id)}"><span class="qn-t">${esc(n.text)}</span><small class="mute">${esc(new Date(n.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</small></button>`).join('') || '<div class="empty">No notes yet. Tap the green + and choose Quick note.</div>'}</div>`;
   $('#pxGo').onclick = () => pxOpen('rated');
   $('#pxDailyBtn').onclick = () => pxOpen('daily');
-  $$('[data-px]', v).forEach(b => b.onclick = () => { const k = b.dataset.px; if (k === 'rush') rushSheet(); else if (k === 'themes') themesSheet(); else if (k === 'mistakes') puzzleSheet(); else pxStatsSheet(); });
+  const rv = $('#pxReview'); if (rv) rv.onclick = reviewOpen;
+  const bk = $('#pxBookHint'); if (bk) bk.onclick = () => pxOpen('theme', { theme: bk.dataset.theme });
+  $$('[data-df]', v).forEach(b => b.onclick = () => { x.diff = +b.dataset.df; saveSettings(); $$('[data-df]', v).forEach(o => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); }); });
+  const go = { rush: rushSheet, survival: () => pxOpen('survival'), themes: () => themesSheet(), mates: mateSheet, weak: weakSheet, drills: drillsSheet, review: reviewOpen, mistakes: puzzleSheet, mine: mineSheet, fav: favSheet, hist: histSheet, stats: () => pxStatsSheet() };
+  $$('[data-px]', v).forEach(b => b.onclick = () => (go[b.dataset.px] || (() => {}))());
   $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'guess') pickGuessGame(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
   $$('[data-qn]', v).forEach(b => b.onclick = () => quickNoteSheet(b.dataset.qn));
   if (!PDB.list && !PDB.err) loadPuzzles().then(() => { if (S.route === 'train' && $('#pxDailyBtn')) rerenderQuiet(); }, () => { PDB.err = true; if (S.route === 'train' && $('#pxDailyBtn')) rerenderQuiet(); });
@@ -3762,8 +4166,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto'];
-const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto'];
+const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -3966,6 +4370,6 @@ async function bootSync() {
   if (syncOn()) syncNow({ quiet: true });
 }
 
-window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, pxDaily, pxRate };
+window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

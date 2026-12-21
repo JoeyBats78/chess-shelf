@@ -38,15 +38,26 @@ Books and training plans are grouped into 23 ranks set by your chess.com rapid r
 
 ## Puzzles
 
-Train opens with your **puzzle rating**. It starts near your rank and moves up or down after every rated puzzle, Glicko-style. A sparkline shows your recent puzzles.
+Train opens with your **puzzle rating**. It starts near your rank and moves after every rated puzzle, Glicko-style. Under it: your **first-try streak** (puzzles solved first try in a row, with your best), a sparkline, **Start rated puzzles** and a difficulty switch (**Easier / Normal / Harder**, 200 points either way). Every new hundred in your rating gets confetti.
 
-- **Start rated puzzles**: puzzles picked near your rating. Your opponent's move is played first, then you find the best reply (and the rest of the line). Only a first-try solve counts; a miss costs rating once. Themes are revealed after you solve. Retry (unrated), Analyse (opens the analysis board) or Next.
+- **Rated puzzles**: your opponent's move plays first, then you find the best reply and the rest of the line. Only a first-try solve counts; a miss costs rating once. Themes show after you solve. Retry (unrated), Analyse or Next. Tap the star to keep a puzzle in Favourites.
 - **Daily puzzle**: the same puzzle all day; finishing it counts toward your study streak.
-- **Puzzle Rush**: 3 or 5 minutes, puzzles get harder as you go, three mistakes end the run. Your best is kept, and you can log a run to any custom task with a target score (a task named "Puzzle Rush" shows as your goal).
-- **Themes**: forks, pins, mates, endgames, openings and more, with your solve rate per theme.
-- **Puzzle stats**: rating, best, first-try rate, Rush bests, strongest and weakest themes, and a way to set your rating (for example your chess.com puzzle rating).
+- **Review misses**: every puzzle you miss comes back the next day, then after 3 and 7 days, until you have solved it cleanly three times. A banner shows when reviews are due.
+- **From your reading**: if you've opened a tactics, endgame or opening book recently, Train suggests matching puzzles.
 
-About 10,600 puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) are bundled in `puzzles.json` (1.4 MB), so everything works offline. Your puzzle profile syncs with your other settings.
+Ways to train:
+- **Puzzle Rush**: 3 or 5 minutes, harder as you go, three mistakes end the run. Log a run to any custom task with a target score.
+- **Survival**: no clock and one life; each puzzle is about 35 points harder.
+- **Themes**: forks, pins, mates, endgames, openings and more, with your solve rate per theme.
+- **Mate trainer**: mate in 1 to 4, or the mate ladder (three of each, shortest first).
+- **Weak spots**: a rated mix of your three weakest themes.
+- **Endgame drills**: queen and rook mates, two bishops, king and pawn, the opposition, Lucena and Philidor, played out against Stockfish until you win, promote or hold the draw. Hint shows Stockfish's move.
+
+Your puzzles:
+- **Saved from your books**: on the analysis board or the reader's board, tap Save as puzzle. The answer is the next moves played, or Stockfish's line; Stockfish also accepts other moves that are just as good.
+- **Favourites**, **History** (your last 100 puzzles with ✓/✕ and rating change; tap one to replay it, not rated) and **Puzzle stats** (rating graph with dates and a Week / Month / All switch, streaks, bests and theme strengths).
+
+About 10,600 puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) are built in (`puzzles.json`, 1.4 MB), so everything works offline. Settings → Puzzles can download 50,000 more (`puzzles-xl.json`, about 6.5 MB). They're kept in the browser's storage, work offline too, and can be removed again. Your puzzle profile and saved puzzles sync with your other settings.
 
 ### Your mistakes
 

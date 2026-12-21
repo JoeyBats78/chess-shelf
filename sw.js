@@ -1,5 +1,5 @@
 // Chess Shelf offline cache. Bump VERSION when you change any file.
-const VERSION = 'chess-shelf-v16';
+const VERSION = 'chess-shelf-v17';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'board.js', 'engine.js', 'scan.js', 'data.js', 'puzzles.json', 'pieces.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/chess.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'vendor/stockfish.js', 'vendor/stockfish.wasm',
@@ -12,6 +12,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== location.origin && !font) return;
+  if (url.pathname.endsWith('/puzzles-xl.json')) return; // the optional pack is kept in IndexedDB, not here
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
     if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return res;
