@@ -1,5 +1,5 @@
 // Chess Shelf offline cache. Bump VERSION when you change any file.
-const VERSION = 'chess-shelf-v19';
+const VERSION = 'chess-shelf-v20';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'board.js', 'engine.js', 'scan.js', 'data.js', 'openings/vienna.json', 'openings/london.json', 'openings/hillbilly.json', 'openings/scandinavian.json', 'openings/caro.json', 'openings/modern.json', 'puzzles.json', 'pieces.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/chess.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'vendor/stockfish.js', 'vendor/stockfish.wasm',

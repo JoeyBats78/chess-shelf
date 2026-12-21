@@ -4436,7 +4436,10 @@ async function opLoad(id) {
 function opIndex(d, meta) {
   const side = d.side || meta.side, rp = d.root ? d.root.split(' ') : [];
   const mineIdx = j => (j % 2 === 0) === (side === 'w'); // is move number j (from 0) yours?
-  const root = { m: null, n: d.rootN, c: d.tree, path: rp, par: null, mine: rp.length ? mineIdx(rp.length - 1) : false };
+  // every course starts at move 1: the course's opening moves become a single chain in front of the tree
+  let tree = d.tree;
+  for (let j = rp.length - 1; j >= 0; j--) tree = [{ m: rp[j], n: d.rootN, s: d.rootN.map(() => null), e: d.rootE ? d.rootE[j] : null, pre: true, c: tree }];
+  const root = { m: null, n: d.rootN, c: tree, path: [], par: null, mine: false };
   const lines = [];
   (function walk(nd) {
     for (const ch of nd.c) { ch.par = nd; ch.path = nd.path.concat(ch.m); ch.mine = mineIdx(ch.path.length - 1); walk(ch); }
@@ -4445,7 +4448,7 @@ function opIndex(d, meta) {
       if (end.mine && !lines.some(l => l.end === end)) lines.push({ end, path: end.path });
     }
   })(root);
-  const C = { d, meta, side, mineIdx, root, lines, byKey: new Map(), opp: side === 'w' ? 'Black' : 'White' };
+  const C = { d, meta, side, mineIdx, root, pre: rp, lines, byKey: new Map(), opp: side === 'w' ? 'Black' : 'White' };
   lines.forEach(l => { l.key = l.path.join(' '); l.id = d.id + ':' + hashN(l.key).toString(36); C.byKey.set(l.id, l); l.name = opName(C, l.path); });
   // chapters: each has one or more starting move orders; a line goes to the longest one it follows
   C.chapters = d.chapters.map(([t, p, desc], i) => ({ i, t, ps: (Array.isArray(p) ? p : [p]).map(x => x ? x.split(' ') : []), desc, studies: [] }));
@@ -4526,7 +4529,7 @@ function opLike(C, path, b = opBand(C)) {
   return pr;
 }
 const opPct = p => p >= .095 ? Math.round(p * 100) + '%' : p >= .0095 ? (Math.round(p * 1000) / 10) + '%' : p > 0 ? '<1%' : '0%';
-const opEval = cp => cp >= 9000 ? 'mate' : cp <= -9000 ? 'mated' : (cp > 0 ? '+' : cp < 0 ? '−' : '') + (Math.abs(cp) / 100).toFixed(1);
+const opEval = cp => cp == null ? '–' : cp >= 9000 ? 'mate' : cp <= -9000 ? 'mated' : (cp > 0 ? '+' : cp < 0 ? '−' : '') + (Math.abs(cp) / 100).toFixed(1);
 
 /* line progress: learned once, then spaced reviews; misses come back the next day */
 const OP_DAYS = [1, 3, 7, 14, 30];
@@ -4735,11 +4738,11 @@ function opDraw(el) {
   const yourTurn = !O.done && !O.busy;
   $('#pxTurn', el).innerHTML = `<i class="px-dot ${mine}"></i><span>${O.done ? kindT + ' · line over' : yourTurn ? `Your move${O.kind === 'learn' ? ' · play the arrow' : ''}` : `${C.opp} is choosing…`}</span>`;
   const nd = opNodeAt(C, PX.board.main.slice(0, O.i));
-  const last = nd && nd.m && !nd.mine ? nd : null; // the opponent's last move
+  const last = nd && nd.m && !nd.mine && !nd.pre ? nd : null; // the opponent's last move (not the course's own opening moves)
   const name = opName(C, PX.board.main.slice(0, O.i));
   let info = '';
   if (last) {
-    const pr = opProb(last, b), q = last.q === 'b' ? ' A blunder: punish it!' : last.q === 'm' ? ' A dubious move: White can get an edge.' : '';
+    const pr = opProb(last, b), q = last.q === 'b' ? ' A blunder: punish it!' : last.q === 'm' ? ' A dubious move: you can get an edge.' : '';
     info = `<div class="op-info"><b>${opMoveNo(O.i - 1)}${esc(last.m)}</b> · played in ${opPct(pr)} of games at your rating${last.s[b] != null ? ` · you score ${opMy(C, last.s[b])}%` : ''}${q ? `<span class="op-q ${last.q}">${q}</span>` : ''}</div>`;
   }
   const e = !O.done && O.kind === 'learn' ? opExpected() : null;
@@ -4786,7 +4789,7 @@ function opSub() { const O = PX.op, C = OP.C; if (!O || !C) return ''; if (O.kin
 function opGamesHint(C) { return S.settings.ccUser ? `No ${C.meta.name} games as ${C.side === 'w' ? 'White' : 'Black'} yet. They appear as chess.com games come in.` : 'Connect chess.com in Settings, or import PGNs, to check your games.'; }
 const opMy = (C, s) => C.side === 'w' ? s : 100 - s;
 function opGames(C) {
-  const r = C.root.path, out = [];
+  const r = C.pre, out = [];
   for (const g of S.games) {
     if (!g.moves || g.moves.length < r.length || (g.startFen && !/^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w/.test(g.startFen))) continue;
     if (mySide(g) !== C.meta.side) continue;
