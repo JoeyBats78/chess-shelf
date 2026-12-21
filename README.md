@@ -65,15 +65,20 @@ After a Stockfish review, every blunder you made becomes a puzzle in Train → Y
 
 ## Opening trainer
 
-Train → Openings holds opening courses. The first one is the **Vienna Gambit** for White (1.e4 e5 2.Nc3, then 3.f4 against 2…Nf6 and 2…d6, and 3.Bc4 against 2…Nc6). More openings can be added later as one JSON file each (`openings/<id>.json`) plus an entry in `OPENINGS` in app.js.
+Train → Openings has a **White** and a **Black** button. Each opens the courses for that colour:
 
-- **Chapters and studies**: each chapter is one of Black's main answers. Inside, studies are grouped as *Main* (the main line, and the main line with a later branch) and *Side* (Black leaves the main line early). Each study has **Learn** (the computer plays Black, a green arrow shows your move, with a short idea and Stockfish's view) and **Drill** (no arrows; a wrong move is marked and the line comes back tomorrow).
+- White: **Vienna Gambit** (1.e4 e5 2.Nc3), **London System** (1.d4 and 2.Bf4 against anything), **Hillbilly Attack** (1.e4 c6 2.Bc4).
+- Black: **Scandinavian Defense** (1.e4 d5, with …Qa5, …Bg4, …Nc6 and …O-O-O), **Caro-Kann Defense** (1.e4 c6, with 3…c5 against the Advance and 4…Nf6 in the Classical), **Modern Defense** (1…g6 and …Bg7 against anything).
+
+The repertoire moves follow the free GothamChess-based studies on Lichess, moves only; where they stop, Stockfish picks among the moves strong players use. Each course is one JSON file (`openings/<id>.json`) plus an entry in `OPENINGS` in app.js.
+
+- **Chapters and studies**: each chapter is one of the opponent's main answers. Inside, studies are grouped as *Main* (the main line, and the main line with a later branch) and *Side* (the opponent leaves the main line early). Each study has **Learn** (the computer plays the other side, a green arrow shows your move, with a short idea and Stockfish's view) and **Drill** (no arrows; a wrong move is marked and the line comes back tomorrow). Black courses show the board from Black's side.
 - **Spaced reviews**: a learned line comes back after 1, 3, 7, 14 and 30 days; a slip sends it back to tomorrow. The top button reviews what's due, or learns the next study.
 - **Play at my rating**: the computer answers with the moves players at your rating actually choose, weighted by how often they play them.
-- **Explore moves at my rating**: every reply in the position with how often it's played at your rating, how White scores, and ? / ?? on replies Stockfish calls mistakes. Drill from any position.
-- **Your games**: your chess.com and imported games that start 1.e4 e5 2.Nc3 as White, with the move where you left your line (or where your opponent left the book). With a Stockfish review, your first real mistake in the opening is shown too. Repeated slips are listed with **Drill it**, which puts those lines up for review now.
+- **Explore moves at my rating**: every reply in the position with how often it's played at your rating, how you score, and ? / ?? on replies Stockfish calls mistakes. Drill from any position.
+- **Your games**: your chess.com and imported games in that opening with your colour, with the move where you left your line (or where your opponent left the book). With a Stockfish review, your first real mistake in the opening is shown too. Repeated slips are listed with **Drill it**, which puts those lines up for review now.
 
-Move statistics come from about 117,000 rated blitz, rapid and classical games in the [Lichess game database](https://database.lichess.org/) (CC0), 2025-26, grouped by Lichess rating. Lichess and chess.com use different rating pools, so your chess.com rapid rating is converted to its rough Lichess equivalent first (roughly +500 at 1000, +350 at 1400 and +150 at 2000, after the ChessGoals comparison); the screens show chess.com numbers. You can pick another rating range on the course page. Your White moves are the Vienna Gambit lines, with other moves chosen by Stockfish among those strong players use. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Progress is kept in your settings and syncs.
+Move statistics come from rated blitz, rapid and classical games in the [Lichess game database](https://database.lichess.org/) (CC0), 2025-26: about 179,000 games for the Vienna, 150,000 each for the London, Scandinavian, Caro-Kann and Modern, and 17,000 for the rarer Hillbilly. They are grouped by Lichess rating. Lichess and chess.com use different rating pools, so your chess.com rapid rating is converted to its rough Lichess equivalent first (roughly +500 at 1000, +350 at 1400 and +150 at 2000, after the ChessGoals comparison); the screens show chess.com numbers. You can pick another rating range on the course page. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Progress is kept in your settings and syncs.
 
 ## Search inside books
 
