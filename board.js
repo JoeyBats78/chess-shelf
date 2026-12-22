@@ -518,6 +518,7 @@
       if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('class', 'cb-arrows'); g.setAttribute('viewBox', '0 0 8 8'); g.setAttribute('aria-hidden', 'true'); }
       this.cb.appendChild(g);
       g.innerHTML = this.arrows.map(a => {
+        if (a.ring) { const [rx, ry] = this.xy(a.from); return `<circle cx="${rx + .5}" cy="${ry + .5}" r=".44" fill="none" stroke="${a.color}" stroke-width=".09" opacity="${a.opacity ?? .9}"/>`; }
         const [x1, y1] = this.xy(a.from), [x2, y2] = this.xy(a.to);
         const ax = x1 + .5, ay = y1 + .5, bx = x2 + .5, by = y2 + .5;
         const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;

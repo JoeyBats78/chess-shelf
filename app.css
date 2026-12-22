@@ -923,3 +923,16 @@ body.px-lock{overflow:hidden}
 .op-auto{margin-top:12px;padding-top:10px;border-top:1px solid var(--line, rgba(255,255,255,.08))}
 .op-auto b,.op-auto span{font-weight:600}
 .op-auto small{display:block;font-weight:400;color:var(--mute);font-size:.85em}
+.op-btns+.op-btns{margin-top:8px}
+.op-chd{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.op-chd p{flex:1;margin:0}.op-chd .btn{flex:none}
+.snd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.snd-opt{min-height:40px;border-radius:10px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.snd-opt.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,var(--card2))}
+.px-moves{max-height:96px;overflow:auto;padding:8px 10px;margin-bottom:10px;border-radius:10px;background:var(--card);font-size:14px;line-height:1.7;font-variant-numeric:tabular-nums}
+.px-moves .pm-no{color:var(--dim);margin:0 3px 0 6px}.px-moves .pm-no:first-child{margin-left:0}
+.px-moves .pm{padding:1px 4px;border-radius:5px;font-weight:600}
+.px-moves .pm.pre{color:var(--mute);font-weight:500}
+.px-moves .pm.cur{background:var(--card2);color:var(--ink)}
+.px-moves .pm-gap{color:var(--dim)}
+.px-moves .pmw{white-space:nowrap;display:inline-block}

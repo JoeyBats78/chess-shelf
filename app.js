@@ -2155,6 +2155,8 @@ function lookSheet(back) {
     $$('[data-bt]', s).forEach(b => { const on = b.dataset.bt === (st.boardTheme || 'green'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $$('[data-ps]', s).forEach(b => { const on = b.dataset.ps === (st.pieces || 'cburnett'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('#lkSound', s).checked = st.sound !== false;
+    $$('[data-snd]', s).forEach(b => { const on = b.dataset.snd === Sound.set(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $$('[data-mate]', s).forEach(b => { const on = b.dataset.mate === Sound.mate(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   };
   openSheet(`<h3>Look and sound</h3>
     <div class="lk-prev" id="lkPrev" aria-hidden="true"></div>
@@ -2162,6 +2164,8 @@ function lookSheet(back) {
     <div class="field"><span>Board colours</span><div class="lk-grid" role="radiogroup" aria-label="Board colours">${BOARDS.map(([k, l, a, b]) => `<button type="button" role="radio" class="lk-opt" data-bt="${k}" aria-label="${l}"><span class="lk-sw" style="background:conic-gradient(${b} 0 25%,${a} 0 50%,${b} 0 75%,${a} 0)"></span><span>${l}</span></button>`).join('')}</div></div>
     <div class="field"><span>Piece style</span><div class="lk-grid" role="radiogroup" aria-label="Piece style">${PIECE_SETS.map(([k, l]) => `<button type="button" role="radio" class="lk-opt" data-ps="${k}" aria-label="${l}"><span class="lk-pcs"><i class="pc-wn ps-${k}"></i><i class="pc-bq ps-${k}"></i></span><span>${l}</span></button>`).join('')}</div></div>
     <label class="check-row"><input type="checkbox" id="lkSound"> Move sounds</label>
+    <div class="field"><span>Piece sounds</span><div class="snd-grid" role="radiogroup" aria-label="Piece sounds">${PIECE_SOUNDS.map(([k, l]) => `<button type="button" role="radio" class="snd-opt" data-snd="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><span>Checkmate sound</span><div class="snd-grid" role="radiogroup" aria-label="Checkmate sound">${MATE_SOUNDS.map(([k, l]) => `<button type="button" role="radio" class="snd-opt" data-mate="${k}">${l}</button>`).join('')}</div></div>
     <div class="acts"><button class="btn ghost" id="lkTest">Play a test sound</button><button class="btn primary" id="lkDone">${back ? 'Back to settings' : 'Done'}</button></div>
     <p class="mute small">Piece sets: Classic by Colin M.L. Burnett (CC BY-SA 3.0), Merida by Armando Hernandez Marroquin (GPLv2+), Chessnut by Alexis Luengas (Apache 2.0), Fantasy, Celtic and Spatial by Maurizio Monge (MIT), Papercut by Nikolay Anzarov (CC BY 4.0).</p>`, s => {
     const set = (k, v) => { st[k] = v; saveSettings(); applyLook(); draw(s); };
@@ -2169,7 +2173,10 @@ function lookSheet(back) {
     $$('[data-bt]', s).forEach(b => b.onclick = () => set('boardTheme', b.dataset.bt));
     $$('[data-ps]', s).forEach(b => b.onclick = () => set('pieces', b.dataset.ps));
     $('#lkSound', s).onchange = e => { st.sound = e.target.checked; saveSettings(); if (st.sound) Sound.play('move'); };
-    $('#lkTest', s).onclick = () => { const was = st.sound; st.sound = true; Sound.play('capture'); setTimeout(() => Sound.play('check'), 350); st.sound = was; };
+    const demo = async kind => { Sound.ac(); Sound.preload(); await Promise.all(Object.values(Sound.wait)); if (kind === 'mate') Sound.play('mate', true); else { Sound.play('move', true); setTimeout(() => Sound.play('capture', true), 380); setTimeout(() => Sound.play('check', true), 800); } };
+    $('#lkTest', s).onclick = () => demo('pieces');
+    $$('[data-snd]', s).forEach(b => b.onclick = () => { st.soundSet = b.dataset.snd; saveSettings(); draw(s); demo('pieces'); });
+    $$('[data-mate]', s).forEach(b => b.onclick = () => { st.mateSound = b.dataset.mate; saveSettings(); draw(s); demo('mate'); });
     $('#lkDone', s).onclick = () => { closeSheet(); if (back) openSettings(); };
     draw(s);
   });
@@ -2324,10 +2331,27 @@ function bootCC() {
   setTimeout(due, 2500);
 }
 
-/* ---------------- sounds (synthesised, no audio files) ---------------- */
+/* ---------------- sounds: synthesised styles, plus sample sets from Lichess (sounds/README.txt) ---------------- */
+const PIECE_SOUNDS = [['wood', 'Wood'], ['soft', 'Soft'], ['piano', 'Piano'], ['nes', 'Retro'], ['sfx', 'Arcade'], ['futuristic', 'Futuristic']];
+const MATE_SOUNDS = [['chime', 'Chime'], ['fanfare', 'Fanfare'], ['piano', 'Piano'], ['retro', 'Retro'], ['arcade', 'Arcade'], ['futuristic', 'Futuristic'], ['boom', 'Boom']];
+const SYNTH_PIECES = new Set(['wood', 'soft']), SYNTH_MATES = new Set(['chime', 'fanfare']);
 const Sound = {
-  ctx: null,
+  ctx: null, buf: {}, wait: {},
   on() { return S.settings.sound !== false; },
+  set() { const v = S.settings.soundSet; return PIECE_SOUNDS.some(x => x[0] === v) ? v : 'wood'; },
+  mate() { const v = S.settings.mateSound; return MATE_SOUNDS.some(x => x[0] === v) ? v : 'chime'; },
+  // decoded audio files, fetched once (the service worker keeps them offline)
+  load(url) {
+    if (this.buf[url] || this.wait[url]) return this.wait[url];
+    const c = this.ac(); if (!c) return null;
+    this.wait[url] = fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(a => new Promise((ok, no) => c.decodeAudioData(a, ok, no))).then(b => { this.buf[url] = b; return b; }).catch(() => { delete this.wait[url]; return null; });
+    return this.wait[url];
+  },
+  preload() { const st = this.set(), m = this.mate(); if (!SYNTH_PIECES.has(st)) ['move', 'capture', 'check'].forEach(k => this.load(`sounds/${st}/${k}.mp3`)); if (!SYNTH_MATES.has(m)) this.load(`sounds/mate/${m}.mp3`); },
+  sample(url, vol = 0.9) { // true if it played
+    const b = this.buf[url]; if (!b) { this.load(url); return false; }
+    const c = this.ctx, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; g.gain.value = vol; src.connect(g).connect(c.destination); src.start(); return true;
+  },
   ac() {
     try {
       if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; this.ctx = new A(); }
@@ -2349,11 +2373,28 @@ const Sound = {
     g.gain.value = vol; src.connect(bp).connect(g).connect(c.destination); src.start(t);
     this.tone(190 * pitch, t, 0.09, 'sine', vol * 0.5, 120 * pitch);
   },
-  play(kind) {
-    if (!this.on()) return;
+  play(kind, force) {
+    if (!this.on() && !force) return;
     const c = this.ac(); if (!c) return;
     const t = c.currentTime + 0.01;
     try {
+      if (kind === 'mate') {
+        const m = this.mate();
+        if (m === 'fanfare') { [523, 659, 784].forEach((f, i) => this.tone(f, t + i * 0.11, 0.18, 'triangle', 0.11)); this.tone(1047, t + 0.33, 0.7, 'triangle', 0.12); this.tone(523, t + 0.33, 0.7, 'sine', 0.06); return; }
+        if (m === 'chime' || !this.sample(`sounds/mate/${m}.mp3`)) kind = 'end';
+        else return;
+      }
+      const st = this.set();
+      if (!SYNTH_PIECES.has(st) && ['move', 'capture', 'castle', 'check', 'promote'].includes(kind)) {
+        const f = kind === 'capture' ? 'capture' : kind === 'check' ? 'check' : 'move';
+        if (this.sample(`sounds/${st}/${f}.mp3`)) return;
+      }
+      if (st === 'soft' && ['move', 'capture', 'castle'].includes(kind)) {
+        if (kind === 'capture') { this.knock(t, 0.5, 1.5); this.knock(t + 0.045, 0.25, 1.9); }
+        else if (kind === 'castle') { this.knock(t, 0.3, 1.6); this.knock(t + 0.11, 0.3, 1.7); }
+        else this.knock(t, 0.3, 1.7);
+        return;
+      }
       if (kind === 'move') this.knock(t, 0.55, 1);
       else if (kind === 'capture') { this.knock(t, 0.9, 0.8); this.knock(t + 0.05, 0.45, 1.25); }
       else if (kind === 'castle') { this.knock(t, 0.5, 1); this.knock(t + 0.12, 0.5, 1.08); }
@@ -2365,10 +2406,11 @@ const Sound = {
     } catch (e) { /* audio is optional */ }
   }
 };
+document.addEventListener('pointerdown', () => Sound.preload(), { once: true, capture: true });
 window.ChessSound = {
   move(m, c) {
     if (!m) return;
-    Sound.play(c.in_checkmate() ? 'end' : c.in_check() ? 'check' : m.flags.includes('p') ? 'promote' : /[kq]/.test(m.flags) ? 'castle' : /[ce]/.test(m.flags) ? 'capture' : 'move');
+    Sound.play(c.in_checkmate() ? 'mate' : c.in_check() ? 'check' : m.flags.includes('p') ? 'promote' : /[kq]/.test(m.flags) ? 'castle' : /[ce]/.test(m.flags) ? 'capture' : 'move');
   }
 };
 
@@ -3305,7 +3347,7 @@ function pxScreen() {
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pxTitle');
   el.innerHTML = `<div class="px-top"><button class="icon-btn" id="pxBack" aria-label="Close puzzles">${icon('back')}</button><div class="grow px-tt"><b id="pxTitle">Puzzle</b><small id="pxSub"></small></div><button class="icon-btn px-fav" id="pxFav" aria-label="Add to favourites" aria-pressed="false" hidden>${icon('star')}</button><div class="px-rate" id="pxRate"></div></div>
     <div class="px-body"><div class="px-main"><div id="pxRush"></div><div class="px-turn" id="pxTurn" aria-live="polite"></div><div class="px-board" id="pxBoardHost"></div></div>
-    <div class="px-side"><div id="pxFb" aria-live="polite"></div><div class="px-acts" id="pxActs"></div><div id="pxGoal"></div></div></div>`;
+    <div class="px-side"><div class="px-moves" id="pxMoves" hidden></div><div id="pxFb" aria-live="polite"></div><div class="px-acts" id="pxActs"></div><div id="pxGoal"></div></div></div>`;
   document.body.appendChild(el);
   $('#pxBack', el).onclick = () => pxClose();
   $('#pxFav', el).onclick = pxFavToggle;
@@ -3357,7 +3399,8 @@ function pxNextFor(mode, cur) {
 function pxLoad(p, retry) {
   const bd = PX.board; if (!p || !bd) return;
   pxClear();
-  Object.assign(PX, { p, step: 0, fail: false, done: false, busy: true, delta: null, t0: Date.now(), fb: null, retry: !!retry, shown: false, alt: false, recorded: false, mileHit: null });
+  Object.assign(PX, { p, step: 0, fail: false, done: false, busy: true, delta: null, t0: Date.now(), fb: null, retry: !!retry, shown: false, alt: false, recorded: false, mileHit: null, hint: 0 });
+  pxHist(p);
   bd.intercept = null; bd.setArrows([]);
   bd.restore({ startFen: p.fen, moves: [], ply: 0, flipped: pxSolver(p) === 'b' });
   bd.intercept = m => pxMove(m);
@@ -3365,7 +3408,7 @@ function pxLoad(p, retry) {
   pxDraw();
   pxLater(() => { pxAuto(p.moves[0]); PX.step = 1; PX.busy = false; PX.t0 = Date.now(); pxDraw(); }, pxKind() === 'run' ? 250 : 550);
 }
-function pxAuto(uci) { const bd = PX.board, f = bd.intercept; bd.intercept = null; bd.playUci(uci); bd.intercept = f; }
+function pxAuto(uci) { const bd = PX.board, f = bd.intercept; bd.intercept = null; bd.playUci(uci); bd.intercept = f; pxMovesDraw(); }
 function pxMove(m) {
   const p = PX.p, bd = PX.board; if (!PX.on || PX.busy || PX.done || !p) return;
   const uci = m.from + m.to + (m.promotion || ''), want = p.moves[PX.step];
@@ -3454,6 +3497,53 @@ function pxShow() {
   };
   stepOn();
 }
+// hint: first the piece to move, then the move itself. Like a shown solution, it means no first-try solve
+function pxHint() {
+  const p = PX.p; if (!PX.on || PX.done || PX.busy || !p) return;
+  const u = p.moves[PX.step]; if (!u) return;
+  if (!PX.fail) { PX.fail = true; pxOutcome(false); }
+  PX.hint = (PX.hint || 0) + 1;
+  PX.board.setArrows([PX.hint > 1 ? { from: u.slice(0, 2), to: u.slice(2, 4), color: '#81b64c', opacity: .8 } : { ring: true, from: u.slice(0, 2), color: '#81b64c', opacity: .9 }]);
+  PX.fb = { cls: 'wait', text: PX.hint > 1 ? 'Hint: play the arrow' : 'Hint: move the circled piece', sub: pxRated() ? 'With a hint, the puzzle no longer counts as a first-try solve.' : '' };
+  pxDraw();
+}
+// the moves of the game that led to the puzzle, from the Lichess puzzle API (online; kept on the device), then your moves
+const PZH_KEY = 'chessShelf.pzHist';
+function pzhStore() { try { return JSON.parse(localStorage.getItem(PZH_KEY) || '{}'); } catch (e) { return {}; } }
+function pxHist(p) {
+  PX.hist = null;
+  if (!p || p.self || pxKind() === 'run' || !/^[A-Za-z0-9]{5,6}$/.test(p.id)) return;
+  const st = pzhStore(); if (st[p.id]) { PX.hist = st[p.id]; return; }
+  if (!navigator.onLine) return;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+  fetch(`https://lichess.org/api/puzzle/${p.id}`, { signal: ctl.signal }).then(r => r.ok ? r.json() : null).then(j => {
+    clearTimeout(to);
+    const mv = j && j.game && typeof j.game.pgn === 'string' ? j.game.pgn.trim().split(/\s+/) : null; if (!mv || !mv.length) return;
+    const pre = mv.slice(0, -1), c = new Chess(); // the last move is the opponent's move that starts the puzzle
+    for (const m of pre) if (!c.move(m)) return;
+    if (c.fen().split(' ').slice(0, 2).join(' ') !== p.fen.split(' ').slice(0, 2).join(' ')) return;
+    const s2 = pzhStore(); s2[p.id] = pre; const ks = Object.keys(s2); if (ks.length > 300) delete s2[ks[0]];
+    try { localStorage.setItem(PZH_KEY, JSON.stringify(s2)); } catch (e) { /* storage full: just skip */ }
+    if (PX.p === p) { PX.hist = pre; pxMovesDraw(); }
+  }).catch(() => clearTimeout(to));
+}
+function pxMovesDraw() {
+  const box = $('#pxMoves'); if (!box) return;
+  const kind = pxKind(), p = PX.p, bd = PX.board;
+  if (!PX.on || !p || !bd || kind === 'op' || kind === 'drill' || kind === 'run') { box.hidden = true; box.innerHTML = ''; return; }
+  const hist = PX.hist || [], mine = bd.main.slice(0, bd.ply), f = p.fen.split(' ');
+  const start = PX.hist ? hist.length : (Math.max(1, +f[5] || 1) - 1) * 2 + (f[1] === 'b' ? 1 : 0);
+  const all = (PX.hist ? hist : []).map(m => [m, 'pre']).concat(mine.map(m => [m, 'pz']));
+  if (!all.length) { box.hidden = true; return; }
+  const first = PX.hist ? 0 : start;
+  let h = PX.hist ? '' : '<span class="pm-gap">…</span>';
+  all.forEach(([m, cls], i) => {
+    const ply = first + i, white = ply % 2 === 0;
+    const no = white || i === 0 ? `<span class="pm-no">${Math.floor(ply / 2) + 1}.${white ? '' : '..'}</span>` : '';
+    h += `<span class="pmw">${no}<span class="pm ${cls}${i === all.length - 1 ? ' cur' : ''}">${esc(m)}</span></span> `;
+  });
+  box.innerHTML = h; box.hidden = false; box.scrollTop = box.scrollHeight;
+}
 function pxTags(p) {
   if (p.self) return ['Your puzzle', p.name ? p.name : ''].filter(Boolean);
   const th = p.th.filter(t => PX_THEMES[t]).map(t => PX_THEMES[t][0]);
@@ -3508,6 +3598,7 @@ function pxDraw() {
   $('#pxRate', el).innerHTML = run || kind === 'drill' || kind === 'op' ? '' : `<b>${x.r}</b><small>your rating</small>`;
   const fav = $('#pxFav', el), canFav = p && !p.self && kind !== 'run' && kind !== 'drill';
   fav.hidden = !canFav; if (canFav) { const on = !!x.fav[p.id]; fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', on); fav.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
+  pxMovesDraw();
   if (kind === 'drill') return drillDraw(el);
   if (kind === 'op') return opDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
@@ -3518,10 +3609,10 @@ function pxDraw() {
   const hasNext = PX.done && !run && (PX.mode === 'daily' || pxNextFor(PX.mode === 'daily' ? 'rated' : PX.mode, p));
   if (run) acts.innerHTML = PX.rush.over ? `<button class="btn" id="pxRushAgain">Play again</button><button class="btn primary" id="pxDone">Done</button>` : `<button class="btn ghost" id="pxRushStop">End run</button>`;
   else if (PX.done) acts.innerHTML = `<button class="btn" id="pxRetry">Retry</button><button class="btn" id="pxAna">Analyse</button>${hasNext ? `<button class="btn primary" id="pxNx">${PX.mode === 'daily' ? 'Rated puzzles' : PX.mode === 'review' ? 'Next review' : 'Next puzzle'}</button>` : `<button class="btn primary" id="pxDone">Done</button>`}`;
-  else acts.innerHTML = `<button class="btn ghost" id="pxShow" ${PX.busy || (PX.step === 0 && !p.self) ? 'disabled' : ''}>Show solution</button>${PX.fail || !pxRated() ? `<button class="btn" id="pxSkip" ${PX.busy ? 'disabled' : ''}>Skip</button>` : ''}`;
+  else acts.innerHTML = `<button class="btn ghost" id="pxHint" ${PX.busy || (PX.step === 0 && !p.self) ? 'disabled' : ''}>${PX.hint ? 'Show move' : 'Show hint'}</button><button class="btn ghost" id="pxShow" ${PX.busy || (PX.step === 0 && !p.self) ? 'disabled' : ''}>Show solution</button>${PX.fail || !pxRated() ? `<button class="btn" id="pxSkip" ${PX.busy ? 'disabled' : ''}>Skip</button>` : ''}`;
   acts.className = 'px-acts' + (PX.done && !run ? ' three' : '');
   const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
-  on('pxRetry', () => pxLoad(PX.p, true)); on('pxAna', pxAnalyse); on('pxNx', pxNext); on('pxShow', pxShow);
+  on('pxRetry', () => pxLoad(PX.p, true)); on('pxAna', pxAnalyse); on('pxNx', pxNext); on('pxShow', pxShow); on('pxHint', pxHint);
   on('pxSkip', () => { if (PX.mode === 'daily' && !PX.retry) PX.mode = 'rated'; pxNext(); });
   on('pxRushAgain', () => runStart(PX.mode, PX.rush.min)); on('pxDone', pxClose); on('pxRushStop', () => runEnd('stopped'));
   $('#pxRush', el).innerHTML = run ? runBar() : '';
@@ -4190,8 +4281,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op'];
-const SYNC_DEF = { name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound'];
+const SYNC_DEF = { soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -4558,7 +4649,7 @@ function opSideSheet(sd) {
   });
 }
 /* ---------- course screen ---------- */
-const OP = { id: null, C: null };
+const OP = { id: null, C: null, open: new Set([0]), focus: null }; // open: chapters left open; focus: the study you last worked on
 function opScreen() {
   let el = $('#opScreen'); if (el) return el;
   el = document.createElement('div'); el.id = 'opScreen'; el.className = 'px-screen op-screen'; el.hidden = true;
@@ -4571,6 +4662,7 @@ function opScreen() {
 async function opOpen(id = OPENINGS[0].id) {
   let C;
   try { C = await opLoad(id); } catch (e) { toast('The opening could not load. Open the app once while online to download it.'); return; }
+  if (OP.id !== id) { OP.open = new Set([0]); OP.focus = null; }
   OP.id = id; OP.C = C;
   const el = opScreen(); el.hidden = false; document.body.classList.add('px-lock');
   opRender();
@@ -4592,7 +4684,7 @@ function opRender() {
         <button class="btn primary" id="opDueBtn" ${due.length || nx ? '' : 'disabled'}>${icon(due.length ? 'repeat' : 'book')} ${due.length ? `Review ${due.length} due` : nx ? 'Learn next lines' : 'All learned'}</button>
         <button class="btn" id="opReal">${icon('target')} Play at my rating</button>
       </div>
-      <button class="btn ghost op-ex" id="opExplore">${icon('board')} Explore moves at my rating</button>
+      <div class="op-btns"><button class="btn" id="opAll">${icon('repeat')} Drill course</button><button class="btn ghost" id="opExplore">${icon('board')} Explore moves</button></div>
       ${C.pre.length ? `<label class="check-row op-auto"><input type="checkbox" id="opAutoT" ${opAuto(C) ? 'checked' : ''}><span class="grow">Auto-play ${esc(opMoves(C.pre, 0))}<small>Start where you have choices</small></span></label>` : ''}
     </section>
     <button class="px-row" id="opGames"><span class="fa-ic" style="background:#f07a6a">${icon('spark')}</span><span class="grow"><b>Your games</b><small>${gm.length ? `${gm.length} game${gm.length > 1 ? 's' : ''} as ${C.side === 'w' ? 'White' : 'Black'}${left ? ` · ${left} with something to fix` : ' · all on track'}` : opGamesHint(C)}</small></span>${icon('fwd')}</button>
@@ -4601,13 +4693,21 @@ function opRender() {
     ${C.chapters.map(ch => opChapterHTML(C, ch)).join('')}
     <p class="mute small op-foot">Lines and move stats come from ${C.d.games.toLocaleString()} Lichess games (CC0); Lichess ratings are converted to chess.com rapid, roughly. More openings are on the way.</p>`;
   paintIcons(el);
-  $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) opLearn(nx.lines.filter(l => !opDone(l)), nx.t); };
+  $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) { opFocus(C, nx.id); opLearn(nx.lines.filter(l => !opDone(l)), nx.t); } };
   $('#opReal', el).onclick = () => pxOpen('op', { op: { kind: 'real' } });
   $('#opExplore', el).onclick = () => pxOpen('op', { op: { kind: 'explore', path: opHome(C) } });
   $('#opGames', el).onclick = () => opGamesSheet();
   const at = $('#opAutoT', el); if (at) at.onchange = () => { const o = opS(); o.auto = Object.assign({}, o.auto, { [C.meta.id]: at.checked }); saveSettings(); };
   $('#opBandSel', el).onchange = e => { const o = opS(); o.band = null; const v = +e.target.value; if (v !== opBand(C)) o.band = v; saveSettings(); opRender(); };
   $$('[data-st]', el).forEach(bt => bt.onclick = () => opStudySheet(bt.dataset.st));
+  $('#opAll', el).onclick = () => { OP.focus = null; opDrill(C.lines, `All of ${C.meta.name}`); };
+  $$('[data-chdrill]', el).forEach(bt => bt.onclick = () => { const ch = C.chapters.find(c => c.i === +bt.dataset.chdrill); OP.focus = 'ch:' + ch.i; opDrill(ch.studies.flatMap(x => x.lines), ch.t); });
+  $$('details.op-ch', el).forEach(d => d.ontoggle = () => { const i = +d.dataset.ch; if (d.open) OP.open.add(i); else OP.open.delete(i); });
+  // back from the trainer: stay on the chapter and study you were working on
+  if (OP.focus) {
+    const t = OP.focus.startsWith('ch:') ? $(`details.op-ch[data-ch="${OP.focus.slice(3)}"]`, el) : $(`[data-st="${CSS.escape(OP.focus)}"]`, el);
+    if (t) requestAnimationFrame(() => t.scrollIntoView({ block: OP.focus.startsWith('ch:') ? 'start' : 'center' }));
+  }
 }
 function opChapterHTML(C, ch) {
   const ls = ch.studies.flatMap(s => s.lines), dn = ls.filter(opDone).length;
@@ -4617,12 +4717,13 @@ function opChapterHTML(C, ch) {
     const inner = A.filter(q => ext(p, q) && !A.some(r => ext(p, r) && ext(r, q)));
     return sum + Math.max(0, opLike(C, p) - inner.reduce((a, q) => a + opLike(C, q), 0));
   }, 0));
-  return `<details class="op-ch" ${ch.i === 0 ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${opPct(like)} of your games</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
-    <p class="mute small">${esc(ch.desc)}</p>
+  return `<details class="op-ch" data-ch="${ch.i}" ${OP.open.has(ch.i) ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${opPct(like)} of your games</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
+    <div class="op-chd"><p class="mute small">${esc(ch.desc)}</p><button class="btn sm" data-chdrill="${ch.i}">${icon('target')} Drill chapter</button></div>
     ${ch.studies.map((s, i) => { const d = s.lines.filter(opDone).length, all = d === s.lines.length, due = s.lines.some(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
       return `<button class="op-st${all ? ' done' : ''}" data-st="${esc(s.id)}"><span class="op-tag ${s.main ? 't-main' : 't-side'}">${s.main ? 'Main' : 'Side'}</span><span class="grow"><b>${esc(s.t)}</b><small>${s.lines.length} line${s.lines.length > 1 ? 's' : ''} · ${opPct(s.lines.reduce((a, l) => a + opLike(C, l.path), 0))} at your rating${due ? ' · <span class="op-due">due</span>' : ''}</small></span>${all ? `<span class="op-ok" aria-label="Learned">${icon('check')}</span>` : d ? `<span class="op-cnt">${d}/${s.lines.length}</span>` : ''}</button>`; }).join('')}
   </details>`;
 }
+function opFocus(C, sid) { const f = opStudy(C, sid); if (f) { OP.focus = sid; OP.open.add(f.ch.i); } }
 function opStudy(C, id) { for (const ch of C.chapters) for (const s of ch.studies) if (s.id === id) return { ch, s }; return null; }
 function opStudySheet(id) {
   const C = OP.C, f = opStudy(C, id); if (!f) return;
@@ -4631,9 +4732,9 @@ function opStudySheet(id) {
     <div class="acts op-acts"><button class="btn" id="stLearn">${icon('book')} Learn</button><button class="btn primary" id="stDrill">${icon('target')} Drill</button></div>
     <div class="op-lines">${s.lines.map(l => { const r = opRec(l.id), f = Math.max(0, l.cp.length - 1), mv = l.path.slice(f);
       return `<button class="op-line" data-ln="${esc(l.id)}"><span class="grow"><b>${esc(l.name)}</b><small class="op-mv">${esc(opMoves(mv, f))}</small><small>${opPct(opLike(C, l.path))} at your rating${l.main ? '' : ' · sideline'}${r ? ` · ${r.n ? `${r.ok}/${r.n} drilled` : 'learned'}${r.due <= Date.now() ? ' · due' : ''}` : ''}</small></span>${r ? `<span class="op-ok">${icon('check')}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>`, sh => {
-    $('#stLearn', sh).onclick = () => { closeSheet(); opLearn(s.lines, s.t); };
-    $('#stDrill', sh).onclick = () => { closeSheet(); opDrill(s.lines, s.t); };
-    $$('[data-ln]', sh).forEach(b => b.onclick = () => { const l = C.byKey.get(b.dataset.ln); closeSheet(); opRec(l.id) ? opDrill([l], l.name) : opLearn([l], l.name); });
+    $('#stLearn', sh).onclick = () => { closeSheet(); opFocus(C, s.id); opLearn(s.lines, s.t); };
+    $('#stDrill', sh).onclick = () => { closeSheet(); opFocus(C, s.id); opDrill(s.lines, s.t); };
+    $$('[data-ln]', sh).forEach(b => b.onclick = () => { const l = C.byKey.get(b.dataset.ln); closeSheet(); opFocus(C, s.id); opRec(l.id) ? opDrill([l], l.name) : opLearn([l], l.name); });
   });
 }
 function opLearn(lines, title) { pxOpen('op', { op: { kind: 'learn', q: lines.slice(), title } }); }
@@ -4867,6 +4968,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

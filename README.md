@@ -18,7 +18,7 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 
 ## Look, notes and chess.com
 
-- **Look and sound** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; synthesised move sounds (no audio files).
+- **Look and sound** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; move sounds in 6 styles (Wood, Soft, Piano, Retro, Arcade, Futuristic) and 7 checkmate sounds (Chime, Fanfare, Piano, Retro, Arcade, Futuristic, Boom). Wood, Soft, Chime and Fanfare are synthesised; the others are the free Lichess sound sets by Enigmahack (AGPLv3+, see `sounds/README.txt`).
 - **Notes and highlights**: select text in a PDF, EPUB, HTML, DOCX or text book to highlight it in one of four colours or attach a note. The Notes button in the reader lists every note and jumps to it; you can also add a note to a whole page (works for CBZ scans too). Notes are saved with the book, so they are included in backups and sync.
 - **chess.com**: add your username in Settings. Your rating keeps the rank bar up to date (confetti when you move up a rank) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
 - **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
@@ -40,7 +40,7 @@ Books and training plans are grouped into 23 ranks set by your chess.com rapid r
 
 Train opens with your **puzzle rating**. It starts near your rank and moves after every rated puzzle, Glicko-style. Under it: your **first-try streak** (puzzles solved first try in a row, with your best), a sparkline, **Start rated puzzles** and a difficulty switch (**Easier / Normal / Harder**, 200 points either way). Every new hundred in your rating gets confetti.
 
-- **Rated puzzles**: your opponent's move plays first, then you find the best reply and the rest of the line. Only a first-try solve counts; a miss costs rating once. Themes show after you solve. Retry (unrated), Analyse or Next. Tap the star to keep a puzzle in Favourites.
+- **Rated puzzles**: your opponent's move plays first, then you find the best reply and the rest of the line. Only a first-try solve counts; a miss costs rating once. Themes show after you solve. **Show hint** circles the piece to move (press again for the move itself) and, like **Show solution**, means the puzzle no longer counts as a first-try solve. Above the buttons, the moves of the game that led to the puzzle (from the Lichess puzzle API, when online; kept on the device), then your moves as you play. Retry (unrated), Analyse or Next. Tap the star to keep a puzzle in Favourites.
 - **Daily puzzle**: the same puzzle all day; finishing it counts toward your study streak.
 - **Review misses**: every puzzle you miss comes back the next day, then after 3 and 7 days, until you have solved it cleanly three times. A banner shows when reviews are due.
 - **From your reading**: if you've opened a tactics, endgame or opening book recently, Train suggests matching puzzles.
@@ -72,6 +72,7 @@ Train → Openings has a **White** and a **Black** button. Each opens the course
 
 The repertoire moves follow the free GothamChess-based studies on Lichess, moves only; where they stop, Stockfish picks among the moves strong players use. Every course starts at move 1: you play the opening's first moves too, and in Black courses the computer opens with White's first move. Once you know those first moves, turn on **Auto-play** on the course page: they're played for you quickly and you start where you have choices. Each course is one JSON file (`openings/<id>.json`) plus an entry in `OPENINGS` in app.js.
 
+- **Drill**: the whole course (**Drill course**), one chapter (**Drill chapter**) or one study. After a session you're back at the chapter and study you were working on.
 - **Chapters and studies**: each chapter is one of the opponent's main answers. Inside, studies are grouped as *Main* (the main line, and the main line with a later branch) and *Side* (the opponent leaves the main line early). Each study has **Learn** (the computer plays the other side, a green arrow shows your move, with a short idea and Stockfish's view) and **Drill** (no arrows; a wrong move is marked and the line comes back tomorrow). Black courses show the board from Black's side.
 - **Spaced reviews**: a learned line comes back after 1, 3, 7, 14 and 30 days; a slip sends it back to tomorrow. The top button reviews what's due, or learns the next study.
 - **Play at my rating**: the computer answers with the moves players at your rating actually choose, weighted by how often they play them.
