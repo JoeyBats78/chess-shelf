@@ -493,6 +493,7 @@ async function openSettings() {
     <div class="set-av"><span class="sync-ic">${icon('sync')}</span><div class="grow small" id="setSyncSt">${syncStatusHTML()}</div><button class="btn sm" id="setSync">${syncOn() ? 'Manage' : 'Set up'}</button></div>
     <h3 style="margin-top:22px;font-size:18px">Puzzles</h3>
     <div class="set-av"><span class="sync-ic">${icon('puzzle')}</span><div class="grow small" id="setPzSt">${pxXlStatus()}</div><button class="btn sm" id="setPzXl">${st.pzxl ? 'Remove' : 'Download'}</button></div>
+    <label class="check-row"><input type="checkbox" id="setPzAuto" ${st.pzAuto ? 'checked' : ''}> Go to the next puzzle automatically after a correct solve</label>
     <h3 style="margin-top:22px;font-size:18px">Your data</h3>
     <p class="mute small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'}${est ? ' ' + esc(est) + '.' : ''}</p>
     <div class="acts">
@@ -519,6 +520,7 @@ async function openSettings() {
     $('#setLook', s).onclick = () => { closeSheet(); lookSheet(true); };
     $('#setSync', s).onclick = () => { closeSheet(); syncSheet(); };
     $('#setPzXl', s).onclick = e => pxXlToggle(e.currentTarget, $('#setPzSt', s));
+    $('#setPzAuto', s).onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
     $('#setAv', s).onclick = () => { closeSheet(); avatarSheet(true); };
     $('#setPgn', s).onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
     $('#setExport', s).onclick = exportBackup;
@@ -3347,7 +3349,7 @@ function pxScreen() {
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pxTitle');
   el.innerHTML = `<div class="px-top"><button class="icon-btn" id="pxBack" aria-label="Close puzzles">${icon('back')}</button><div class="grow px-tt"><b id="pxTitle">Puzzle</b><small id="pxSub"></small></div><button class="icon-btn px-fav" id="pxFav" aria-label="Add to favourites" aria-pressed="false" hidden>${icon('star')}</button><div class="px-rate" id="pxRate"></div></div>
     <div class="px-body"><div class="px-main"><div id="pxRush"></div><div class="px-turn" id="pxTurn" aria-live="polite"></div><div class="px-board" id="pxBoardHost"></div></div>
-    <div class="px-side"><div class="px-moves" id="pxMoves" hidden></div><div id="pxFb" aria-live="polite"></div><div class="px-acts" id="pxActs"></div><div id="pxGoal"></div></div></div>`;
+    <div class="px-side"><div class="px-acts" id="pxActs"></div><div id="pxFb" aria-live="polite"></div><div class="px-moves" id="pxMoves" hidden></div><div id="pxGoal"></div></div></div>`;
   document.body.appendChild(el);
   $('#pxBack', el).onclick = () => pxClose();
   $('#pxFav', el).onclick = pxFavToggle;
@@ -3479,7 +3481,10 @@ function pxFinish(win) {
     : { cls: 'ok', text: `Correct! ${last}`, sub: `Solved first try in ${time}${streak}.` };
   if (PX.mode === 'mates' && PX.ladder.i >= 12) PX.fb.sub += ' Mate ladder complete!';
   pxDraw();
+  const mile = !!PX.mileHit;
   if (PX.mileHit) { const m = PX.mileHit; PX.mileHit = null; confetti(`Puzzle rating ${m}! A new milestone.`); }
+  // setting: on a first-try solve, go straight on to the next puzzle
+  if (clean && S.settings.pzAuto && PX.mode !== 'daily' && pxNextFor(PX.mode, p)) pxLater(() => { if (PX.on && PX.p === p && PX.done) pxNext(); }, mile ? 2600 : 1100);
   if (PX.mode === 'daily' && !PX.retry) rerenderQuiet();
 }
 function rerenderQuiet() { if (S.route === 'train' || S.route === 'home') { const y = scrollY; rerender(); scrollTo(0, y); } }
@@ -4281,8 +4286,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound'];
-const SYNC_DEF = { soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto'];
+const SYNC_DEF = { pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
