@@ -4593,6 +4593,7 @@ function opRender() {
         <button class="btn" id="opReal">${icon('target')} Play at my rating</button>
       </div>
       <button class="btn ghost op-ex" id="opExplore">${icon('board')} Explore moves at my rating</button>
+      ${C.pre.length ? `<label class="check-row op-auto"><input type="checkbox" id="opAutoT" ${opAuto(C) ? 'checked' : ''}><span class="grow">Auto-play ${esc(opMoves(C.pre, 0))}<small>Start where you have choices</small></span></label>` : ''}
     </section>
     <button class="px-row" id="opGames"><span class="fa-ic" style="background:#f07a6a">${icon('spark')}</span><span class="grow"><b>Your games</b><small>${gm.length ? `${gm.length} game${gm.length > 1 ? 's' : ''} as ${C.side === 'w' ? 'White' : 'Black'}${left ? ` · ${left} with something to fix` : ' · all on track'}` : opGamesHint(C)}</small></span>${icon('fwd')}</button>
     <div class="op-band"><span class="mute small">Move stats for chess.com</span>
@@ -4602,8 +4603,9 @@ function opRender() {
   paintIcons(el);
   $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) opLearn(nx.lines.filter(l => !opDone(l)), nx.t); };
   $('#opReal', el).onclick = () => pxOpen('op', { op: { kind: 'real' } });
-  $('#opExplore', el).onclick = () => pxOpen('op', { op: { kind: 'explore', path: C.root.path.slice() } });
+  $('#opExplore', el).onclick = () => pxOpen('op', { op: { kind: 'explore', path: opHome(C) } });
   $('#opGames', el).onclick = () => opGamesSheet();
+  const at = $('#opAutoT', el); if (at) at.onchange = () => { const o = opS(); o.auto = Object.assign({}, o.auto, { [C.meta.id]: at.checked }); saveSettings(); };
   $('#opBandSel', el).onchange = e => { const o = opS(); o.band = null; const v = +e.target.value; if (v !== opBand(C)) o.band = v; saveSettings(); opRender(); };
   $$('[data-st]', el).forEach(bt => bt.onclick = () => opStudySheet(bt.dataset.st));
 }
@@ -4639,6 +4641,9 @@ function opDrill(lines, title) { if (!lines.length) { toast('Nothing to drill he
 
 /* ---------- the trainer on the puzzle screen ---------- */
 // O: { kind, q (queue), title, line, i (ply), miss, done, msg, path (explore) }
+// auto-play: the course's opening moves (1.e4 e5 2.Nc3 ...) are played for you, quickly, when this course has it on
+const opAuto = C => !!(C.pre.length && (opS().auto || {})[C.meta.id]);
+const opHome = C => opAuto(C) ? C.pre.slice() : C.root.path.slice();
 function opStart(o) {
   const C = OP.C; if (!C) { pxClose(); return; }
   PX.mode = 'op'; PX.p = null; PX.retry = false; PX.drill = null;
@@ -4662,6 +4667,11 @@ function opAdvance() {
   const real = O.kind === 'real', here = () => opNodeAt(C, bd.main.slice(0, O.i));
   if (O.i >= O.end) return opLineEnd();
   if (real) { const nd = here(); if (!nd || !nd.c.length) return opLineEnd(); }
+  if (opAuto(C) && O.i < C.pre.length && O.kind !== 'explore') {
+    O.busy = true; bd.setArrows([]); pxDraw();
+    pxLater(() => { if (!PX.on || PX.op !== O || O.tok !== tok) return; opPlaySan(C.pre[O.i]); O.i++; O.busy = false; opAdvance(); }, O.i === 0 ? 300 : 170);
+    return;
+  }
   const mineNext = O.i % 2 === (C.meta.side === 'w' ? 0 : 1);
   if (mineNext) { opHintArrow(); pxDraw(); return; }
   O.busy = true; pxDraw();
@@ -4779,7 +4789,7 @@ function opDrawExplore(el) {
   acts.innerHTML = `<button class="btn" id="opXBack" ${O.path.length <= C.root.path.length ? 'disabled' : ''}>${icon('back')} Back</button><button class="btn" id="opXStart">Start</button><button class="btn primary" id="opXDrill" ${nd && C.lines.some(l => l.key.startsWith(O.path.join(' '))) ? '' : 'disabled'}>Drill from here</button>`;
   paintIcons(acts);
   $('#opXBack', el).onclick = () => opExploreAt(O.path.slice(0, -1));
-  $('#opXStart', el).onclick = () => opExploreAt(C.root.path.slice());
+  $('#opXStart', el).onclick = () => opExploreAt(opHome(C));
   $('#opXDrill', el).onclick = () => { const p = O.path.join(' '); const ls = C.lines.filter(l => l.key === p || l.key.startsWith(p + ' ')); opStart({ kind: 'drill', q: ls.sort(() => Math.random() - .5), title: opName(C, O.path) }); };
 }
 function opTitle() { const O = PX.op; return O ? ({ learn: 'Learn', drill: 'Drill', real: 'Play at my rating', explore: 'Explore' }[O.kind]) : 'Opening'; }
