@@ -1,5 +1,5 @@
 // Chess Shelf offline cache. Bump VERSION when you change any file.
-const VERSION = 'chess-shelf-v24';
+const VERSION = 'chess-shelf-v25';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'board.js', 'engine.js', 'scan.js', 'data.js', 'openings/vienna.json', 'openings/london.json', 'openings/hillbilly.json', 'openings/scandinavian.json', 'openings/caro.json', 'openings/modern.json', 'sounds/futuristic/capture.mp3','sounds/futuristic/check.mp3','sounds/futuristic/move.mp3','sounds/mate/arcade.mp3','sounds/mate/boom.mp3','sounds/mate/futuristic.mp3','sounds/mate/piano.mp3','sounds/mate/retro.mp3','sounds/nes/capture.mp3','sounds/nes/check.mp3','sounds/nes/move.mp3','sounds/piano/capture.mp3','sounds/piano/check.mp3','sounds/piano/move.mp3','sounds/sfx/capture.mp3','sounds/sfx/check.mp3','sounds/sfx/move.mp3', 'puzzles.json', 'pieces.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'vendor/chess.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'vendor/stockfish.js', 'vendor/stockfish.wasm',

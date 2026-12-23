@@ -937,3 +937,4 @@ body.px-lock{overflow:hidden}
 .px-moves .pm-gap{color:var(--dim)}
 .px-moves .pmw{white-space:nowrap;display:inline-block}
 .tut-note{margin-top:4px;line-height:1.5;min-height:4.5em}
+.dr-g{padding:4px 0 2px;background:none;border-radius:0;border-top:1px solid var(--track)}

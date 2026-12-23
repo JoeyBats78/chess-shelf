@@ -3333,7 +3333,16 @@ const DRILLS = [
   { id: 'opp', name: 'Hold the opposition', desc: 'Defend king against king and pawn', fen: '4k3/8/8/4P3/4K3/8/8/8 b - - 0 1', goal: 'draw', side: 'b' },
   { id: 'luc', name: 'Lucena: build a bridge', desc: 'Promote the pawn in a rook endgame', fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1', goal: 'promote', side: 'w' },
   { id: 'phi', name: 'Philidor defence', desc: 'Hold a rook endgame a pawn down', fen: '4k3/7R/8/3KP3/8/8/8/r7 b - - 0 1', goal: 'draw', side: 'b' },
-  { id: 'kbbk', name: 'Two bishops checkmate', desc: 'Drive the king to a corner with both bishops', fen: '8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1', goal: 'win', side: 'w' }
+  { id: 'kbbk', name: 'Two bishops checkmate', desc: 'Drive the king to a corner with both bishops', fen: '8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1', goal: 'win', side: 'w' },
+  { id: 'krrk', name: "Two rooks checkmate", desc: "The ladder: two rooks against a lone king", fen: '8/8/8/3k4/8/8/8/RR4K1 w - - 0 1', goal: 'win', side: 'w' },
+  { id: 'kbnk', name: "Bishop and knight checkmate", desc: "The hardest basic mate: only one color of corner works", fen: '5k2/5N2/5K2/8/4B3/8/8/8 w - - 0 1', goal: 'win', side: 'w' },
+  { id: 'rpd', name: "Draw against a rook’s pawn", desc: "Get your king to the corner in time", fen: '8/8/4k3/8/PK6/8/8/8 b - - 0 1', goal: 'draw', side: 'b' },
+  { id: 'out', name: "Outside passed pawn", desc: "Use a far-off pawn as bait and win the other side", fen: '8/5ppp/4k3/8/P3K3/8/5PPP/8 w - - 0 1', goal: 'promote', side: 'w' },
+  { id: 'brk', name: "Pawn breakthrough", desc: "Give up two pawns to queen the third", fen: '8/ppp5/8/PPP5/8/7k/8/7K w - - 0 1', goal: 'promote', side: 'w' },
+  { id: 'qp7', name: "Queen against a pawn on the 7th", desc: "Stop a pawn that is one step from queening", fen: '7Q/K7/8/8/8/8/3pk3/8 w - - 0 1', goal: 'stop', side: 'w' },
+  { id: 'qpc', name: "Hold with a bishop’s or rook’s pawn", desc: "Use the stalemate trick against a queen", fen: '8/8/8/3K4/1Q6/8/1kp5/8 b - - 0 1', goal: 'draw', side: 'b' },
+  { id: 'rvp', name: "Rook against pawn", desc: "Cut the king off and win the pawn", fen: '8/8/6k1/7p/8/8/1K6/R7 w - - 0 1', goal: 'stop', side: 'w' },
+  { id: 'van', name: "Vancura defence", desc: "Hold against a rook’s pawn from the side", fen: 'R7/6k1/P7/5r2/2K5/8/8/8 b - - 0 1', goal: 'draw', side: 'b' }
 ];
 // step-by-step tutorials: the line, and what each move is for (by move index). Every line was checked with Stockfish
 const DRILL_TUT = {
@@ -3420,10 +3429,137 @@ const DRILL_TUT = {
       30: "Check: back to the corner squares.",
       32: "Kf7 covers g6, g7 and g8. Now only the h-file is left.",
       36: "Check from d3…",
-      38: "…and the other bishop, guarded by your king, gives checkmate." } }
+      38: "…and the other bishop, guarded by your king, gives checkmate." } },
+  krrk: { intro: "The ladder: one rook holds a row, the other checks on the next one. Take turns until the king runs out of board. Your king isn’t needed.",
+    moves: "Ra4 Ke5 Rb5+ Kd6 Ra6+ Kc7 Rh5 Kb7 Rg6 Kc7 Rh7+ Kd8 Rg8#",
+    notes: { 0: "Ra4 holds the 4th rank. The king can’t come down.",
+      2: "The other rook checks on the next row up.",
+      4: "Take turns: now the first rook checks on the 6th.",
+      5: "The king comes close to attack the rooks.",
+      6: "Don’t rush. Swing the rook to the far side, where the king can’t reach it.",
+      8: "The other rook moves over too, and still holds the 6th rank.",
+      10: "Back to the ladder: check on the 7th.",
+      12: "One more step up. Checkmate." } },
+  kbnk: { intro: "You can only force mate in a corner of your bishop’s color. This is the key part: the king is in the wrong corner, so walk it along the edge to a8. The knight’s path makes a W: f7, e5, d7, c5 (or b6).",
+    moves: "Bh7 Ke8 Ne5 Kd8 Ke6 Kc7 Nd7 Kb7 Bd3 Kc6 Ba6 Kc7 Bb5 Kd8 Nb6 Kc7 Nd5+ Kd8 Kd6 Kc8 Ke7 Kb7 Kd7 Kb8 Ba6 Ka7 Bc8 Kb8 Nb4 Ka7 Kc7 Ka8 Bb7+ Ka7 Nc6#",
+    notes: { 0: "Bh7 takes g8 away, so the king has to leave the corner.",
+      2: "Ne5: the first step of the W. The knight covers d7 and f7.",
+      3: "The king makes a run for it.",
+      4: "Your king follows and stays close.",
+      6: "Nd7: the next step of the W. It covers b6, b8, c5 and f8.",
+      8: "The bishop comes round to close the light squares.",
+      10: "Ba6 covers b7 and c8. The king is kept near the edge.",
+      12: "Bb5 is a useful waiting move that guards the knight.",
+      14: "The knight steps to b6 and covers c8 and d7.",
+      16: "Check: back to the edge.",
+      18: "Kd6 takes c7 and d7 away.",
+      20: "Ke7 keeps the king from running back.",
+      22: "Your king closes the door. Black is shut in near a8, the right corner.",
+      24: "Ba6 takes b7 and c8.",
+      26: "A waiting move, so that Black’s king steps back and forth.",
+      28: "The knight heads for c6, where it will give mate.",
+      30: "Kc7 covers b8, b7 and b6.",
+      32: "Check from the bishop, guarded by your king…",
+      34: "…and the knight mates. The bishop holds a8 and a6, your king holds b8 and b6." } },
+  rpd: { intro: "A pawn on the a- or h-file is special: if your king reaches the corner in front of it, you can’t be moved out. Run for the corner.",
+    moves: "Kd7 Kb5 Kc7 Ka6 Kb8 Kb6 Ka8 a5 Kb8 a6 Ka8 a7",
+    notes: { 0: "Go straight for the corner, by the shortest way.",
+      2: "Kc7 keeps White’s king from taking b7 and b8.",
+      4: "Kb8: you’re in time. White can’t push you out.",
+      6: "Just step between a8 and b8.",
+      8: "Back again. White has no way to make progress.",
+      10: "Into the corner…",
+      11: "…and it’s stalemate. A draw." } },
+  out: { intro: "Your a-pawn is far from the other pawns. Use it as bait: while Black’s king goes to catch it, yours walks over and eats the pawns on the other side.",
+    moves: "a5 Kd6 a6 Kc7 Kd5 h6 a7 Kb7 Kd6 Kxa7 Ke7 f5 Kf7 h5 Kxg7 f4 Kf6 Kb6 Kg5 Kc5 Kxf4 Kd4 Kg5 Ke4 Kxh5",
+    notes: { 0: "Push the outside pawn. Black’s king has to go after it.",
+      2: "Further. The bait works better the further it goes.",
+      4: "As the black king moves away, yours takes the center.",
+      6: "Give the pawn up to pull the king to the very edge.",
+      8: "While Black takes the pawn, your king heads for the kingside.",
+      10: "Ke7 attacks the pawns, and Black’s king is far away.",
+      12: "Kf7 goes after g7.",
+      14: "The first pawn falls.",
+      16: "Your king goes round to pick up the rest.",
+      18: "Kg5 attacks both pawns.",
+      20: "The second one.",
+      24: "All three are gone. You have three pawns and a clear road: push them with your king in front." } },
+  brk: { intro: "Three pawns against three, and Black’s king is too far away. Give up two pawns so that the third one runs through. It starts with the middle pawn.",
+    moves: "b6 axb6 c6 bxc6 a6 b5 a7 b4 a8=Q",
+    notes: { 0: "b6! Always the middle pawn. If Black takes with the c-pawn, a6 does the same job on the other side.",
+      1: "Black takes with the a-pawn.",
+      2: "c6! A second pawn, to pull the b-pawn off the a-file’s path.",
+      4: "a6: nothing can stop this pawn now.",
+      6: "One step away.",
+      8: "A new queen. Two pawns for a queen is a good trade." } },
+  qp7: { intro: "The pawn is one step from queening. Check until the black king has to stand in front of its own pawn. That gives your king one free move closer. Repeat.",
+    moves: "Qh5+ Ke1 Qh1+ Ke2 Qe4+ Kf2 Qd3 Ke1 Qe3+ Kd1 Kb6 Kc2 Qe2 Kc1 Qc4+ Kb2 Qd3 Kc1 Qc3+ Kd1 Kc5 Ke2 Qc2 Ke1 Qe4+ Kf2 Qd3 Ke1 Qe3+ Kd1 Kc4 Kc2 Qc3+ Kd1 Kd3 Ke1 Qxd2+",
+    notes: { 0: "Start with a check, so Black has no time to queen.",
+      2: "Check again, so the pawn can’t move.",
+      4: "The queen comes to the middle, still with check.",
+      6: "Qd3 attacks the pawn and covers d1.",
+      8: "The key check: the king must go to d1 to guard the pawn.",
+      10: "Now the pawn is blocked by its own king, so your king gets a free move.",
+      12: "The king steps out. Pin the pawn and start again.",
+      14: "Check.",
+      16: "The same idea: attack the pawn.",
+      18: "Check, and the king is back in front of the pawn.",
+      20: "Another free move for your king.",
+      22: "Pin the pawn once more.",
+      26: "Attack the pawn again.",
+      28: "Force the king to d1 again.",
+      30: "Your king is nearly there.",
+      32: "One last check.",
+      34: "Your king arrives and guards the queen’s way in.",
+      36: "The pawn falls. With an a-, c-, f- or h-pawn this may not work: see “Hold with a bishop’s or rook’s pawn”." } },
+  qpc: { intro: "Usually a queen beats a pawn on the last step. A c-, f-, a- or h-pawn is the exception, thanks to a stalemate trick in the corner.",
+    moves: "Ka1 Qc3+ Kb1 Qb3+ Ka1 Qxc2",
+    notes: { 0: "Go towards the corner, not in front of your pawn.",
+      2: "Kb1 guards the pawn and threatens to queen.",
+      4: "The trick: Ka1! Leave the pawn.",
+      5: "If White takes it, your king has no moves and it’s stalemate. If White doesn’t, you queen. A draw either way." } },
+  rvp: { intro: "A pawn needs its king. Cut the black king off with your rook along the 5th rank, and the pawn is lost when it runs alone.",
+    moves: "Ra5 h4 Kc2 h3 Ra3 h2 Rh3 Kg5 Rxh2",
+    notes: { 0: "Ra5! The rook takes the whole 5th rank. The black king can’t come to help its pawn.",
+      2: "No hurry. Bring your king closer.",
+      3: "The pawn runs alone.",
+      4: "Ra3 attacks it from the side, right when it’s too far from its king.",
+      6: "Rh3: behind the pawn. It can’t be saved.",
+      8: "You win the pawn, and king and rook against king is a win you know." } },
+  van: { intro: "The Vancura defence against a rook’s pawn: your rook attacks the pawn from the side along the 6th rank, and your king stays on g7 or h7.",
+    moves: "Rf6 Kb5 Rf5+ Kb6 Rf6+ Kb7 Rf7+ Kc6 Rf6+ Kb5 Rf5+ Kc4 Rf6 a7 Ra6",
+    notes: { 0: "Rf6: this is the setup. The rook hits the pawn from the side, so White’s rook is stuck guarding it.",
+      1: "White’s king guards the pawn to free the rook…",
+      2: "…so check it from the side, from far away.",
+      4: "Check again. There’s no shelter on this side.",
+      6: "And again, along the 7th.",
+      8: "Keep checking until the king leaves the pawn.",
+      12: "The king has left, so the rook goes back to f6 and attacks the pawn again.",
+      13: "If the pawn goes to a7…",
+      14: "…your rook goes behind it. White’s rook can never leave a8, and your king stays on g7 or h7. A draw." } }
 };
+// more starting positions, so a replay is never just memory. Wins and draws were checked with Stockfish
+const DRILL_POS = {
+  kqk: '8/8/8/8/4k3/8/1Q6/6K1 8/1Q6/8/8/8/4k3/8/3K4 8/8/8/8/8/5k2/3K4/6Q1 8/8/8/8/1K2k3/8/5Q2/8 3K4/8/6Q1/8/8/2k5/8/8 4KQ2/8/8/8/8/3k4/8/8 8/1K6/2Q5/8/8/4k3/8/8 8/6K1/8/8/3k4/8/7Q/8 Q7/8/8/5k2/8/5K2/8/8 8/8/8/5k2/8/8/3Q1K2/8 8/8/8/8/4k3/8/Q7/2K5 8/8/Q7/8/3k4/8/7K/8',
+  krk: '8/1K6/2R5/8/8/4k3/8/8 8/6K1/8/8/3k4/8/7R/8 8/2R5/3k4/6K1/8/8/8/8 R7/8/8/5k2/8/5K2/8/8 8/8/8/8/8/3k4/8/1R3K2 8/8/8/8/1R6/3k4/8/5K2 8/8/8/5R2/8/4k3/2K5/8 8/8/3R4/2k4K/8/8/8/8 8/8/8/5k2/8/8/3R1K2/8 8/1R6/2k5/8/8/8/5K2/8 8/8/5k2/8/8/2R5/6K1/8 8/8/8/8/4k3/8/R7/2K5',
+  krrk: '8/8/8/8/4k3/8/1R6/5RK1 8/R7/8/8/RK6/5k2/8/8 3R4/8/8/8/2k5/8/5K2/1R6 4KR2/8/8/8/8/3k4/4R3/8 8/8/7K/8/8/4k3/2R5/7R 8/8/4k3/8/2R5/1R1K4/8/8 R7/6R1/8/5k2/8/5K2/8/8 1K6/8/5k2/8/8/8/3R4/6R1 8/8/3k4/8/8/8/2K5/1R3R2 5K1R/8/8/4k3/8/8/1R6/8 8/8/3R3R/2k4K/8/8/8/8 K7/1R6/3k4/8/8/8/5R2/8',
+  kbbk: '8/4K3/8/8/2k5/4B3/2B5/8 3B4/8/8/8/2k5/8/5K2/1B6 B7/6B1/8/5k2/8/5K2/8/8 3B4/8/8/8/3k2K1/8/8/5B2 K7/1B6/3k4/8/8/8/5B2/8 2B5/8/8/8/8/2K2k2/8/2B5 8/8/3k4/8/8/5K2/B7/2B5 8/8/3k4/B2B4/3K4/8/8/8 8/2B5/5kB1/8/2K5/8/8/8 8/8/BB3K2/8/5k2/8/8/8 8/8/8/3BB3/2K5/4k3/8/8 8/8/8/1B6/8/4k1B1/8/2K5',
+  kbnk: '8/5K2/8/7B/3k4/N7/8/8 8/1K3B2/8/4k3/8/8/8/7N 8/7B/8/8/3k4/8/8/1K1N4 8/6N1/3k4/8/K7/8/5B2/8 8/8/4k3/8/2N5/8/B7/K7 8/3K4/1N6/4B3/8/4k3/8/8 8/2B5/8/8/8/3k2NK/8/8 4B3/8/8/4N3/8/2k5/8/5K2 4N3/K7/8/5k2/8/1B6/8/8 8/K7/8/8/2k3N1/8/3B4/8 8/8/8/3k4/7K/1N6/5B2/8 8/6NK/8/8/5k2/8/1B6/8',
+  kpk: '8/8/1k6/8/3K4/3P4/8/8 1k6/8/2K5/3P4/8/8/8/8 2k5/8/8/3K4/4P3/8/8/8 4k3/8/5K2/5P2/8/8/8/8 8/8/5k2/8/4K3/3P4/8/8 8/5k2/8/5K2/8/5P2/8/8 8/7k/8/5K2/8/6P1/8/8 1k6/8/1K6/1P6/8/8/8/8 8/4k3/8/8/5K2/5P2/8/8 3k4/1K6/8/2P5/8/8/8/8 8/3k4/8/1K6/8/1P6/8/8 3k4/8/3K4/8/2P5/8/8/8',
+  opp: '8/1k6/8/8/3P4/3K4/8/8 8/8/3k4/1P6/2K5/8/8/8 8/8/8/6k1/4P3/3K4/8/8 8/5k2/8/3P4/2K5/8/8/8 2k5/8/1P6/K7/8/8/8/8 5k2/8/8/5PK1/8/8/8/8 2k5/8/8/4P3/5K2/8/8/8 8/8/5k2/8/4P3/4K3/8/8 1k6/8/KP6/8/8/8/8/8 1k6/8/8/3P4/4K3/8/8/8 6k1/8/8/6PK/8/8/8/8 5k2/8/4P3/4K3/8/8/8/8',
+  rpd: '8/8/5k2/8/8/P7/2K5/8 8/8/4k3/8/1K6/P7/8/8 3k4/8/3K4/8/P7/8/8/8 8/8/8/4k3/K7/P7/8/8 3k4/8/8/2K5/8/P7/8/8 8/K7/3k4/P7/8/8/8/8 8/4k3/8/1K6/8/P7/8/8 8/4k3/8/3K4/P7/8/8/8 8/8/4k3/8/2K5/P7/8/8 8/5k2/8/8/P1K5/8/8/8 8/8/5k2/8/P2K4/8/8/8 5k2/8/8/8/K7/P7/8/8',
+  out: '8/4ppp1/5k2/1P6/4K3/8/4PPP1/8 8/4ppp1/4k3/1P6/5K2/8/4PPP1/8 8/4ppp1/4k3/8/1P3K2/8/4PPP1/8 8/4ppp1/4k3/1P6/3K4/8/4PPP1/8 8/4ppp1/2k5/P7/2K5/8/4PPP1/8 8/4ppp1/2k5/8/P4K2/8/4PPP1/8 8/4ppp1/3k4/1P6/2K5/8/4PPP1/8 8/4ppp1/3k4/8/1P2K3/8/4PPP1/8',
+  brk: '8/3ppp2/8/3PPP2/5k2/8/7K/8 8/3ppp2/8/3PPP2/K4k2/8/8/8 8/3ppp2/8/3PPP2/7k/8/6K1/8 8/5ppp/8/5PPP/2K1k3/8/8/8 8/2ppp3/8/2PPP3/8/4k3/8/1K6 8/2ppp3/8/2PPP3/7k/8/6K1/8 8/5ppp/8/5PPP/3k4/8/8/3K4 8/3ppp2/8/3PPP2/1k6/8/8/2K5 8/ppp5/8/PPP5/2k5/8/8/1K6 8/5ppp/8/5PPP/7K/3k4/8/8 8/ppp5/8/PPP5/6k1/1K6/8/8',
+  qp7: '7Q/8/6K1/8/8/3k4/3p4/8 8/8/4K3/Q7/8/8/6p1/7k 8/Q7/8/5K2/8/8/6pk/8 8/3K4/8/8/2Q5/8/1p6/k7 2Q5/8/8/8/1K6/8/4p3/5k2 8/7K/7Q/8/8/8/kp6/8 8/8/5K2/7Q/8/8/1p6/k7 3Q4/8/7K/8/8/8/kp6/8 8/3Q4/3K4/8/8/8/kp6/8 8/8/5K2/6Q1/8/8/4p3/5k2 6QK/8/8/8/8/8/1pk5/8 2Q5/K7/8/8/8/8/3p4/4k3',
+  qpc: '8/4K3/8/8/8/1k4Q1/2p5/8 7Q/5K2/8/8/8/8/pk6/8 8/8/4Q1K1/8/8/1k6/2p5/8 8/5K2/8/8/8/k5Q1/p7/8 8/8/5K2/8/8/1k2Q3/2p5/8 3K4/8/8/8/8/1k5Q/2p5/8 1Q6/4K3/8/8/8/1k6/2p5/8 8/6K1/8/8/8/8/p7/1k3Q2 8/8/1Q2K3/8/8/8/2p5/1k6 8/7K/8/8/8/1k6/p7/3Q4 8/5Q2/8/4K3/8/1k6/p7/8 1Q6/8/8/7K/8/8/2p5/1k6',
+  rvp: '5R2/8/5K2/8/7k/6p1/8/8 6R1/8/8/2k1K3/2p5/8/8/8 1R6/8/8/2p5/K2k4/8/8/8 7R/8/3K4/5k2/4p3/8/8/8 8/8/6R1/4K3/3p4/2k5/8/8 8/8/4R3/8/2p3K1/3k4/8/8 8/R7/8/3K4/5p2/4k3/8/8 8/8/2R5/1K4k1/5p2/8/8/8 8/R7/8/8/3K1p2/5k2/8/8 8/3R4/8/1K6/5pk1/8/8/8 R7/8/7K/8/3kp3/8/8/8 8/4R3/1K6/5kp1/8/8/8/8',
+  luc: '3K1k2/3P4/8/4R3/2r5/8/8/8 2K5/2P1k3/8/8/6R1/8/1r6/8 2K5/k1P5/8/7R/8/8/8/3r4 2K1k3/2P5/8/8/2R5/8/8/1r6 4K3/2k1P3/8/8/8/5r2/8/R7 2K5/2P1k3/8/5R2/8/1r6/8/8 3K4/3P1k2/8/8/7R/8/8/2r5 2K5/2P1k3/8/8/3R4/8/1r6/8 6K1/4k1P1/8/8/8/8/7r/2R5 2K5/2P1k3/8/8/1r6/8/5R2/8 5K2/3k1P2/8/1R6/8/8/8/6r1 4k1K1/6P1/8/8/8/8/7r/3R4',
+  phi: '2k5/7R/8/2PK4/8/8/1r6/8 2k5/R7/8/2PK4/8/8/1r6/8 2k5/R7/8/1rPK4/8/8/8/8 3k4/R7/8/1r1PK3/8/8/8/8 2k5/7R/8/1KP5/8/6r1/8/8 5k2/7R/8/5PK1/8/8/4r3/8 5k2/7R/8/4rPK1/8/8/8/8 2k5/7R/8/1KP5/8/2r5/8/8 3k4/7R/8/3PK3/8/8/8/r7 5k2/R7/8/5PK1/8/7r/8/8 3k4/7R/8/2KP4/8/8/r7/8',
+  van: 'R7/7k/P7/8/3K4/8/8/6r1 R7/7k/P7/8/8/1K6/8/5r2 R7/6k1/P7/8/4r3/2K5/8/8 R7/6k1/P5r1/8/8/1K6/8/8 R7/6k1/P4r2/2K5/8/8/8/8 R7/6k1/P3r3/8/8/1K6/8/8 R7/6k1/P7/3K4/8/8/7r/8 R7/7k/P7/8/5r2/2K5/8/8 R7/7k/P2K4/8/8/8/8/5r2 R7/7k/P7/1K6/8/6r1/8/8 R7/6k1/P3K3/8/8/8/8/7r R7/7k/P2K4/8/6r1/8/8/8'
+};
+const DRILL_GROUPS = [['Checkmates', 'krrk kqk krk kbbk kbnk'], ['Pawn endings', 'kpk opp rpd out brk'], ['Queen against pawn', 'qp7 qpc'], ['Rook endings', 'rvp luc phi van']];
 const DRILL_HOLD = 15; // moves to survive in a defence drill
-const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'promote' ? 'Promote the pawn safely' : `Hold the draw for ${DRILL_HOLD} moves`;
+const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'promote' ? 'Promote a pawn safely' : d.goal === 'stop' ? 'Stop the pawn and win it' : `Hold the draw for ${DRILL_HOLD} moves`;
 
 /* the puzzle screen */
 const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, themes: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false, list: null, ladder: null, drill: null, recorded: false, mileHit: null };
@@ -3458,7 +3594,7 @@ async function pxOpen(mode, opts = {}) {
   el.hidden = false; document.body.classList.add('px-lock'); PDB.err = false;
   setTimeout(() => { const b = $('#pxBack'); if (b) b.focus({ preventScroll: true }); }, 50);
   if (mode === 'rush' || mode === 'survival') return runStart(mode, opts.min || 3);
-  if (mode === 'drill') return drillStart(opts.d);
+  if (mode === 'drill') return drillStart(opts.d, pxS().drills[opts.d.id] ? drillPick(opts.d) : opts.d.fen);
   if (mode === 'op') return opStart(opts.op);
   const p = opts.p || pxNextFor(mode, null);
   if (!p) { pxClose(); toast(mode === 'review' ? 'Nothing to review right now' : 'No puzzles here yet'); return; }
@@ -3788,12 +3924,21 @@ function runGoal() {
 }
 
 /* endgame drills: play the position out against Stockfish */
-function drillStart(d) {
+// a new starting position, sometimes mirrored left to right; never the one you just had
+const drillLast = {};
+function drillPick(d) {
+  const all = [d.fen, ...DRILL_POS[d.id].split(' ').map(b => `${b} ${d.side} - - 0 1`)];
+  const mir = f => { const [b, ...r] = f.split(' '); return [b.split('/').map(x => [...x].reverse().join('')).join('/'), ...r].join(' '); };
+  const pool = all.concat(all.map(mir)).filter(f => f !== drillLast[d.id]);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function drillStart(d, fen = d.fen) {
+  drillLast[d.id] = fen;
   const bd = PX.board, prev = PX.drill;
   PX.mode = 'drill'; PX.p = null; PX.retry = false;
-  PX.drill = { d, moves: 0, over: false, ok: false, busy: false, msg: null, tok: (prev ? prev.tok : 0) + 1 };
+  PX.drill = { d, fen, moves: 0, over: false, ok: false, busy: false, msg: null, tok: (prev ? prev.tok : 0) + 1 };
   bd.intercept = null; bd.setArrows([]);
-  bd.restore({ startFen: d.fen, moves: [], ply: 0, flipped: d.side === 'b' });
+  bd.restore({ startFen: fen, moves: [], ply: 0, flipped: d.side === 'b' });
   bd.intercept = m => drillMove(m);
   pxDraw();
 }
@@ -3802,7 +3947,7 @@ function drillTut(d) {
   pxStop();
   const bd = PX.board, t = DRILL_TUT[d.id], prev = PX.drill;
   PX.mode = 'drill'; PX.p = null; PX.retry = false;
-  PX.drill = { d, moves: 0, over: false, ok: false, busy: false, msg: null, tok: (prev ? prev.tok : 0) + 1, tut: { i: 0, mv: t.moves.split(' '), t, play: false } };
+  PX.drill = { d, fen: prev && prev.d === d ? prev.fen : d.fen, moves: 0, over: false, ok: false, busy: false, msg: null, tok: (prev ? prev.tok : 0) + 1, tut: { i: 0, mv: t.moves.split(' '), t, play: false } };
   bd.intercept = null; bd.setArrows([]);
   bd.restore({ startFen: d.fen, moves: t.moves.split(' '), ply: 0, flipped: d.side === 'b' });
   bd.intercept = () => {}; // you watch here; your moves come in the drill
@@ -3842,18 +3987,22 @@ function tutDraw(el) {
   on('tutBack', () => { pxClear(); T.play = false; tutGo(T.i - 1); });
   on('tutNext', () => { pxClear(); T.play = false; tutGo(T.i + 1); });
   on('tutPlay', () => tutPlay(!T.play));
-  on('tutTry', () => { pxStop(); drillStart(d); });
+  on('tutTry', () => { pxStop(); drillStart(d, D.fen); }); // back to the position you came from
   $('#pxRush', el).innerHTML = '';
 }
 function drillEnd(ok, text, sub) {
   const D = PX.drill; D.over = true; D.ok = ok; D.busy = false; PX.board.intercept = null; PX.board.setArrows([]);
   D.msg = { cls: ok ? 'ok' : 'bad', text, sub };
-  if (ok) { const x = pxS(), pr = x.drills[D.d.id] || {}; x.drills[D.d.id] = { ok: 1, best: Math.min(pr.best || Infinity, D.moves), at: Date.now() }; saveSettings(); Sound.play('correct'); }
+  if (ok) { const x = pxS(), pr = x.drills[D.d.id] || {}; x.drills[D.d.id] = { ok: 1, n: (pr.n || (pr.ok ? 1 : 0)) + 1, best: Math.min(pr.best || Infinity, D.moves), at: Date.now() }; saveSettings(); Sound.play('correct'); }
   else Sound.play('wrong');
   pxDraw();
 }
 function drillAfterUser(c, m) {
   const D = PX.drill, g = D.d.goal;
+  if (g === 'stop') { // the pawn is gone for good and nothing can take back
+    const foe = c.board().flat().filter(x => x && x.color !== D.d.side).length;
+    if (foe === 1 && !c.moves({ verbose: true }).some(x => x.to === m.to)) { drillEnd(true, 'You won the pawn!', `Done in ${D.moves} move${D.moves === 1 ? '' : 's'}.`); return true; }
+  }
   if (c.in_checkmate()) { drillEnd(g !== 'draw', g !== 'draw' ? 'Checkmate!' : 'Checkmate?', `Done in ${D.moves} move${D.moves === 1 ? '' : 's'}.`); return true; }
   if (g === 'promote' && m.promotion && !c.moves({ verbose: true }).some(x => x.to === m.to)) { drillEnd(true, 'Promoted safely!', `Done in ${D.moves} move${D.moves === 1 ? '' : 's'}.`); return true; }
   if (c.in_draw() || c.in_stalemate()) { drillEnd(g === 'draw', g === 'draw' ? 'Draw! You held it.' : c.in_stalemate() ? 'Stalemate: the win is gone' : 'It’s a draw', g === 'draw' ? '' : 'Try again and leave the king a square.'); return true; }
@@ -3872,9 +4021,17 @@ async function drillMove(m) {
   D.busy = false;
   const line = r && !r.cancelled && r.lines && r.lines[0];
   if (!line || !line.pv || !line.pv[0]) { D.msg = { cls: 'bad', text: 'Stockfish could not answer.', sub: 'Endgame drills need Stockfish. Tap Restart to try again.' }; pxDraw(); return; }
-  const g = D.d.goal, eng = D.d.side === 'w' ? 'b' : 'w', wp = E.winPct(line), engWin = eng === 'w' ? wp : 100 - wp;
-  if (g !== 'draw' && engWin > 40) { drillEnd(false, 'That lets the win slip', `After ${m.san} Stockfish can hold. Restart and try another way.`); return; }
-  if (g === 'draw' && engWin > 90) { drillEnd(false, 'That loses', `After ${m.san} Stockfish is winning. Restart and try another way.`); return; }
+  const g = D.d.goal, eng = D.d.side === 'w' ? 'b' : 'w', forEng = l => eng === 'w' ? E.winPct(l) : 100 - E.winPct(l), slip = w => g === 'draw' ? w > 90 : w > 40;
+  let engWin = forEng(line);
+  if (slip(engWin)) { // a quick look can misjudge a sacrifice: look deeper before calling it a mistake
+    D.busy = true; let r2 = null;
+    try { r2 = await E.analyse(c.fen(), { depth: E.state.slow ? 18 : 22 }); } catch (e) { r2 = null; }
+    if (!PX.on || PX.drill !== D || D.tok !== tok) return;
+    D.busy = false;
+    const l2 = r2 && !r2.cancelled && r2.lines && r2.lines[0]; if (l2) engWin = forEng(l2);
+  }
+  if (g !== 'draw' && slip(engWin)) { drillEnd(false, 'That lets the win slip', `After ${m.san} Stockfish can hold. Restart and try another way.`); return; }
+  if (g === 'draw' && slip(engWin)) { drillEnd(false, 'That loses', `After ${m.san} Stockfish is winning. Restart and try another way.`); return; }
   pxAuto(line.pv[0]);
   const c2 = new Chess(bd.curFen());
   if (c2.in_checkmate()) { drillEnd(false, 'You were checkmated'); return; }
@@ -3899,20 +4056,26 @@ function drillDraw(el) {
   const D = PX.drill, d = D.d;
   if (D.tut) return tutDraw(el);
   $('#pxTurn', el).innerHTML = `<i class="px-dot ${d.side}"></i><span>You play ${d.side === 'w' ? 'White' : 'Black'} · ${esc(goalText(d))}</span>`;
-  const msg = D.msg || { cls: 'wait', text: goalText(d), sub: d.desc + '. Stockfish defends with its best moves.' };
+  const msg = D.msg || { cls: 'wait', text: goalText(d), sub: `${d.desc}. Stockfish ${d.goal === 'draw' ? 'attacks' : 'defends'} with its best moves.` };
   $('#pxFb', el).innerHTML = `<div class="px-fb px-${msg.cls}"><b>${esc(msg.text)}</b>${msg.sub ? `<div class="mute small">${esc(msg.sub)}</div>` : ''}</div>`;
   const acts = $('#pxActs', el); acts.className = 'px-acts';
-  acts.innerHTML = D.over ? `<button class="btn" id="pxDrills">All drills</button><button class="btn" id="pxTut">Tutorial</button><button class="btn primary" id="pxDrillAgain">${D.ok ? 'Play again' : 'Try again'}</button>`
+  acts.innerHTML = D.over ? `<button class="btn" id="pxDrills">All drills</button><button class="btn" id="pxTut">Tutorial</button><button class="btn primary" id="${D.ok ? 'pxDrillNew' : 'pxDrillAgain'}">${D.ok ? 'New position' : 'Try again'}</button>`
     : `<button class="btn ghost" id="pxHint" ${D.busy ? 'disabled' : ''}>Hint</button><button class="btn" id="pxTut">Tutorial</button><button class="btn" id="pxDrillAgain">Restart</button>`;
   const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
-  on('pxHint', drillHint); on('pxDrillAgain', () => { pxStop(); drillStart(d); }); on('pxDrills', drillsSheet); on('pxTut', () => drillTut(d));
-  $('#pxRush', el).innerHTML = ''; $('#pxGoal', el).innerHTML = '';
+  on('pxHint', drillHint); on('pxDrillAgain', () => { pxStop(); drillStart(d, D.fen); }); on('pxDrills', drillsSheet); on('pxTut', () => drillTut(d));
+  $('#pxRush', el).innerHTML = '';
+  $('#pxGoal', el).innerHTML = D.over && D.ok ? '' : '<button class="btn ghost" id="pxDrillNew" style="width:100%">New position</button>';
+  on('pxDrillNew', () => { pxStop(); drillStart(d, drillPick(d)); });
 }
+let drillGrp = -1; // the group you last played from stays open
 function drillsSheet() {
-  const x = pxS();
-  openSheet(`<h3>Endgame drills</h3><p class="mute small">Play these positions out against Stockfish until you reach the goal. Every strong player knows them by heart.</p>
-    <div class="px-ths">${DRILLS.map(d => { const r = x.drills[d.id]; return `<button class="px-th" data-dr="${d.id}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(d.fen)}</span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small><small class="px-goaltag">${esc(goalText(d))}</small></span>${r ? `<span class="px-done" aria-label="Completed">${icon('check')}<small>${r.best} move${r.best === 1 ? '' : 's'}</small></span>` : ''}</button>`; }).join('')}</div>`, s => {
-    $$('[data-dr]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('drill', { d: DRILLS.find(d => d.id === b.dataset.dr) }); });
+  const x = pxS(), G = DRILL_GROUPS.map(([t, ids]) => [t, ids.split(' ').map(id => DRILLS.find(d => d.id === id))]);
+  if (drillGrp < 0) drillGrp = Math.max(0, G.findIndex(([, ds]) => ds.some(d => !x.drills[d.id])));
+  const row = d => { const r = x.drills[d.id], n = r && (r.n || 1); return `<button class="px-th" data-dr="${d.id}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(d.fen)}</span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small><small class="px-goaltag">${esc(goalText(d))}</small></span>${r ? `<span class="px-done" aria-label="Done ${n} time${n === 1 ? '' : 's'}">${icon('check')}<small>${n}×</small></span>` : ''}</button>`; };
+  openSheet(`<h3>Endgame drills</h3><p class="mute small">Play these out against Stockfish until you reach the goal. Once you’ve done a drill, each replay starts from a new position.</p>
+    ${G.map(([t, ds], i) => `<details class="op-ch dr-g" data-g="${i}" ${i === drillGrp ? 'open' : ''}><summary><span class="grow"><b>${t}</b></span><span class="op-cnt">${ds.filter(d => x.drills[d.id]).length}/${ds.length}</span>${icon('chev')}</summary>${ds.map(row).join('')}</details>`).join('')}`, s => {
+    $$('[data-dr]', s).forEach(b => b.onclick = () => { drillGrp = +b.closest('[data-g]').dataset.g; closeSheet(); pxOpen('drill', { d: DRILLS.find(d => d.id === b.dataset.dr) }); });
+    const o = $('.dr-g[open]', s); if (o && drillGrp > 0) o.scrollIntoView({ block: 'nearest' });
   });
 }
 
@@ -5109,6 +5272,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

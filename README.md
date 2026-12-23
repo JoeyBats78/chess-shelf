@@ -51,7 +51,7 @@ Ways to train:
 - **Themes**: forks, pins, mates, endgames, openings and more, with your solve rate per theme.
 - **Mate trainer**: mate in 1 to 4, or the mate ladder (three of each, shortest first).
 - **Weak spots**: a rated mix of your three weakest themes.
-- **Endgame drills**: queen and rook mates, two bishops, king and pawn, the opposition, Lucena and Philidor, played out against Stockfish until you win, promote or hold the draw. Hint shows Stockfish's move. Tutorial plays the method out move by move with notes (`DRILL_TUT` in app.js; lines checked with Stockfish), by itself or step by step.
+- **Endgame drills**: 16 drills in four groups (checkmates, pawn endings, queen against pawn, rook endings), played out against Stockfish until you win, promote, stop the pawn or hold the draw. The first time you get the textbook position; replays pick from about 12 others per drill (`DRILL_POS`), sometimes mirrored. Hint shows Stockfish's move. Tutorial plays the method out move by move with notes (`DRILL_TUT` in app.js; lines checked with Stockfish), by itself or step by step.
 
 Your puzzles:
 - **Saved from your books**: on the analysis board or the reader's board, tap Save as puzzle. The answer is the next moves played, or Stockfish's line; Stockfish also accepts other moves that are just as good.
