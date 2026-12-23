@@ -3335,6 +3335,93 @@ const DRILLS = [
   { id: 'phi', name: 'Philidor defence', desc: 'Hold a rook endgame a pawn down', fen: '4k3/7R/8/3KP3/8/8/8/r7 b - - 0 1', goal: 'draw', side: 'b' },
   { id: 'kbbk', name: 'Two bishops checkmate', desc: 'Drive the king to a corner with both bishops', fen: '8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1', goal: 'win', side: 'w' }
 ];
+// step-by-step tutorials: the line, and what each move is for (by move index). Every line was checked with Stockfish
+const DRILL_TUT = {
+  kqk: { intro: "The plan: box the king in with the queen, shrink the box, bring your own king, then mate. Watch out for stalemate.",
+    moves: "Qd7 Kf6 Kf2 Ke5 Kf3 Kf6 Kf4 Kg6 Qe7 Kh6 Kf5 Kh5 Qg5#",
+    notes: { 0: "Qd7 builds a box: the black king can’t cross the d-file or the 7th rank.",
+      1: "Black stays inside the box.",
+      2: "The queen can’t mate alone. Bring your king.",
+      4: "Keep walking the king up. The queen holds the box shut.",
+      6: "Your king takes away the 5th rank.",
+      8: "Qe7 shrinks the box: f6 and the whole 7th rank are covered. The king is pushed to the h-file.",
+      10: "Kf5 takes g5 and g6. Black still has a move (h5), so it’s not stalemate.",
+      12: "The queen, guarded by your king, gives checkmate." } },
+  krk: { intro: "The plan: the rook cuts the king off, your king walks up, and whenever the kings face each other the rook checks to push the king back one row.",
+    moves: "Rd1 Kf4 Ke2 Ke4 Rd2 Kf4 Rd4+ Kf5 Kf3 Ke5 Ke3 Kf5 Re4 Kg5 Re5+ Kg6 Kf4 Kf6 Re4 Kg6 Re6+ Kg7 Kf5 Kf7 Re1 Kg7 Re7+ Kf8 Kf6 Kg8 Kg6 Kf8 Re4 Kg8 Re8#",
+    notes: { 0: "Rd1 cuts the king off: it can’t cross the d-file.",
+      2: "Bring your king up next to the rook.",
+      4: "A waiting move. The rook stays on the d-file and Black has to give ground.",
+      6: "Check along the 4th rank. Black steps back to the 5th.",
+      8: "Your king follows.",
+      10: "Ke3 guards the rook that Black just attacked.",
+      12: "Re4 cuts the king off from the e-file as well. The box keeps shrinking.",
+      14: "Check along the 5th rank. Black steps back to the 6th.",
+      16: "King up again, so it can support the next check.",
+      18: "A waiting move on the e-file. Black has to step back.",
+      20: "Check along the 6th rank. Black goes back to the 7th.",
+      24: "The rook swings to the far end of the e-file. The file stays closed, and Black has to move.",
+      26: "Check: the king is on the back rank now.",
+      28: "Kf6 guards the rook and closes in.",
+      30: "Kg6 faces the black king from below.",
+      32: "The rook steps away but keeps the e-file shut. Black’s only move is back to g8…",
+      34: "…and the rook checks along the back rank. Checkmate." } },
+  kpk: { intro: "With your king on the 6th rank in front of the pawn, you win whoever is to move (rook pawns are the exception). The king leads, the pawn follows.",
+    moves: "Kd6 Kd8 e6 Ke8 e7 Kf7 Kd7 Kf6 e8=Q",
+    notes: { 0: "Step beside the pawn’s path: Kd6 controls d7 and e7.",
+      1: "Black takes the opposition, but it’s too late.",
+      2: "Now the pawn can go: e6.",
+      4: "e7. The pawn covers d8 and your king covers d7, so Black has one move left.",
+      5: "The black king has to step aside.",
+      6: "Kd7 covers e8, so nothing can stop the pawn.",
+      8: "Promoted, and the new queen is safe." } },
+  opp: { intro: "Keep your king in front of the pawn. When White’s king comes up, face it with one square between (the opposition). Near the edge, retreat straight back.",
+    moves: "Ke7 Kd5 Kd7 e6+ Ke7 Ke5 Ke8 Kd6 Kd8 e7+ Ke8 Ke6",
+    notes: { 0: "Ke7: block the pawn’s path with your king.",
+      2: "Kd7! Take the opposition: kings face each other with one square between.",
+      4: "After the check, step straight back in front of the pawn.",
+      6: "Ke8! Go straight back, so you can answer Kd6 or Kf6 with the opposition.",
+      8: "Kd8: opposition again.",
+      10: "Ke8. White can only give stalemate or give up the pawn.",
+      11: "Stalemate. You held the draw." } },
+  luc: { intro: "The Lucena position: your king is stuck in front of its pawn. Push the black king away, then build a bridge with your rook to shield your king from checks.",
+    moves: "Rd1+ Ke7 Rd4 Ra1 Kc7 Rc1+ Kb6 Rb1+ Kc6 Rc1+ Kb5 Rb1+ Rb4 Rc1 b8=Q",
+    notes: { 0: "Check first, to push the black king one more file away.",
+      2: "Rd4! The rook goes to the 4th rank to build the bridge.",
+      4: "Now the king comes out from in front of the pawn.",
+      6: "Step out of check, but stay next to the pawn.",
+      8: "Keep the king near the pawn.",
+      10: "One more step…",
+      12: "Rb4: the bridge. The rook blocks the checks.",
+      14: "The pawn promotes." } },
+  phi: { intro: "The Philidor defence: keep your rook on your 3rd rank (the 6th) so White’s king can’t come forward. Once the pawn advances, go behind and check from far away.",
+    moves: "Ra6 e6 Ra1 Kd6 Rd1+ Kc6 Rc1+ Kd6 Rd1+ Ke5 Re1+ Kd6 Rd1+",
+    notes: { 0: "Ra6! The rook guards the 6th rank, so White’s king can’t move up.",
+      1: "White pushes the pawn to make progress…",
+      2: "…and now the pawn takes the king’s shelter away. Go behind: Ra1!",
+      4: "Check from behind. The king has no shelter.",
+      6: "Keep checking from far away.",
+      8: "White can’t escape the checks and can’t make progress.",
+      10: "Still checking from behind. If the king goes to e5, check on the e-file.",
+      12: "A draw: White can’t get away from the checks." } },
+  kbbk: { intro: "The bishops work side by side like a wall, your king helps, and the black king is driven to a corner. Mate comes in the corner.",
+    moves: "Bb2+ Kd5 Kf2 Kd6 Bc3 Kd5 Ke3 Kd6 Ke4 Ke6 Bb4 Kf6 Bb5 Kg6 Bd7 Kf6 Kf4 Kg6 Ke5 Kg5 Be7+ Kg6 Be8+ Kg7 Ba3 Kh8 Kf6 Kh7 Bb4 Kh6 Bf8+ Kh7 Kf7 Kh8 Bb5 Kh7 Bd3+ Kh8 Bg7#",
+    notes: { 0: "Start by taking squares away. The bishop on the long diagonal is a wall.",
+      2: "Bring your king: the bishops can’t do it alone.",
+      4: "A quiet move. The bishop keeps its long diagonal and Black has to give way.",
+      8: "Your king takes the centre squares away.",
+      10: "Bb4 covers d6 and e7: the king is nudged towards the kingside.",
+      12: "Bb5 covers d7 and e8. Together the bishops wall off the queenside.",
+      16: "Your king covers e5, f5 and g5. The net gets smaller.",
+      20: "Checks drive the king to the edge…",
+      22: "…and towards the corner.",
+      24: "A waiting move that keeps the diagonal. Mind stalemate: Black must always have a move.",
+      26: "Kf6 covers g7. Black can only shuffle around the corner.",
+      30: "Check: back to the corner squares.",
+      32: "Kf7 covers g6, g7 and g8. Now only the h-file is left.",
+      36: "Check from d3…",
+      38: "…and the other bishop, guarded by your king, gives checkmate." } }
+};
 const DRILL_HOLD = 15; // moves to survive in a defence drill
 const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'promote' ? 'Promote the pawn safely' : `Hold the draw for ${DRILL_HOLD} moves`;
 
@@ -3710,6 +3797,54 @@ function drillStart(d) {
   bd.intercept = m => drillMove(m);
   pxDraw();
 }
+// tutorial: the computer plays both sides and explains the method
+function drillTut(d) {
+  pxStop();
+  const bd = PX.board, t = DRILL_TUT[d.id], prev = PX.drill;
+  PX.mode = 'drill'; PX.p = null; PX.retry = false;
+  PX.drill = { d, moves: 0, over: false, ok: false, busy: false, msg: null, tok: (prev ? prev.tok : 0) + 1, tut: { i: 0, mv: t.moves.split(' '), t, play: false } };
+  bd.intercept = null; bd.setArrows([]);
+  bd.restore({ startFen: d.fen, moves: t.moves.split(' '), ply: 0, flipped: d.side === 'b' });
+  bd.intercept = () => {}; // you watch here; your moves come in the drill
+  pxDraw();
+}
+function tutNote(T) { for (let j = T.i - 1; j >= 0; j--) if (T.t.notes[j]) return { text: T.t.notes[j], now: j === T.i - 1 }; return { text: T.t.intro, now: true }; }
+function tutGo(i) {
+  const D = PX.drill, T = D && D.tut; if (!T || !PX.on) return;
+  const fwd = i === T.i + 1; T.i = Math.max(0, Math.min(T.mv.length, i));
+  PX.board.go(T.i, fwd);
+  if (fwd) { const m = T.mv[T.i - 1]; Sound.play(m.includes('#') ? 'mate' : m.includes('+') ? 'check' : m.includes('=') ? 'promote' : m.includes('x') ? 'capture' : 'move'); }
+  if (T.i >= T.mv.length) T.play = false;
+  pxDraw();
+}
+function tutPlay(on) {
+  const D = PX.drill, T = D && D.tut; if (!T) return;
+  pxClear(); T.play = on;
+  if (on && T.i >= T.mv.length) { T.i = 0; PX.board.go(0); }
+  const next = () => { // longer notes stay up longer
+    const n = tutNote(T), wait = T.i === 0 ? 3200 : n.now ? Math.min(5200, 1500 + n.text.length * 32) : 1100;
+    pxLater(() => { if (PX.drill !== D || !T.play) return; tutGo(T.i + 1); if (T.play) next(); }, wait);
+  };
+  if (on) next();
+  pxDraw();
+}
+function tutDraw(el) {
+  const D = PX.drill, T = D.tut, d = D.d, n = T.mv.length, end = T.i >= n, note = tutNote(T);
+  const f = d.fen.split(' '), base = f[1] === 'b' ? 1 : 0, ply = base + T.i - 1;
+  const mv = T.i ? `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}${T.mv[T.i - 1]}` : 'The idea';
+  $('#pxTurn', el).innerHTML = `<i class="px-dot ${d.side}"></i><span>Tutorial · ${esc(goalText(d))}</span>`;
+  $('#pxFb', el).innerHTML = `<div class="px-fb px-${end ? 'ok' : 'wait'}"><span class="px-delta mute">${T.i}/${n}</span><b>${esc(mv)}</b><div class="tut-note${note.now ? '' : ' mute'}">${esc(note.text)}</div></div>`;
+  const acts = $('#pxActs', el); acts.className = 'px-acts';
+  acts.innerHTML = `<button class="btn" id="tutBack" ${T.i ? '' : 'disabled'}>Back</button><button class="btn" id="tutPlay">${T.play ? 'Pause' : end ? 'Replay' : 'Play'}</button>`
+    + (end ? '<button class="btn primary" id="tutTry">Try it</button>' : '<button class="btn primary" id="tutNext">Next</button>');
+  $('#pxGoal', el).innerHTML = end ? '' : '<button class="btn ghost" id="tutTry" style="width:100%">Skip to the drill</button>';
+  const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
+  on('tutBack', () => { pxClear(); T.play = false; tutGo(T.i - 1); });
+  on('tutNext', () => { pxClear(); T.play = false; tutGo(T.i + 1); });
+  on('tutPlay', () => tutPlay(!T.play));
+  on('tutTry', () => { pxStop(); drillStart(d); });
+  $('#pxRush', el).innerHTML = '';
+}
 function drillEnd(ok, text, sub) {
   const D = PX.drill; D.over = true; D.ok = ok; D.busy = false; PX.board.intercept = null; PX.board.setArrows([]);
   D.msg = { cls: ok ? 'ok' : 'bad', text, sub };
@@ -3762,14 +3897,15 @@ async function drillHint() {
 }
 function drillDraw(el) {
   const D = PX.drill, d = D.d;
+  if (D.tut) return tutDraw(el);
   $('#pxTurn', el).innerHTML = `<i class="px-dot ${d.side}"></i><span>You play ${d.side === 'w' ? 'White' : 'Black'} · ${esc(goalText(d))}</span>`;
   const msg = D.msg || { cls: 'wait', text: goalText(d), sub: d.desc + '. Stockfish defends with its best moves.' };
   $('#pxFb', el).innerHTML = `<div class="px-fb px-${msg.cls}"><b>${esc(msg.text)}</b>${msg.sub ? `<div class="mute small">${esc(msg.sub)}</div>` : ''}</div>`;
   const acts = $('#pxActs', el); acts.className = 'px-acts';
-  acts.innerHTML = D.over ? `<button class="btn" id="pxDrills">All drills</button><button class="btn primary" id="pxDrillAgain">${D.ok ? 'Play again' : 'Try again'}</button>`
-    : `<button class="btn ghost" id="pxHint" ${D.busy ? 'disabled' : ''}>Hint</button><button class="btn" id="pxDrillAgain">Restart</button>`;
+  acts.innerHTML = D.over ? `<button class="btn" id="pxDrills">All drills</button><button class="btn" id="pxTut">Tutorial</button><button class="btn primary" id="pxDrillAgain">${D.ok ? 'Play again' : 'Try again'}</button>`
+    : `<button class="btn ghost" id="pxHint" ${D.busy ? 'disabled' : ''}>Hint</button><button class="btn" id="pxTut">Tutorial</button><button class="btn" id="pxDrillAgain">Restart</button>`;
   const on = (id, fn) => { const b = $('#' + id, el); if (b) b.onclick = fn; };
-  on('pxHint', drillHint); on('pxDrillAgain', () => { pxStop(); drillStart(d); }); on('pxDrills', drillsSheet);
+  on('pxHint', drillHint); on('pxDrillAgain', () => { pxStop(); drillStart(d); }); on('pxDrills', drillsSheet); on('pxTut', () => drillTut(d));
   $('#pxRush', el).innerHTML = ''; $('#pxGoal', el).innerHTML = '';
 }
 function drillsSheet() {
