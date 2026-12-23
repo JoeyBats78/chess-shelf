@@ -1,0 +1,11 @@
+{
+  "name": "midnight-tournament",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "games": "node tools/check-games.mjs",
+    "bake": "node tools/bake-gi.mjs",
+    "build": "esbuild src/main.js --bundle --minify --format=esm --loader:.glsl=text --outfile=scene.js"
+  },
+  "devDependencies": { "chess.js": "1.4.0", "esbuild": "^0.25.0", "three": "0.188.0" }
+}

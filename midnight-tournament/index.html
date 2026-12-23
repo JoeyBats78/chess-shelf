@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<title>The Midnight Tournament</title>
+<meta name="description" content="A lamplit chess hall in a snowbound alpine palace, near midnight.">
+<style>
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; overscroll-behavior: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #c:active { cursor: grabbing; }
+  #veil { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #05070d; color: #cfa766; font: italic 400 clamp(20px, 3.2vw, 34px)/1.4 Georgia, "Times New Roman", serif; letter-spacing: .04em; transition: opacity 3.2s ease 0.2s; }
+  #veil p { margin: 0; animation: breathe 4s ease-in-out infinite; }
+  #veil.off { opacity: 0; pointer-events: none; }
+  #veil.err p { animation: none; padding: 0 24px; }
+  #hint { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 40px); text-align: center; color: #efdcb8; font: italic 400 15px/1.5 Georgia, "Times New Roman", serif; letter-spacing: .03em; text-shadow: 0 1px 10px #000, 0 0 3px #000; opacity: 0; transition: opacity 1.8s ease; pointer-events: none; }
+  #hint.on { opacity: .9; }
+  .touch { display: none; } @media (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } }
+  @keyframes breathe { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { #veil p { animation: none; } #veil, #hint { transition-duration: .3s; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A lamplit chess tournament hall at night, with snow, mountains and northern lights outside its windows"></canvas>
+<div id="hint"><span class="mouse">Drag to look, W A S D to walk, click a seat to sit</span><span class="touch">Drag right to look, left to walk, tap a seat to sit</span></div>
+<div id="veil" role="status"><p>The Midnight Tournament</p></div>
+<noscript>This scene needs JavaScript.</noscript>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
