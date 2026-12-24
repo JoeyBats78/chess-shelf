@@ -33,7 +33,7 @@ const KEY = 'chatterbox-v1';
 const MASCOTS = ['🦊', '🐸', '🐼', '🦁', '🐙', '🦄', '🐵', '🐯', '🐷', '🐧', '🦖', '🐨', '👽', '🤖', '👻', '🐲'];
 const COLORS = ['#ff4f5e', '#1f9ae0', '#17a673', '#9b5de5', '#ff8a1f', '#e0479e'];
 const NAMES = ['Funky Foxes', 'Disco Frogs', 'Pizza Pandas', 'Loud Lions', 'Wiggly Octopuses', 'Sparkle Unicorns'];
-const S = { game: 'bowling', decks: ['r:i'], off: [], tab: 'sounds', level: 'word', silly: true, grade: 0, count: 2, length: 'medium', pranks: 'wild', speed: 'normal', sound: true, sets: [],
+const S = { virtual: true, game: 'bowling', decks: ['r:i'], off: [], tab: 'sounds', level: 'word', silly: true, grade: 0, count: 2, length: 'medium', pranks: 'wild', speed: 'normal', sound: true, sets: [],
   teams: NAMES.map((n, i) => ({ name: n, pic: MASCOTS[i] })) };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -101,7 +101,7 @@ function speak(t) { try { speechSynthesis.cancel(); const u = new SpeechSynthesi
 /* ---------- confetti and toasts ---------- */
 let bits = [], confRun = false;
 function confetti(n = 90) {
-  if (calm) return; const c = $('confetti'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  if (calm) return; if (S.virtual) n = Math.ceil(n * .4); /* fast motion smears on video calls */ const c = $('confetti'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
   for (let i = 0; i < n; i++) bits.push({ x: rnd(0, c.width), y: rnd(-c.height * .5, 0), vx: rnd(-60, 60), vy: rnd(180, 420), r: rnd(5, 11), a: rnd(0, 6), c: pick([...COLORS, '#ffc91f']) });
   if (confRun) return; confRun = true; let last = performance.now();
   (function f(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; x.clearRect(0, 0, c.width, c.height);
@@ -163,8 +163,12 @@ const opt = (name, key, list) => `<div class="opt" role="group" aria-label="${na
 function renderTeams() {
   $('teamCount').innerHTML = [1, 2, 3, 4, 5, 6].map(n => btn(S.count === n, `data-count="${n}"`, n === 1 ? '1 player' : n + ' teams')).join('');
   $('teamList').innerHTML = S.teams.slice(0, S.count).map((t, i) => `<div class="team" style="--c:${teamColor(i)}"><button class="face" data-maker="${i}" aria-label="Change the character for ${esc(t.name)}">${one(teamPic(i))}</button><div><label for="tn${i}">${S.count === 1 ? 'Player' : 'Team ' + (i + 1)} name</label><input id="tn${i}" data-name="${i}" maxlength="24" autocomplete="off" value="${esc(t.name)}"><button class="btn small" data-maker="${i}">Customize character</button></div></div>`).join('');
-  $('settings').innerHTML = opt('Game length', 'length', [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']]) + opt('Power-ups', 'pranks', [['wild', 'Wild: can lose points'], ['nice', 'Nice ones only'], ['off', 'Off']]) + opt('Aiming speed', 'speed', [['chill', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
+  $('settings').innerHTML = opt('Game length', 'length', [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']]) + opt('Power-ups', 'pranks', [['wild', 'Wild: can lose points'], ['nice', 'Nice ones only'], ['off', 'Off']]) + (S.virtual ? '' : opt('Aiming speed', 'speed', [['chill', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]));
   renderStart();
+}
+function renderMode() {
+  $('mode').innerHTML = [[true, 'Virtual', 'Students call it out, you click'], [false, 'In person', 'Students tap and aim']].map(([v, n, d]) => `<button class="modebtn" aria-pressed="${S.virtual === v}" data-mode="${v}"><b>${n}</b><small>${d}</small></button>`).join('');
+  $('modeTip').hidden = !S.virtual;
 }
 function renderStart() {
   const n = pile().length, g = GAMES.find(g => g.id === S.game), ds = S.decks.map(d => DECKS[d]?.name).filter(Boolean);
@@ -179,7 +183,8 @@ function homeEvents() {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset; let done = true;
     // redrawing replaces the button, so remember it and give the focus back
     const key = Object.keys(d)[0], sel = key && `[data-${key}="${CSS.escape(d[key])}"]${d.v ? `[data-v='${d.v}']` : ''}`, host = b.parentElement.closest('[id]')?.id;
-    if (d.random) { S.game = pick(GAMES.filter(g => g.id !== S.game)).id; renderGames(); renderStart(); }
+    if (d.mode) { S.virtual = d.mode === 'true'; save(); renderMode(); renderTeams(); }
+    else if (d.random) { S.game = pick(GAMES.filter(g => g.id !== S.game)).id; renderGames(); renderStart(); }
     else if (d.game) { S.game = d.game; renderGames(); renderStart(); }
     else if (d.tab) { S.tab = d.tab; $('search').value = ''; renderLibrary(); save(); }
     else if (d.deck) { toggleDeck(d.deck); refresh(); }
@@ -222,6 +227,8 @@ function editScore(i) {
   $('dMake').onclick = () => { closeDlg(); openMaker(i); };
   dlg.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { E.add(t, +b.dataset.n); $('sNow').textContent = t.score; }); $('dNo').onclick = closeDlg;
 }
+// Teacher keys: O = OK, N = save for later, H = hear, A = answer, 1-3 = mystery box or team
+addEventListener('keydown', e => { if (over.hidden || !dlg.hidden || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const k = e.key.toLowerCase(), act = { o: 'ok', n: 'work', h: 'hear', a: 'answer' }[k]; const b = act ? over.querySelector(`[data-act="${act}"]`) : /^[1-6]$/.test(k) ? over.querySelectorAll('.gift[data-n],.pickteam')[k - 1] : null; if (b) { e.preventDefault(); b.click(); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) closeDlg(); });
 
 /* ---------- practice card ---------- */
@@ -287,12 +294,12 @@ function mystery(t, p = choosePower(), closed = true) {
     over.hidden = false; const me = E;
     const open = () => { sfx.big();
       const rivals = p.choose ? others(t) : [];
-      over.innerHTML = `<div class="box power" role="dialog" aria-modal="true" style="--c:${t.color}"><div class="burst">${one(p.pic, 'pop')}</div><h2>${p.name}</h2><p>${p.say}</p><div class="row center">${rivals.length ? rivals.map((r, i) => `<button class="btn pickteam" style="--c:${r.color}" data-v="${i}">${one(r.pic)} ${esc(r.name)}</button>`).join('') : '<button class="btn hot big" data-ok>OK!</button>'}</div></div>`;
+      over.innerHTML = `<div class="box power" role="dialog" aria-modal="true" style="--c:${t.color}"><div class="burst">${one(p.pic, 'pop')}</div><h2>${p.name}</h2><p>${p.say}</p><div class="row center">${rivals.length ? rivals.map((r, i) => `<button class="btn pickteam" style="--c:${r.color}" data-v="${i}">${S.virtual ? i + 1 + '. ' : ''}${one(r.pic)} ${esc(r.name)}</button>`).join('') : '<button class="btn hot big" data-ok>OK!</button>'}</div></div>`;
       over.querySelector('button').focus({ preventScroll: true });
       over.onclick = e => { const b = e.target.closest('button'); if (!b || me !== E) return; closeOver(); p.do(t, rivals[b.dataset.v]); renderScores(); setTimeout(res, 500); };
     };
     if (!closed) return open();
-    sfx.drum(); over.innerHTML = `<div class="box power" role="dialog" aria-modal="true" style="--c:${t.color}"><h2>Mystery box!</h2><button class="gift" aria-label="Open the mystery box">${one('🎁')}</button><p>${esc(t.name)}, tap to open it</p></div>`;
+    sfx.drum(); over.innerHTML = `<div class="box power" role="dialog" aria-modal="true" style="--c:${t.color}"><h2>Mystery box!</h2>${S.virtual ? `<div class="gifts">${[1, 2, 3].map(n => `<button class="gift" data-n="${n}" aria-label="Open box ${n}">${one('🎁')}<b>${n}</b></button>`).join('')}</div><p>${esc(t.name)}, say a number to open a box</p>` : `<button class="gift" aria-label="Open the mystery box">${one('🎁')}</button><p>${esc(t.name)}, tap to open it</p>`}</div>`;
     over.querySelector('button').focus({ preventScroll: true }); over.onclick = e => { if (e.target.closest('button')) open(); };
   });
 }
@@ -319,7 +326,7 @@ function nextCard() { if (!E.cards.length) { E.cards = shuffle(pile()); if (E.ca
 function askCard(t) {
   return new Promise(res => { const me = E; let c;
     const show = () => { c = nextCard(); const last = E.game.rounds ? `Round ${E.round} of ${E.game.rounds}` : `Round ${E.round}`;
-      over.innerHTML = cardHTML(c, `<div class="card-head" style="--c:${t.color}">${one(t.pic)}<b>${esc(t.name)}, you’re up!</b><small>${last}</small></div>`, { extra: '<button class="btn plain small" data-act="skip">Different card</button>', main: '<button class="btn" data-act="work">Needs more practice</button><button class="btn hot big" data-act="ok">OK, take your turn!</button>' });
+      over.innerHTML = cardHTML(c, `<div class="card-head" style="--c:${t.color}">${one(t.pic)}<b>${esc(t.name)}, you’re up!</b><small>${last}</small></div>`, { extra: '<button class="btn plain small" data-act="skip">Different card</button>', main: `<button class="btn${S.virtual ? ' plain' : ''}" data-act="work">${S.virtual ? 'Save card for later' : 'Needs more practice'}</button><button class="btn hot big" data-act="ok">OK, take your turn!</button>` });
       wireCard(c, a => { if (me !== E) return; if (a === 'skip') return show(); t.said++; if (a === 'ok') t.ok++; else t.work.push(label(c)); closeOver(); sfx.good(); res(); }); };
     show(); });
 }
@@ -343,10 +350,10 @@ function endGame() {
   const rank = [...e.teams].sort((a, b) => b.score - a.score), top = rank[0].score, win = rank.filter(t => t.score === top), aw = shuffle(AWARDS), coop = e.game.coop;
   const title = coop ? (e.game.over() ? 'You beat the monster!' : 'The monster is getting tired!') : e.teams.length === 1 ? `${top} points! Amazing!` : win.length > 1 ? 'It’s a tie!' : `Winner: ${win[0].name}!`;
   over.hidden = false; over.innerHTML = `<div class="box end" role="dialog" aria-modal="true"><h2>${esc(title)}</h2><div class="podium">${rank.map((t, i) => { const p = coop ? 1 : rank.findIndex(r => r.score === t.score) + 1; return `<div class="p${Math.min(p, 4)}" style="--c:${t.color}">${one(t.pic)}<b>${esc(t.name)}</b><span class="step">${t.score}</span><small>${one(aw[i][0])} ${aw[i][1]}</small></div>`; }).join('')}</div>
-    <h3>Practice notes</h3><div class="scroll"><table><thead><tr><th>Team</th><th>Cards</th><th>OK</th><th>Needs more practice</th></tr></thead><tbody>${e.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.said}</td><td>${t.ok}</td><td>${esc([...new Set(t.work)].join(', ')) || 'None marked'}</td></tr>`).join('')}</tbody></table></div>
+    <h3>Practice notes</h3>${S.virtual ? '<button class="btn plain" data-a="notes">Show notes (students may see your screen)</button>' : ''}<div class="scroll"${S.virtual ? ' hidden' : ''}><table><thead><tr><th>Team</th><th>Cards</th><th>OK</th><th>Needs more practice</th></tr></thead><tbody>${e.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.said}</td><td>${t.ok}</td><td>${esc([...new Set(t.work)].join(', ')) || 'None marked'}</td></tr>`).join('')}</tbody></table></div>
     <div class="row center"><button class="btn plain" data-a="copy">Copy notes</button><button class="btn" data-a="home">New game</button><button class="btn hot big" data-a="again">Play again</button></div></div>`;
   over.querySelector('[data-a=again]').focus({ preventScroll: true }); sfx.big(); confetti(200);
-  over.onclick = ev => { const a = ev.target.closest('button')?.dataset.a; if (a === 'again') { closeOver(); startGame(); } else if (a === 'home') { closeOver(); goHome(); }
+  over.onclick = ev => { const a = ev.target.closest('button')?.dataset.a; if (a === 'notes') { over.querySelector('.scroll').hidden = false; ev.target.closest('button').remove(); } else if (a === 'again') { closeOver(); startGame(); } else if (a === 'home') { closeOver(); goHome(); }
     else if (a === 'copy') { const s = `Practiced: ${S.decks.map(d => DECKS[d]?.name).filter(Boolean).join(', ')}\n` + e.teams.map(t => `${t.name}: ${t.ok} of ${t.said} cards OK. Needs more practice: ${[...new Set(t.work)].join(', ') || 'none marked'}`).join('\n');
       Promise.resolve().then(() => navigator.clipboard.writeText(s)).then(() => toast('Copied'), () => toast('Copying isn’t allowed here. Select the table instead.', 2500)); } };
 }
@@ -356,5 +363,5 @@ function boot() {
   initChars(); buildDecks(); S.decks = S.decks.filter(d => DECKS[d]); if (!GAMES.some(g => g.id === S.game)) S.game = GAMES[0].id;
   $('crowd').innerHTML = ['🦁', '🐸', '🦊', '🐼', '🦄'].map(c => one(c)).join('');
   new ResizeObserver(([e]) => document.documentElement.style.setProperty('--tb', e.borderBoxSize[0].blockSize + 'px')).observe(document.querySelector('.topbar'));
-  renderGames(); renderLibrary(); renderTeams(); renderPile(); homeEvents();
+  renderMode(); renderGames(); renderLibrary(); renderTeams(); renderPile(); homeEvents();
 }

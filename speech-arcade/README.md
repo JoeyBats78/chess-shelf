@@ -2,6 +2,8 @@
 
 Speech and language practice games for grades 1 to 7, for 1 to 6 teams on one screen. A separate app from Chess Shelf.
 
+Two ways to play: **Virtual** (students call out a number, the teacher clicks; nothing is timed) and **In person** (students tap and aim). In `games.js`, `S.virtual` picks the branch and `st.choose` draws the numbered choices.
+
 Each turn: a practice card pops up, the student says it, you press OK, and the team takes its turn in the game.
 
 - `cards.js`: the card library. Add words or questions here; the format is explained at the top.

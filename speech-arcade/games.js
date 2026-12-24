@@ -21,12 +21,17 @@ function stage(board, draw) {
     draw(x, dt, st);
     st.puffs = st.puffs.filter(p => (p.l -= dt) > 0); for (const p of st.puffs) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; x.globalAlpha = clamp(p.l * 2, 0, 1); oval(x, p.x, p.y, p.r, p.r, p.c); } x.globalAlpha = 1;
     st.pops = st.pops.filter(p => (p.l -= dt) > 0); for (const p of st.pops) { p.y -= 40 * dt; x.globalAlpha = clamp(p.l * 3, 0, 1); say(x, p.t, p.x, p.y, p.s, p.c); } x.globalAlpha = 1;
+    if (st.opts) st.opts.forEach((o, i) => { const b = calm ? 0 : Math.sin(st.t * 4 + i) * 4, y = o.y + b, w = o.w || 0; if (o.to) { x.strokeStyle = '#fff'; x.lineWidth = 5; x.setLineDash([4, 12]); x.lineCap = 'round'; x.beginPath(); x.moveTo(o.x, y); x.lineTo(...o.to); x.stroke(); x.setLineDash([]); }
+      if (o.pic) { rr(x, o.x - 74, y - 40, 148, 138, 24, '#fff'); put(x, o.pic, o.x, y + 30, 66); } oval(x, o.x, y - (o.pic ? 40 : 0), 34, 34, '#2d1b4e'); oval(x, o.x, y - (o.pic ? 40 : 0), 29, 29, '#ffc91f'); say(x, i + 1, o.x, y - (o.pic ? 38 : -2), 38, '#2d1b4e', null); if (o.n) say(x, o.n, o.x, y + (o.pic ? 80 : 56), o.pic ? 23 : 30, o.pic ? '#2d1b4e' : '#fff', o.pic ? null : '#2d1b4e'); });
     x.restore(); if (st.hint) { x.font = '30px "Lilita One", sans-serif'; const w = x.measureText(st.hint).width + 50; rr(x, W / 2 - w / 2, 14, w, 48, 24, '#2d1b4e'); say(x, st.hint, W / 2, 39, 30, '#ffc91f', null); }
     requestAnimationFrame(f); });
   const hit = (px, py) => { if (!st.waiting || !over.hidden || !dlg.hidden) return; const w = st.waiting; if (w.test && !w.test(px, py)) return; st.waiting = null; w.res([px, py]); };
   c.addEventListener('pointerdown', e => { const r = c.getBoundingClientRect(); hit((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H); });
   st.key = e => { if ((e.key === ' ' || e.key === 'Enter') && over.hidden && dlg.hidden && !e.repeat && !e.target.closest?.('button,input')) { e.preventDefault(); if (st.waiting) hit(...(st.waiting.at?.() || [W / 2, H / 2])); } else if (st.waiting?.keys && over.hidden && dlg.hidden) st.waiting.keys(e); }; addEventListener('keydown', st.key);
   st.tap = (hint, o = {}) => new Promise(res => { st.hint = hint; c.focus({ preventScroll: true }); st.waiting = { ...o, res: v => { st.hint = ''; res(v); } }; });
+  // Virtual therapy: students say a number, the teacher clicks it or presses the key.
+  st.choose = (hint, opts) => new Promise(res => { st.opts = opts; const end = i => { st.waiting = null; st.hint = ''; st.opts = null; sfx.tap(); res(i); };
+    st.tap(hint, { at: () => [-999, -999], test: (a, b) => { const i = opts.findIndex(o => Math.abs(a - o.x) < (o.pic ? 78 : 60) && b > o.y - (o.pic ? 80 : 46) && b < o.y + (o.pic ? 104 : 76)); if (i >= 0) end(i); return false; }, keys: e => { if (opts[+e.key - 1]) end(+e.key - 1); } }); });
   st.run = (sec, fn) => new Promise(res => { const t0 = st.t; (function f() { if (!st.live) return; const p = clamp((st.t - t0) / sec, 0, 1); fn?.(p); p < 1 ? requestAnimationFrame(f) : res(); })(); });
   st.puff = (px, py, n, col, sp = 200, g = 500) => { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(sp * .3, sp); st.puffs.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - sp * .4, g, r: rnd(3, 9), l: rnd(.4, .9), c: Array.isArray(col) ? pick(col) : col }); } };
   st.pop = (t, px, py, s = 44, col = '#ffc91f') => st.pops.push({ t, x: clamp(px, t.length * s * .28, W - t.length * s * .28), y: py, s, c: col, l: 1.2 });
@@ -57,16 +62,17 @@ const GAMES = [
       if (this.aim) { const a = this.aim; x.strokeStyle = '#fff'; x.lineWidth = 7; x.setLineDash([16, 14]); x.lineDashOffset = -st.t * 60; x.beginPath(); const A = P(a.x, .4), B = P(clamp(a.x + a.a * 1, -1.2, 1.2), 11); x.moveTo(A[0], A[1]); if (a.show) x.lineTo(B[0], B[1]); x.stroke(); x.setLineDash([]); if (a.show) oval(x, B[0], B[1], 12, 8, '#ff4f5e'); }
       this.step(dt, st);
       const things = this.pins.filter(p => !p.gone).map(p => [p.d, () => this.drawPin(x, p)]);
-      if (this.ball) things.push([this.ball.d, () => { const bl = this.ball, [bx, by, s] = P(bl.x, Math.max(-.3, bl.d)), r = 66 * s; oval(x, bx, by + 4 * s, r * 1.05, r * .3, 'rgba(45,27,78,.35)'); oval(x, bx, by - r, r, r, E.cur.color); oval(x, bx - r * .35, by - r * 1.4, r * .28, r * .18, 'rgba(255,255,255,.6)'); const w = bl.d * 3; for (const [hx, hy] of [[0, -.2], [.25, .05], [-.2, .12]]) { const yy = Math.sin(w) * .5 + hy; if (Math.cos(w) > -.1) oval(x, bx + hx * r, by - r + yy * r, r * .1, r * .13, '#2d1b4e'); } }]);
+      if (this.ball) things.push([this.ball.d, () => { const bl = this.ball, [bx, by, s] = P(bl.x, Math.max(-.3, bl.d)), r = 66 * s; oval(x, bx, by + 4 * s, r * 1.05, r * .3, 'rgba(45,27,78,.35)'); if (bl.pic) return put(x, bl.pic, bx, by - r, r * 2.3, bl.d * 2); oval(x, bx, by - r, r, r, E.cur.color); oval(x, bx - r * .35, by - r * 1.4, r * .28, r * .18, 'rgba(255,255,255,.6)'); const w = bl.d * 3; for (const [hx, hy] of [[0, -.2], [.25, .05], [-.2, .12]]) { const yy = Math.sin(w) * .5 + hy; if (Math.cos(w) > -.1) oval(x, bx + hx * r, by - r + yy * r, r * .1, r * .13, '#2d1b4e'); } }]);
       things.sort((a, b2) => b2[0] - a[0]).forEach(t => t[1]());
     });
   },
+  BALLS: [{ pic: '🎳', n: 'Bowling ball', wob: .12 }, { pic: '🍉', n: 'Watermelon', wob: .34, big: .4 }, { pic: '🧀', n: 'Curvy cheese', wob: .16, curve: .5, big: .33 }],
   rack() { this.pins = []; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) this.pins.push({ x: (i - r / 2) * .46, d: 11 + r * .62, vx: 0, vd: 0, down: 0, rot: 0 }); },
   step(dt, st) {
     const b = this.ball; if (!b || !b.roll) return;
-    for (let n = 0; n < 4; n++) { const h = dt / 4; b.d += b.v * h; b.x += b.vx * h; if (Math.abs(b.x) > 1.02 && !b.gutter) { b.gutter = true; b.vx = 0; b.x = Math.sign(b.x) * 1.14; sfx.rim(); }
+    for (let n = 0; n < 4; n++) { const h = dt / 4; b.d += b.v * h; b.vx += (b.curve || 0) * h; b.x += b.vx * h; if (Math.abs(b.x) > 1.02 && !b.gutter) { b.gutter = true; b.vx = 0; b.x = Math.sign(b.x) * 1.14; sfx.rim(); }
       const hit = (p, nx, nd, pow) => { p.down = .001; const l = Math.hypot(nx, nd) || 1; p.vx = nx / l * pow + rnd(-.4, .4); p.vd = Math.abs(nd / l * pow) * .8 + rnd(.3, 1); p.spin = (p.vx > 0 ? 1 : -1) * rnd(4, 9); if (st.t - (this.lastHit || 0) > .05) { sfx.crash(); st.shake = 7; this.lastHit = st.t; } };
-      if (!b.gutter) for (const p of this.pins) if (!p.down && Math.hypot(p.x - b.x, (p.d - b.d) * .7) < .29) { hit(p, p.x - b.x, p.d - b.d, 4.2); b.vx -= (p.x - b.x) * .7; }
+      if (!b.gutter) for (const p of this.pins) if (!p.down && Math.hypot(p.x - b.x, (p.d - b.d) * .7) < (b.big || .29)) { hit(p, p.x - b.x, p.d - b.d, 4.2); b.vx -= (p.x - b.x) * .7; }
       for (const p of this.pins) if (p.down && p.down < .55) { p.x += p.vx * h; p.d += p.vd * h; p.vx *= 1 - 1.6 * h; for (const q of this.pins) if (!q.down && Math.hypot(q.x - p.x, (q.d - p.d) * .75) < .225) { hit(q, q.x - p.x, q.d - p.d, Math.hypot(p.vx, p.vd) * .8); p.vx *= .6; } } }
     for (const p of this.pins) if (p.down) { p.down += dt; p.rot = clamp(p.rot + (p.spin || 5) * dt, -1.6, 1.6); }
   },
@@ -74,12 +80,18 @@ const GAMES = [
     x.fillStyle = '#fff'; x.beginPath(); x.moveTo(-14, 0); x.bezierCurveTo(-32, -45, -16, -62, -11, -78); x.bezierCurveTo(-22, -112, 22, -112, 11, -78); x.bezierCurveTo(16, -62, 32, -45, 14, 0); x.closePath(); x.fill(); x.fillStyle = 'rgba(123,63,196,.18)'; x.beginPath(); x.moveTo(5, 0); x.bezierCurveTo(18, -45, 8, -62, 5, -100); x.bezierCurveTo(20, -104, 16, -86, 11, -78); x.bezierCurveTo(16, -62, 32, -45, 14, 0); x.fill();
     x.fillStyle = '#ff4f5e'; x.fillRect(-11, -76, 22, 5); x.fillRect(-13, -66, 26, 5); oval(x, -5, -90, 2.4, 3.4, '#2d1b4e'); oval(x, 5, -90, 2.4, 3.4, '#2d1b4e'); if (p.down) oval(x, 0, -82, 3, 3.6, '#2d1b4e'); x.restore(); },
   async turn(t, E) {
-    const st = this.st; this.rack(); let first = 0;
+    const st = this.st, P2 = this.P; this.rack(); let first = 0;
     for (let n = 0; n < 2; n++) {
       const b = this.ball = { x: 0, d: 0, v: 0, vx: 0 }, a = this.aim = { x: 0, a: 0, show: false }; let t0 = st.t, phase = 1;
       const mv = () => { if (!st.live || !phase) return; if (phase === 1) b.x = a.x = swing(st, t0, 3.4) * .8; else a.a = swing(st, t0, 2.6) * .95; requestAnimationFrame(mv); }; mv();
+      if (S.virtual) { phase = 0; a.x = 0; this.aim = null;
+        if (!n) this.kind = this.BALLS[await st.choose('Say a number: which ball?', this.BALLS.map((q, i) => ({ x: 300 + i * 200, y: 380, pic: q.pic, n: q.n })))];
+        const k = this.kind; b.pic = k.pic === '🎳' ? null : k.pic; b.big = k.big; const go = await st.choose(n ? 'Second ball! Say a number to aim' : 'Say a number: where do we aim?', [-.64, -.32, 0, .32, .64].map(v => { const q = P2(v, 7); return { x: q[0] + v * 160, y: q[1] + 26, to: P2(v, 10).slice(0, 2), v }; }));
+        a.a = (go - 2) * .32 + rnd(-k.wob, k.wob); b.curve = k.curve ? pick([-1, 1]) * k.curve : 0; a.a -= b.curve * .75;
+      } else {
       await st.tap(n ? 'Second ball! Tap to stop it' : 'Tap to stop the ball'); sfx.tap(); phase = 2; a.show = true; t0 = st.t;
-      await st.tap('Tap to aim'); phase = 0; this.aim = null; sfx.vroom(); b.roll = true; b.v = 9; b.vx = a.a * 9 / 11;
+      await st.tap('Tap to aim'); }
+      phase = 0; this.aim = null; sfx.vroom(); b.roll = true; b.v = 9; b.vx = a.a * 9 / 11;
       await st.run(2.7); const down = this.pins.filter(p => p.down).length, got = down - first;
       this.ball = null; this.pins.forEach(p => p.gone = !!p.down);
       if (b.gutter && !got) { st.pop('Gutter ball!', 500, 330); sfx.sad(); await st.run(.9); }
@@ -102,7 +114,7 @@ const GAMES = [
       x.fillStyle = grad(x, 412, 600, '#d98a4a', '#b9652f'); x.fillRect(0, 412, W, 188); x.strokeStyle = 'rgba(255,240,214,.8)'; x.lineWidth = 6; x.beginPath(); x.ellipse(850, 530, 320, 74, 0, Math.PI * .5, Math.PI * 1.5); x.stroke();
       // hoop
       rr(x, 905, 190, 18, 340, 6, '#5a3550'); poly(x, [[860, 212], [915, 230], [915, 250], [860, 236]], '#5a3550'); rr(x, 848, 96, 18, 160, 6, '#fff'); x.fillStyle = '#ff4f5e'; x.fillRect(848, 160, 8, 56);
-      this.SPOTS.forEach((s, i) => { const on = this.choosing || this.spot === s; oval(x, s.x, 540, 62, 18, on ? E.cur.color : 'rgba(255,240,214,.35)'); if (this.choosing) { const bob = Math.sin(st.t * 5 + i) * 6; rr(x, s.x - 66, 396 + bob, 132, 104, 18, '#fff'); say(x, s.n, s.x, 422 + bob, 28, E.cur.color, null); say(x, s.pts + ' pts', s.x, 466 + bob, 36, '#2d1b4e', null); } });
+      this.SPOTS.forEach((s, i) => { const on = this.choosing || this.spot === s; oval(x, s.x, 540, 62, 18, on ? E.cur.color : 'rgba(255,240,214,.35)'); if (this.choosing) { const bob = Math.sin(st.t * 5 + i) * 6; rr(x, s.x - 66, 396 + bob, 132, 104, 18, '#fff'); say(x, S.virtual ? `${3 - i}: ${s.n}` : s.n, s.x, 422 + bob, 28, E.cur.color, null); say(x, s.pts + ' pts', s.x, 466 + bob, 36, '#2d1b4e', null); } });
       const sx = this.spot ? this.spot.x : 60; if (!this.choosing) put(x, E.cur.pic, sx, 478 - (this.jump || 0), 124);
       this.meter(x, st);
       const front = () => { this.net = Math.max(0, this.net - dt * 2); const s = Math.sin(this.net * 12) * this.net * 12; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); for (let i = 0; i <= 5; i++) { const a = 772 + i * 15, c = 786 + i * 9.5 + s; x.moveTo(a, 236); x.lineTo(c, 300 + this.net * 12); } for (let j = 1; j < 4; j++) { x.moveTo(772 + j * 4 + s * j / 4, 236 + j * 17); x.lineTo(847 - j * 5 + s * j / 4, 236 + j * 17); } x.stroke(); x.strokeStyle = '#ff4f5e'; x.lineWidth = 9; x.beginPath(); x.ellipse(810, 236, 40, 9, 0, 0, Math.PI); x.stroke(); };
@@ -116,9 +128,11 @@ const GAMES = [
     for (let n = 0; n < 2; n++) {
       this.ball = null; this.choosing = true; let key = null;
       const near = px => this.SPOTS.reduce((a, s) => Math.abs(s.x - px) < Math.abs(a.x - px) ? s : a);
-      const [px] = await st.tap(n ? 'Shot 2! Where from?' : 'Where will you shoot from?', { at: () => [600, 450], test: (a, b) => b > 380 && a < 740, keys: e => { const s = this.SPOTS[+e.key - 1]; if (s) { const w = st.waiting; st.waiting = null; w.res([s.x, 0]); } } });
-      const s = this.spot = near(px); this.choosing = false; sfx.tap(); this.ball = { x: s.x + 34, y: 430, r: 0, front: true }; this.m = { t0: st.t };
-      await st.run(.25); await st.tap('Tap in the green!'); const v = this.m.stop = this.m.v, e = Math.abs(v), bl = this.ball; sfx.whoosh();
+      const [px] = await st.tap(S.virtual ? (n ? 'Shot 2! Say 1, 2 or 3' : 'Where from? Say 1, 2 or 3') : n ? 'Shot 2! Where from?' : 'Where will you shoot from?', { at: () => [600, 450], test: (a, b) => b > 380 && a < 740, keys: e => { const s = this.SPOTS[3 - e.key]; if (s) { const w = st.waiting; st.waiting = null; w.res([s.x, 0]); } } });
+      const s = this.spot = near(px); this.choosing = false; sfx.tap(); this.ball = { x: s.x + 34, y: 430, r: 0, front: true }; let v;
+      if (S.virtual) { const styles = shuffle([['👵', 'Granny shot'], ['🙈', 'Eyes closed'], ['🦘', 'Kangaroo hop'], ['🕺', 'Disco throw'], ['🥷', 'Ninja flick'], ['🐸', 'Frog leap']]).slice(0, 3), luck = shuffle([.15, 0, -.15]); const c = await st.choose('How will you throw it? Say a number', styles.map(([pic, n], i) => ({ x: 240 + i * 200, y: 200, pic, n }))); const r = Math.random(), ok = [.85, .62, .4][this.SPOTS.indexOf(s)] + luck[c]; v = (r < ok ? rnd(0, r < ok * .3 ? s.z * .28 : s.z * .95) : rnd(Math.min(.95, s.z * 1.6), 1)) * pick([-1, 1]); }
+      else { this.m = { t0: st.t }; await st.run(.25); await st.tap('Tap in the green!'); v = this.m.stop = this.m.v; }
+      const e = Math.abs(v), bl = this.ball; sfx.whoosh();
       const swish = e < s.z * .3, made = e < s.z || (e < s.z * 1.5 && Math.random() < .5), tx = 810 + (made ? (swish ? 0 : v * 14) : (v > 0 ? 38 : -44)), x0 = bl.x, y0 = bl.y, top = 40;
       const T = .95, vy0 = -2 * (Math.sqrt((y0 - top) * 1) * (Math.sqrt(y0 - top) + Math.sqrt(226 - top))), g = 2 * Math.pow(Math.sqrt(y0 - top) + Math.sqrt(226 - top), 2);
       bl.front = true; st.run(.35, p => this.jump = Math.sin(p * Math.PI) * 60);
@@ -147,7 +161,7 @@ const GAMES = [
       if (this.mark != null) { const m = this.mark, bad = m < 470 || m > 905; oval(x, m, 512, 34, 13, bad ? '#2d1b4e' : '#ff4f5e'); oval(x, m, 512, 21, 8, '#fff'); oval(x, m, 512, 10, 4, bad ? '#2d1b4e' : '#ff4f5e'); }
       // net
       rr(x, 434, 288, 12, 290, 6, '#8a4b2f'); rr(x, 420, 296, 40, 12, 4, '#fff'); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i < 6; i++) { x.moveTo(424, 312 + i * 18); x.lineTo(456, 312 + i * 18); } for (let i = 0; i < 3; i++) { x.moveTo(424 + i * 16, 308); x.lineTo(424 + i * 16, 402); } x.stroke();
-      const c = this.crab; if (!c.hold) c.x = 690 + Math.sin(st.t * 1.5 * SPEED()) * 165 + Math.sin(st.t * 2.7) * 25; c.hop = Math.max(0, c.hop - dt * 2.5);
+      const c = this.crab; if (S.virtual && !c.hold) c.x = 690 + Math.sin(st.t * 2) * 60; else if (!c.hold) c.x = 690 + Math.sin(st.t * 1.5 * SPEED()) * 165 + Math.sin(st.t * 2.7) * 25; c.hop = Math.max(0, c.hop - dt * 2.5);
       oval(x, c.x, 520, 46, 10, 'rgba(138,75,47,.3)'); put(x, '🦀', c.x, 482 - Math.sin(c.hop * Math.PI) * 60, 104, Math.sin(st.t * 9) * .07);
       oval(x, 250, 524, 52, 11, 'rgba(138,75,47,.3)'); put(x, E.cur.pic, 250, 462 - (this.jump || 0) - Math.abs(Math.sin(st.t * 3)) * 5, 128);
       const bl = this.ball; if (bl) { oval(x, bl.x, 524, 20, 6, 'rgba(138,75,47,.35)'); put(x, '🏐', bl.x, bl.y, 58, bl.r); }
@@ -159,12 +173,15 @@ const GAMES = [
     for (let n = 0; n < 2; n++) {
       let rally = 0, go = true;
       while (go) {
-        go = false; const b = this.ball = { x: 300, y: 400, r: 0 }; let on = true; const t0 = st.t, mv = () => { if (!on || !st.live) return; this.mark = 685 + swing(st, t0, 2.8) * 262; b.y = 380 - Math.abs(Math.sin(st.t * 4)) * 50; requestAnimationFrame(mv); }; mv();
-        await st.tap(rally ? 'Hit it again!' : n ? 'Ball 2! Tap to spike' : 'Tap to spike, dodge the crab'); on = false; const m = this.mark; sfx.boing(); st.run(.35, p => this.jump = Math.sin(p * Math.PI) * 90);
+        go = false; const b = this.ball = { x: 300, y: 400, r: 0 }; let on = true; const t0 = st.t, mv = () => { if (!on || !st.live) return; if (!S.virtual) this.mark = 685 + swing(st, t0, 2.8) * 262; b.y = 380 - Math.abs(Math.sin(st.t * 4)) * 50; requestAnimationFrame(mv); }; mv();
+        if (S.virtual) { const c = this.crab, z = await st.choose(rally ? 'Hit it again! Say a number' : n ? 'Ball 2! Say a number to aim' : 'Say a number to aim. Fool the crab!', this.ZONES.map(q => ({ x: (q[0] + q[1]) / 2, y: 330, n: q[2] + ' pts', to: [(q[0] + q[1]) / 2, 520] }))), q = this.ZONES[z];
+          this.mark = z === 3 && Math.random() < .15 ? 940 : rnd(q[0] + 22, q[1] - 22); const save = Math.random() < [.1, .2, .3, .4][z] && rally < 3, other = pick([0, 1, 2, 3].filter(i => i !== z)), x0 = c.x, x1 = save ? clamp(this.mark, 480, 890) : (this.ZONES[other][0] + this.ZONES[other][1]) / 2 + (other < z ? -20 : 20); c.hold = true; st.run(.8, p => { c.x = lerp(x0, x1, p); }); }
+        else await st.tap(rally ? 'Hit it again!' : n ? 'Ball 2! Tap to spike' : 'Tap to spike, dodge the crab'); on = false; const m = this.mark; sfx.boing(); st.run(.35, p => this.jump = Math.sin(p * Math.PI) * 90);
         if (m < 470) { await this.fly(432, 340, 200, .5); st.shake = 5; st.pop('Net!', 430, 230, 70); sfx.sad(); await this.fly(385, 512, 320, .5); await st.run(.5); }
         else { await this.fly(m, 505, 110, .95); const c = this.crab;
+          if (S.virtual) setTimeout(() => { if (!go) c.hold = false; }, 700);
           if (m > 905) { sfx.sad(); st.puff(m, 510, 14, '#f6d27a'); st.pop('Out!', 880, 330, 70); await st.run(.9); }
-          else if (Math.abs(c.x - m) < 48 && rally < 3) { c.hold = true; c.hop = 1; rally++; sfx.pop(); st.pop(pick(['Crab save!', 'Pinch!', 'Snip snap!']), c.x, 350, 60); E.add(t, t.mult); toast(`${one('🦀')} Rally! <b>+${t.mult}</b>`); await this.fly(300, 420, 120, 1); c.hold = false; go = true; }
+          else if (Math.abs(c.x - m) < (S.virtual ? 30 : 48) && rally < 3) { c.hold = true; c.hop = 1; rally++; sfx.pop(); st.pop(pick(['Crab save!', 'Pinch!', 'Snip snap!']), c.x, 350, 60); E.add(t, t.mult); toast(`${one('🦀')} Rally! <b>+${t.mult}</b>`); await this.fly(300, 420, 120, 1); c.hold = false; go = true; }
           else { const z = this.ZONES.find(z => m >= z[0] && m <= z[1]) || this.ZONES[3]; sfx.splat(); st.shake = 9; st.puff(m, 510, 26, ['#f6d27a', '#fff1b8', '#ffc56e'], 280); st.pop(z[2] === 7 ? 'WOW! +7' : '+' + z[2], m, 380, 76); await E.give(t, z[2], z[2] === 7 ? 'Corner spike!' : 'Point!'); } }
         this.mark = null;
       }
@@ -187,7 +204,7 @@ const GAMES = [
   fleet() { this.b.querySelector('#fleet').innerHTML = this.ships.map(s => { const sunk = s.hits === s.cells.length; return `<div class="ship${sunk ? ' sunk' : ''}"><span>${s.cells.map((_, i) => `<i>${sunk ? one(s.pic) : ''}</i>`).join('')}</span><small>${sunk ? s.name : s.cells.length + ' squares'}</small></div>`; }).join(''); },
   async turn(t, E) {
     for (let k = 0; k < 2 && !this.over(); k++) {
-      this.b.querySelector('#seaHint').innerHTML = `${one(t.pic)} ${esc(t.name)}: pick a square! <b>${2 - k} ${k ? 'shot' : 'shots'} left</b>`; this.b.firstChild.style.setProperty('--c', t.color); this.b.firstChild.classList.add('go');
+      this.b.querySelector('#seaHint').innerHTML = `${one(t.pic)} ${esc(t.name)}: ${S.virtual ? 'say a letter and a number!' : 'pick a square!'} <b>${2 - k} ${k ? 'shot' : 'shots'} left</b>`; this.b.firstChild.style.setProperty('--c', t.color); this.b.firstChild.classList.add('go');
       const i = await new Promise(r => this.wait = r); this.b.firstChild.classList.remove('go'); const c = this.b.querySelector(`[data-i="${i}"]`); c.classList.add('hit'); sfx.whoosh(); await wait(300); const g = this.grid[i];
       if (g != null) { const s = this.ships[g]; s.hits++; c.innerHTML = one('💥', 'pop'); c.classList.add('boom'); sfx.boom(); const sunk = s.hits === s.cells.length;
         if (sunk) { s.cells.forEach((q, j) => setTimeout(() => { const d = this.b.querySelector(`[data-i="${q}"]`); if (d) { d.classList.add('sunk'); d.innerHTML = one(s.pic, 'pop'); } }, 150 * j)); this.fleet(); confetti(70); await E.give(t, 7, `You sank the ${s.name}!`); } else await E.give(t, 3, 'Hit!'); }
@@ -222,7 +239,10 @@ const GAMES = [
   kart(x, cx, cy, k, t, spin, st) { x.save(); x.translate(cx, cy); x.rotate(spin); x.scale(k, k); oval(x, 0, 27, 48, 7, 'rgba(0,0,0,.25)'); put(x, t.pic, -6, -14, 46); x.fillStyle = t.color; x.beginPath(); x.moveTo(-46, 20); x.lineTo(-46, -2); x.quadraticCurveTo(-40, -6, -30, 4); x.lineTo(16, 4); x.quadraticCurveTo(44, 4, 50, 20); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(-28, 7, 44, 5); rr(x, -52, -10, 10, 14, 3, '#2d1b4e'); for (const w of [-28, 28]) { oval(x, w, 20, 12, 12, '#24163b'); oval(x, w, 20, 5, 5, '#fff'); x.save(); x.translate(w, 20); x.rotate(t.shown * 3); x.fillStyle = '#24163b'; x.fillRect(-1, -5, 2, 10); x.restore(); } x.restore(); },
   async settle(t) { while (this.st.live && Math.abs(t.shown - t.score) > .02) await wait(60); },
   async turn(t, E) {
-    const st = this.st, me = E; await this.settle(t); this.dial = { t0: st.t }; await st.tap('Tap to hit the gas!'); const v = this.dial.stop = this.dial.v, z = this.Z.find(z => v >= z.a && v <= z.b) || this.Z[0]; sfx.vroom(); if (z.p === 8) { st.pop('TURBO!', 500, 380, 90); confetti(60); }
+    const st = this.st, me = E; await this.settle(t); let z;
+    if (S.virtual) { const fuel = shuffle([['🌶️', 'Hot sauce'], ['🥤', 'Fizzy soda'], ['🫘', 'Beans'], ['🧀', 'Stinky cheese'], ['🍩', 'Donuts'], ['🦄', 'Unicorn'], ['🍌', 'Bananas'], ['🥒', 'Pickles']]).slice(0, 3), v = shuffle([pick([1, 2]), pick([3, 4]), pick([5, 6, 8])]); const c = await st.choose('Pick a silly fuel! Say 1, 2 or 3', fuel.map(([pic, n], i) => ({ x: 300 + i * 200, y: 490, pic, n }))); z = { p: v[c] }; v.forEach((p, i) => st.pop(i === c ? p + '!' : p, 300 + i * 200, 540, i === c ? 100 : 46, i === c ? '#ffc91f' : '#fff')); sfx.vroom(); }
+    else { this.dial = { t0: st.t }; await st.tap('Tap to hit the gas!'); const v = this.dial.stop = this.dial.v; z = this.Z.find(z => v >= z.a && v <= z.b) || this.Z[0]; sfx.vroom(); }
+    if (z.p === 8) { st.pop('TURBO!', 500, 380, 90); confetti(60); }
     await E.give(t, z.p, z.p === 8 ? 'Turbo!' : 'Vroom!'); await this.settle(t); await alive(me); this.dial = null;
     const k = this.tiles[t.score]; const [cx, cy] = this.car(t); if (!k || this.over()) return;
     if (k === 'boost') { st.pop('Boost!', cx, cy - 40, 50); sfx.big(); await E.give(t, 2, 'Lightning boost!'); }
@@ -242,7 +262,7 @@ const GAMES = [
     b.onclick = e => { const c = e.target.closest('[data-i]'); if (c && this.wait && !c.disabled) { const w = this.wait; this.wait = null; w(c); } };
   },
   async turn(t, E) {
-    const g = this.b.firstChild; g.classList.add('go'); toast(`${one(t.pic)} Pick a tile!`, 1800); const c = await new Promise(r => this.wait = r); g.classList.remove('go'); c.disabled = true; this.left--; const it = this.items[c.dataset.i]; c.classList.add('open'); sfx.pop(); await wait(250);
+    const g = this.b.firstChild; g.classList.add('go'); toast(`${one(t.pic)} ${S.virtual ? 'Say a tile number!' : 'Pick a tile!'}`, 1800); const c = await new Promise(r => this.wait = r); g.classList.remove('go'); c.disabled = true; this.left--; const it = this.items[c.dataset.i]; c.classList.add('open'); sfx.pop(); await wait(250);
     if (it === 'power') { c.innerHTML = one('🎁', 'pop'); await wait(600); await mystery(t, undefined, false); c.innerHTML = one(POWERS.find(p => p.id === E.lastPower).pic); }
     else { const [p, name] = this.FOOD[it]; c.innerHTML = `${one(p, 'pop')}<b>+${it}</b>`; if (it === 10) confetti(120); await E.give(t, it, name + '!'); }
   }, over() { return !this.left; }, stop() { this.b.onclick = null; } },
@@ -266,7 +286,7 @@ const GAMES = [
   },
   left(E) { return this.hp - E.teams.reduce((a, t) => a + t.score, 0); },
   drawMonster(x, st, dt) {
-    const m = this.m, dead = this.dead; if (!m.hold) m.x = 500 + Math.sin(st.t * 1.1 * SPEED()) * 270 + Math.sin(st.t * 2.3 * SPEED()) * 50; m.ow = Math.max(0, m.ow - dt); const [c, d] = this.col, y = 310 + Math.sin(st.t * 4) * 6, sq = 1 + m.ow * .25 * Math.sin(st.t * 40);
+    const m = this.m, dead = this.dead; if (S.virtual && !m.hold) m.x += (500 - m.x) * Math.min(1, dt * 4); else if (!m.hold) m.x = 500 + Math.sin(st.t * 1.1 * SPEED()) * 270 + Math.sin(st.t * 2.3 * SPEED()) * 50; m.ow = Math.max(0, m.ow - dt); const [c, d] = this.col, y = 310 + Math.sin(st.t * 4) * 6, sq = 1 + m.ow * .25 * Math.sin(st.t * 40);
     oval(x, m.x, 462, 130, 20, 'rgba(45,27,78,.4)'); x.save(); x.translate(m.x, y); x.scale(2 - sq, sq); if (dead) x.rotate(st.t * 8);
     for (const s of [-1, 1]) { x.strokeStyle = d; x.lineWidth = 30; x.lineCap = 'round'; x.beginPath(); x.moveTo(s * 95, 20); x.quadraticCurveTo(s * 165, 30 + Math.sin(st.t * 6 + s) * 24, s * 160, -50 + Math.sin(st.t * 6 + s) * 24); x.stroke(); oval(x, s * 50, 138, 38, 20, d); poly(x, [[s * 40, -118], [s * 82, -108], [s * 86, -176]], '#ffe9a8'); }
     x.fillStyle = c; x.beginPath(); x.moveTo(-118, 130); x.bezierCurveTo(-150, -40, -100, -140, 0, -140); x.bezierCurveTo(100, -140, 150, -40, 118, 130); for (let i = 0; i < 6; i++) x.quadraticCurveTo(118 - i * 39.3 - 19, i % 2 ? 122 : 156, 118 - (i + 1) * 39.3, 130); x.fill(); oval(x, 0, 78, 74, 56, 'rgba(255,255,255,.25)'); for (const [a, b, r] of [[-84, 20, 12], [-94, 56, 8], [86, 8, 13], [92, 44, 8]]) oval(x, a, b, r, r, d);
@@ -278,10 +298,12 @@ const GAMES = [
     const st = this.st, m = this.m;
     for (let n = 0; n < 3 && !this.over(); n++) {
       const px = 500 + (E.teams.indexOf(t) - (E.teams.length - 1) / 2) * 120; let on = true; this.pie = { x: px, y: 470, s: 80, r: 0 }; const t0 = st.t, mv = () => { if (!on || !st.live) return; this.pie.y = 462 + Math.sin(st.t * 8) * 5; requestAnimationFrame(mv); }; mv();
-      const [ax, ay] = await st.tap(n === 2 ? 'Last pie! Tap the mouth!' : `Pie ${n + 1}! Tap the monster’s mouth`, { at: () => [500, 320], test: (a, b) => b > 110 }); on = false; sfx.whoosh(); const p = this.pie, x0 = p.x, y0 = p.y;
-      await st.run(.38, q => { p.x = lerp(x0, ax, q); p.y = lerp(y0, ay, q) - Math.sin(q * Math.PI) * 60; p.s = 80 - q * 14; p.r += .25; }); this.pie = null;
-      const dx = ax - m.x, dy = ay - 324, mouth = Math.hypot(dx / 1.1, dy) < 58, body = Math.abs(dx) < 140 && ay > 160 && ay < 460; st.puff(ax, ay, 22, ['#fff6d8', '#ff8fb1', '#e8a457'], 260); sfx.splat();
-      if (mouth || body) { m.ow = .7; st.shake = 8; this.pies.push({ x: clamp(dx, -95, 95), y: clamp(ay - 310, -110, 110), r: rnd(20, 32) }); if (this.pies.length > 12) this.pies.shift(); this.line = pick(this.LINES); st.pop(mouth ? 'IN THE MOUTH!' : 'SPLAT!', m.x, 230, mouth ? 64 : 56); await E.give(t, mouth ? 6 : 3, mouth ? 'Yum!' : 'Splat!'); }
+      let ax, ay, pts = 0, dodge = 0;
+      if (S.virtual) { const T = [['Eyes', 4, 500, 235, 200, 240, .2], ['Horns', 5, 560, 185, 800, 240, .35], ['Belly', 3, 500, 400, 200, 380, .05], ['Mouth', 6, 500, 324, 800, 380, .45]], q = T[await st.choose(n === 2 ? 'Last pie! Say a number' : `Pie ${n + 1}! Where do we throw it?`, T.map(q => ({ x: q[4], y: q[5], n: `${q[0]} ${q[1]}`, to: [q[2], q[3]] })))]; ax = q[2]; ay = q[3]; pts = q[1]; dodge = Math.random() < q[6] ? pick([-230, 230]) : 0; }
+      else [ax, ay] = await st.tap(n === 2 ? 'Last pie! Tap the mouth!' : `Pie ${n + 1}! Tap the monster’s mouth`, { at: () => [500, 320], test: (a, b) => b > 110 }); on = false; sfx.whoosh(); const p = this.pie, x0 = p.x, y0 = p.y;
+      await st.run(.38, q => { p.x = lerp(x0, ax, q); p.y = lerp(y0, ay, q) - Math.sin(q * Math.PI) * 60; p.s = 80 - q * 14; p.r += .25; if (dodge) { m.hold = true; m.x = 500 + dodge * Math.sin(q * Math.PI / 2); } }); this.pie = null;
+      const dx = ax - m.x, dy = ay - 324; setTimeout(() => { if (!this.dead) m.hold = false; }, 500); const mouth = Math.hypot(dx / 1.1, dy) < 58, body = Math.abs(dx) < 140 && ay > 160 && ay < 460; st.puff(ax, ay, 22, ['#fff6d8', '#ff8fb1', '#e8a457'], 260); sfx.splat();
+      if (mouth || body) { m.ow = .7; st.shake = 8; this.pies.push({ x: clamp(dx, -95, 95), y: clamp(ay - 310, -110, 110), r: rnd(20, 32) }); if (this.pies.length > 12) this.pies.shift(); this.line = pick(this.LINES); st.pop(mouth ? 'IN THE MOUTH!' : 'SPLAT!', m.x, 230, mouth ? 64 : 56); await E.give(t, pts || (mouth ? 6 : 3), mouth ? 'Yum!' : 'Splat!'); }
       else { this.line = pick(['Missed me! Neener neener!', 'Ha! Nice try!', 'That pie hit a window!']); await E.give(t, 1, 'Close! The crumbs got it:'); }
     }
     if (this.over()) { this.line = 'I’m full! You win!'; m.hold = true; this.dead = true; sfx.big(); confetti(200); const x0 = m.x; await st.run(2, p => { m.x = lerp(x0, 1300, p * p); }); }
