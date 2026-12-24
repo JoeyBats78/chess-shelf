@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chatterbox Arcade</title>
+<meta name="claude:search" content="Speech and language games for grades 1 to 7, played in teams on one screen. Pick a target such as R at the beginning of words, past tense verbs or WH questions, then play bowling, basketball, volleyball, battleship, a race, mystery tiles or a monster pie fight, with silly power-ups. Bright yellow arcade look with cartoon animals. A Baamboozle-style quiz game for speech therapy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header class="hero">
+    <div class="hero-in">
+      <div>
+        <h1>Chatterbox Arcade</h1>
+        <p>Pick a game, pick what to practice, pick your teams. Say the card, then take your turn.</p>
+      </div>
+      <div class="crowd" id="crowd" aria-hidden="true"></div>
+    </div>
+  </header>
+
+  <section class="band games" aria-labelledby="h-games">
+    <h2 id="h-games">Pick a game</h2>
+    <div id="gameList" class="game-list" role="radiogroup" aria-labelledby="h-games"></div>
+  </section>
+
+  <section class="band targets" aria-labelledby="h-targets">
+    <div class="row head">
+      <h2 id="h-targets">What are we practicing?</h2>
+      <label class="search"><span class="vh">Search sounds, skills or words</span>
+        <input id="search" type="search" placeholder="Search: R, past tense, WH, dinosaur" autocomplete="off"></label>
+    </div>
+    <div class="row tabs" role="tablist" id="tabs"></div>
+    <div id="library"></div>
+  </section>
+
+  <section class="band pile" aria-labelledby="h-pile">
+    <div class="row head">
+      <h2 id="h-pile">Cards in the pile</h2>
+      <button id="flip" class="btn plain">Practice cards without a game</button>
+      <button id="clearPile" class="btn plain">Clear all</button>
+    </div>
+    <div class="row" id="chosen"></div>
+    <div class="row" id="pileOpts"></div>
+    <p class="note" id="pileNote"></p>
+    <div id="pile" class="thumbs"></div>
+    <button id="morePile" class="btn plain" hidden>Show all cards</button>
+  </section>
+
+  <section class="band teams" aria-labelledby="h-teams">
+    <h2 id="h-teams">Who’s playing?</h2>
+    <div class="row" id="teamCount" role="group" aria-label="Number of teams"></div>
+    <div id="teamList" class="team-list"></div>
+    <h3>Game settings</h3>
+    <div class="settings" id="settings"></div>
+  </section>
+
+  <div class="startbar"><div id="startInfo"></div><button id="start" class="btn big">Start game</button></div>
+</main>
+
+<main id="play" hidden>
+  <div class="topbar">
+    <button id="quit" class="btn small">Exit</button>
+    <div id="scores" class="scores"></div>
+    <button id="mute" class="btn small" aria-label="Sound on or off"></button>
+    <button id="full" class="btn small">Full screen</button>
+    <button id="finish" class="btn small">Finish</button>
+  </div>
+  <div id="board" class="board"></div>
+</main>
+
+<div id="overlay" class="overlay" hidden></div>
+<div id="dialog" class="overlay" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="cards.js"></script>
+<script src="pics.js"></script>
+<script src="app.js"></script>
+<script src="games.js"></script>
+<script>boot()</script>
+</body>
+</html>
