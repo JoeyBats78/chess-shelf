@@ -18,9 +18,9 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 
 ## Look, notes and chess.com
 
-- **Look and sound** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; move sounds in 6 styles (Wood, Soft, Piano, Retro, Arcade, Futuristic) and 7 checkmate sounds (Chime, Fanfare, Piano, Retro, Arcade, Futuristic, Boom). Wood, Soft, Chime and Fanfare are synthesised; the others are the free Lichess sound sets by Enigmahack (AGPLv3+, see `sounds/README.txt`).
+- **Customizations** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; move sounds in 6 styles (Wood, Soft, Piano, Retro, Arcade, Futuristic) and 7 checkmate sounds (Chime, Fanfare, Piano, Retro, Arcade, Futuristic, Boom). Wood, Soft, Chime and Fanfare are synthesised; the others are the free Lichess sound sets by Enigmahack (AGPLv3+, see `sounds/README.txt`).
 - **Notes and highlights**: select text in a PDF, EPUB, HTML, DOCX or text book to highlight it in one of four colours or attach a note. The Notes button in the reader lists every note and jumps to it; you can also add a note to a whole page (works for CBZ scans too). Notes are saved with the book, so they are included in backups and sync.
-- **chess.com**: add your username in Settings. Your rating keeps the rank bar up to date (confetti when you move up a rank) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
+- **chess.com**: link your username in Settings; refresh your rating or unlink there. Games come in with both players' names, ratings and clocks (`g.clk`, seconds left after each move, from the PGN's `[%clk]`), shown above and below the board, which is turned to your side. Your rating keeps the rank bar up to date (confetti when you move up a rank) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
 - **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
 - **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
 
@@ -44,6 +44,8 @@ Train opens with your **puzzle rating**. It starts near your rank and moves afte
 - **Daily puzzle**: the same puzzle all day; finishing it counts toward your study streak.
 - **Review misses**: every puzzle you miss comes back the next day, then after 3 and 7 days, until you have solved it cleanly three times. A banner shows when reviews are due.
 - **From your reading**: if you've opened a tactics, endgame or opening book recently, Train suggests matching puzzles.
+
+Under More training, **Find the square** shows a coordinate and you tap that square on an empty board, as White or Black: 30 seconds, or Survival until three mistakes.
 
 Ways to train:
 - **Puzzle Rush**: 3 or 5 minutes, harder as you go, three mistakes end the run. Log a run to any custom task with a target score.
@@ -87,11 +89,13 @@ Shelf → Search looks for a word or phrase in every PDF, EPUB, text, Markdown, 
 
 ## Shelf style
 
-On the Shelf, switch between Covers (3D books) and Spines (a compact view for big libraries), and pick the wood: Walnut, Oak, Cherry, Ebony or White birch.
+The Shelf has two bookcases. **Library** holds the books you're reading or haven't started; pick the wood: Walnut, Oak, Cherry, Ebony or White birch. **Completed** opens The Royal Collection, where every book moves once it's 100% read or marked completed, with a plate showing when you finished it.
+
+Sort by recently used, title, progress or **Custom**: hold a book (or drag it with a mouse) and it snaps into the nearest place; with a keyboard, the left and right arrows move the focused book. The order (`shelfOrder`) syncs and is remembered.
 
 ## Navigation
 
-The bottom bar holds Home, Shelf, a green **+**, Train and Games. The + opens Add a book, Import games (PGN file, paste or chess.com), Analysis board, Guess the move and Quick note. Train collects Guess the move, Review your last game, the analysis board and your quick notes (kept in backups and sync). Recommended books are under Shelf → Recommended.
+The bottom bar holds Home, Shelf, a green **+**, Train and Games. The + opens Add a Book, Import a Game (chess.com, PGN file or paste) and Quick Note. Train collects Guess the move, Review your last game, the analysis board and your quick notes (kept in backups and sync). Recommended books are under Shelf → Recommended.
 
 ## Reading with the board
 

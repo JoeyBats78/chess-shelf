@@ -145,6 +145,9 @@
   function cleanComment(t) {
     return t.replace(/\[%[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim(); // drop clock/eval commands such as [%clk 0:09:58]
   }
+  // the clock after a move, in seconds: [%clk 0:09:58.3]
+  function clkOf(t) { const m = t.match(/\[%clk\s+(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\]/); return m ? Math.round(((+m[1] || 0) * 3600 + +m[2] * 60 + +m[3]) * 10) / 10 : null; }
+  const clkText = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.round((s % 60) * 10) / 10; return `[%clk ${h}:${String(m).padStart(2, '0')}:${x < 10 ? '0' : ''}${x}]`; };
   function lexMovetext(t) {
     const out = []; let i = 0;
     while (i < t.length) {
@@ -154,7 +157,7 @@
       if (ch === ';') { const j = t.indexOf('\n', i); const e = j < 0 ? t.length : j; out.push({ k: 'c', s: t.slice(i + 1, e) }); i = e; continue; }
       if (ch === '(' || ch === ')') { out.push({ k: ch }); i++; continue; }
       if (ch === '%' && (i === 0 || t[i - 1] === '\n')) { const j = t.indexOf('\n', i); i = j < 0 ? t.length : j; continue; }
-      const m = t.slice(i).match(/^[^\s(){};]+/); const w = m[0]; i += w.length;
+      const m = t.slice(i).match(/^[^\s(){};]+/); if (!m) { i++; continue; } const w = m[0]; i += w.length;
       if (/^\$\d+$/.test(w)) { out.push({ k: 'n', v: +w.slice(1) }); continue; }
       if (/^(1-0|0-1|1\/2-1\/2|½-½|\*)$/.test(w)) continue;
       // "12." "12..." or "12.e4"
@@ -177,7 +180,7 @@
       while (p < tokens.length) {
         const t = tokens[p++];
         if (t.k === ')') return node;
-        if (t.k === 'c') { addC(t.s); continue; }
+        if (t.k === 'c') { const ck = clkOf(t.s), i = node.m.length - 1; if (ck !== null && i >= 0 && !broken) (node.k = node.k || {})[i] = ck; addC(t.s); continue; }
         if (t.k === 'n') { const i = node.m.length - 1; if (i >= 0) (node.n[i] = node.n[i] || []).push(t.v); continue; }
         if (t.k === '(') {
           const i = node.m.length - 1;
@@ -224,7 +227,7 @@
       const tree = parseTree(lexMovetext(g.mt), fen);
       if (!tree.m.length && !g.h.length) continue;
       const ann = { pre: tree.pre || '', c: tree.c, n: tree.n, v: tree.v };
-      games.push({ headers, startFen: fen, moves: tree.m, finalFen: playMoves(fen, tree.m).fen, ann: emptyAnn(ann) ? null : ann });
+      games.push({ headers, startFen: fen, moves: tree.m, finalFen: playMoves(fen, tree.m).fen, ann: emptyAnn(ann) ? null : ann, clk: tree.k ? tree.m.map((_, i) => tree.k[i] ?? null) : null });
     }
     return games;
   }
@@ -235,16 +238,18 @@
     const fen = g.startFen || START;
     const toks = [];
     const cm = s => '{' + String(s).replace(/[{}]/g, '') + '}';
-    (function emit(node, base) {
+    const clk = g.clk || [];
+    (function emit(node, base, root) {
       if (node.pre) toks.push(cm(node.pre));
       node.m.forEach((m, i) => {
         const l = moveLabel(fen, base + i);
-        toks.push((!l.black ? l.n + '. ' : (i === 0 || node.c[i - 1] || (node.v[i - 1] && node.v[i - 1].length) ? l.n + '... ' : '')) + m);
+        toks.push((!l.black ? l.n + '. ' : (i === 0 || node.c[i - 1] || (root && clk[i - 1] != null) || (node.v[i - 1] && node.v[i - 1].length) ? l.n + '... ' : '')) + m);
         (node.n[i] || []).forEach(n => toks.push('$' + n));
+        if (root && clk[i] != null) toks.push('{' + clkText(clk[i]) + '}');
         if (node.c[i]) toks.push(cm(node.c[i]));
         (node.v[i] || []).forEach(sub => { toks.push('('); emit(sub, base + i); toks.push(')'); });
       });
-    })(Object.assign({ m: g.moves || [], c: {}, n: {}, v: {} }, g.ann || {}, { m: g.moves || [] }), 0);
+    })(Object.assign({ m: g.moves || [], c: {}, n: {}, v: {} }, g.ann || {}, { m: g.moves || [] }), 0, true);
     toks.push(h.Result);
     let body = '', line = '';
     for (const t of toks) {
@@ -291,7 +296,7 @@
       for (let f = 0; f < 8; f++) for (let r = 1; r <= 8; r++) {
         const d = document.createElement('div');
         const sq = FILES[f] + r;
-        d.className = 'cb-sq ' + ((f + r) % 2 ? 'l' : 'd');
+        d.className = 'cb-sq ' + ((f + r) % 2 ? 'd' : 'l'); // f from 0, r from 1: a1 is dark, h1 is light
         d.dataset.sq = sq;
         this.cb.appendChild(d);
         this.sqs[sq] = d;
@@ -626,7 +631,7 @@
     let h = '<div style="display:grid;grid-template-columns:repeat(8,1fr);width:100%;height:100%">';
     for (let r = 8; r >= 1; r--) for (let f = 0; f < 8; f++) {
       const sq = FILES[f] + r; const p = c.get(sq);
-      h += `<span style="background:${(f + r) % 2 ? 'var(--light-sq)' : 'var(--dark-sq)'}"><span class="${p ? 'pc-' + p.color + p.type : ''}" style="display:block;width:100%;height:100%;background-size:100%"></span></span>`;
+      h += `<span style="background:${(f + r) % 2 ? 'var(--dark-sq)' : 'var(--light-sq)'}"><span class="${p ? 'pc-' + p.color + p.type : ''}" style="display:block;width:100%;height:100%;background-size:100%"></span></span>`;
     }
     return h + '</div>';
   }

@@ -663,20 +663,6 @@ div.av-btn{cursor:default}
 .wood-opt:focus-visible{outline:3px solid var(--blue)}
 .wood-big{display:block;width:100%;height:54px;border-radius:8px;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .wood-big i{position:absolute;left:0;right:0;bottom:8px;height:3px;background:rgba(0,0,0,.18)}
-.sp-shelf{padding-top:30px}
-.sp-row{display:flex;align-items:flex-end;gap:3px;padding:0 8px;min-height:180px}
-.spine-bk{all:unset;box-sizing:border-box;position:relative;flex:none;width:var(--sw);height:var(--sh);border-radius:3px 3px 1px 1px;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 0 8px;
-  background:linear-gradient(90deg,rgba(0,0,0,.38),rgba(255,255,255,.14) 30%,rgba(255,255,255,.04) 55%,rgba(0,0,0,.3)),var(--spine);box-shadow:inset 0 3px 0 rgba(255,255,255,.12),inset 0 -6px 0 rgba(0,0,0,.18),2px 0 3px rgba(0,0,0,.35);transition:transform .2s}
-.spine-bk:hover,.spine-bk:focus-visible{transform:translateY(-6px)}
-.spine-bk:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
-.sp-t{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:12px;line-height:1.1;max-height:calc(var(--sh) - 52px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}
-.sp-a{font-size:10px;font-weight:700;opacity:.8;max-width:calc(var(--sw) - 4px);overflow:hidden;text-overflow:clip;white-space:nowrap}
-.spine-bk.nofile::after{content:"";position:absolute;left:3px;right:3px;bottom:22px;height:2px;background:rgba(255,255,255,.35)}
-.sp-rib{position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:16px;min-height:26px;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);display:flex;justify-content:center;padding-top:2px}
-.sp-rib.red{background:linear-gradient(90deg,#a82525,#e14848 50%,#a82525)}
-.sp-rib.red b{writing-mode:vertical-rl;font-size:9px;line-height:1;padding-bottom:6px}
-.sp-rib.gold{background:linear-gradient(90deg,#b88a12,#ffd95a 50%,#b88a12);color:#3a2a00}
-.sp-rib.gold svg{width:12px;height:12px;stroke-width:3}
 
 /* ---------- streak and weekly goal ---------- */
 .name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -748,11 +734,6 @@ mark.seek.fade{background:rgba(247,198,49,.25)}
 /* ---------- puzzles ---------- */
 .pz-ok{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;flex:none}
 .pz-ok svg{width:16px;height:16px}
-
-.spine-bk.has-gold{padding-top:20px}
-.spine-bk.has-red{padding-top:30px}
-.sp-rib.red{min-height:38px}
-.sp-rib.red b{font-size:8px}
 
 /* ---------- shelf header ---------- */
 .shelf-search{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:14px 0 10px;padding:0 14px;border-radius:12px;background:var(--field);color:var(--dim);cursor:text;border:1px solid var(--line)}
@@ -938,3 +919,101 @@ body.px-lock{overflow:hidden}
 .px-moves .pmw{white-space:nowrap;display:inline-block}
 .tut-note{margin-top:4px;line-height:1.5;min-height:4.5em}
 .dr-g{padding:4px 0 2px;background:none;border-radius:0;border-top:1px solid var(--track)}
+/* ---------- settings: headings, wide buttons, switches, the chess.com account ---------- */
+.sheet .set-h{font-size:18px;margin:24px 0 8px}
+.set-wide{width:100%}
+.sw-row{margin-top:8px;font-weight:600}
+.check-row input[role=switch]{appearance:none;-webkit-appearance:none;width:48px;height:28px;border-radius:14px;background:var(--track);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.check-row input[role=switch]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .15s}
+.check-row input[role=switch]:checked{background:var(--green)}
+.check-row input[role=switch]:checked::after{transform:translateX(20px)}
+.cc-acct{display:flex;align-items:center;gap:10px;min-height:44px}
+.cc-acct b{font-size:17px;overflow:hidden;text-overflow:ellipsis}
+.cc-ok{width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none}
+.cc-ok svg{width:16px;height:16px;stroke-width:3}
+.cc-rt{font-weight:800;color:var(--mute);font-variant-numeric:tabular-nums}
+.cc-acts{display:flex;gap:8px;margin-top:4px}
+/* your rank in the recommended list */
+.pill.mine{border-color:var(--gold);color:var(--gold)}
+.pill.mine.on,:root[data-theme=light] .pill.mine.on{background:linear-gradient(135deg,#f6d867,#d9a521);border-color:#e8b931;color:#2b2100}
+/* players and clocks */
+.pl-bar{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 2px}
+.pl-bar .px-dot{width:18px;height:18px}
+.pl-n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-n b{font-size:16px}.pl-n span{color:var(--mute)}
+.pl-s{font-weight:800;font-size:18px;color:var(--gold)}
+.pl-c{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-width:96px;padding:5px 10px;border-radius:8px;background:var(--card2);color:var(--mute);font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.pl-c svg{width:15px;height:15px;opacity:0}
+.pl-c.on{background:#f4f2ef;color:#1e1c19}.pl-c.on svg{opacity:.7}
+:root[data-theme=light] .pl-c.on{background:#262421;color:#fff}
+@media (min-width:860px){.bv-board:has(.pl-bar){max-width:calc(100vh - 240px)}}
+.gp{display:flex;align-items:center;gap:7px;font-size:15px;line-height:1.5}
+.gp .px-dot{width:12px;height:12px;box-shadow:inset 0 0 0 1.5px #888}
+.gp b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gp.won b{font-weight:800}
+.gp-r{color:var(--mute);flex:none}.gp-s{margin-left:auto;font-weight:800;flex:none;color:var(--mute)}.gp.won .gp-s{color:var(--gold)}
+.game-card .gi{min-width:0}
+/* find the square */
+.co-hud>div:first-child,.co-hud .px-score{flex:1 1 0;margin:0}
+.co-target{font-size:46px;font-weight:800;line-height:1;min-width:76px;text-align:center;letter-spacing:.01em}
+.co-hud .px-clock{font-size:26px;min-width:0}.co-hud .px-score b{font-size:26px}
+.co-board{cursor:pointer}.co-board.idle{cursor:default}
+.co-ok{animation:coOk .42s ease-out}.co-bad{animation:coBad .42s ease-out}
+@keyframes coOk{0%,60%{box-shadow:inset 0 0 0 100vmax rgba(76,200,80,.85)}}
+@keyframes coBad{0%,60%{box-shadow:inset 0 0 0 100vmax rgba(240,60,45,.85)}}
+.co-go{flex-direction:column;gap:0;min-height:58px!important}.co-go small{font-weight:600;font-size:12px;opacity:.85;white-space:nowrap}
+/* ---------- arranging books by hand ---------- */
+.bookcase{position:relative}
+.sh-view button{display:flex;align-items:center;justify-content:center;gap:5px}
+.sh-view svg{width:16px;height:16px;color:var(--gold)}
+.arrange .book{touch-action:pan-x pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.arrange .book img{pointer-events:none;-webkit-user-drag:none}
+.dragging .book{transition:translate .22s cubic-bezier(.2,.8,.3,1);transform:rotateY(24deg)!important}
+.book.lifted{visibility:hidden;transition:none!important}
+.dragging .rc-plates span{opacity:0}
+.bk-slot{position:absolute;left:0;top:0;border-radius:8px;border:2px dashed rgba(244,205,96,.75);background:rgba(244,205,96,.1);transition:transform .18s ease;pointer-events:none}
+.bk-ghost{position:fixed;z-index:90;pointer-events:none;perspective:1100px}
+.bk-ghost .book{transform:translateY(-10px) scale(1.1) rotateY(10deg);transition:transform .18s ease;filter:drop-shadow(0 18px 16px rgba(0,0,0,.55))}
+.bk-ghost.snap{transition:transform .18s cubic-bezier(.2,.8,.3,1)}
+.bk-ghost.snap .book{transform:rotateY(24deg)}
+/* ---------- The Royal Collection: the bookcase for completed books ---------- */
+.rc,.rc-g{--foil:linear-gradient(115deg,#8f6512,#f3d675 18%,#b98520 36%,#fff2b5 50%,#b17c1a 64%,#f0cf6a 82%,#8a6010)}
+.bookcase.rc{margin-top:18px;padding:22px 24px 10px;border:4px solid transparent;border-radius:120px 120px 14px 14px/76px 76px 14px 14px;overflow:hidden;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23f0c96a' stroke-opacity='.11'%3E%3Cpath d='M28 4C38 14 38 20 28 28C18 20 18 14 28 4zM28 28C38 36 38 42 28 52C18 42 18 36 28 28zM0 28C6 18 14 18 28 28C14 38 6 38 0 28zM56 28C50 18 42 18 28 28C42 38 50 38 56 28z'/%3E%3Ccircle cx='28' cy='28' r='3'/%3E%3Ccircle cx='0' cy='0' r='4'/%3E%3Ccircle cx='56' cy='0' r='4'/%3E%3Ccircle cx='0' cy='56' r='4'/%3E%3Ccircle cx='56' cy='56' r='4'/%3E%3C/g%3E%3C/svg%3E") padding-box,
+    radial-gradient(120% 70% at 50% 0,#6d1529,#430b18 45%,#1f050b) padding-box,
+    var(--foil) border-box;
+  box-shadow:0 0 0 7px #120c0a,0 0 0 9px #b98a2c,0 22px 44px rgba(0,0,0,.6),inset 0 0 50px rgba(0,0,0,.65)}
+/* fluted gold columns */
+.bookcase.rc::before,.bookcase.rc::after{content:"";position:absolute;top:70px;bottom:0;width:11px;background:repeating-linear-gradient(90deg,rgba(60,36,0,.5) 0 1px,transparent 1px 3px),linear-gradient(90deg,#8a6010,#f7de88 45%,#9a6d14);box-shadow:0 0 8px rgba(0,0,0,.7)}
+.bookcase.rc::before{left:0}.bookcase.rc::after{right:0}
+.rc-head{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:8px}
+.rc-crest{width:138px;height:59px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+.rc-plaque{padding:7px 22px 8px;border-radius:5px;text-align:center;color:#3a2502;background:var(--foil);box-shadow:inset 0 0 0 2px rgba(80,48,0,.35),inset 0 0 0 4px rgba(255,246,205,.35),0 4px 10px rgba(0,0,0,.55)}
+.rc-plaque b{display:block;font:700 19px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.02em;text-shadow:0 1px 0 rgba(255,250,220,.7)}
+.rc-plaque small{display:block;font:600 12px/1.3 Georgia,"Times New Roman",serif;letter-spacing:.06em}
+.rc-shelf{padding:38px 0 0;margin-bottom:26px}
+.rc-shelf .shelf-books{justify-content:center;padding:0;gap:22px;min-height:172px}
+.rc-lamp{position:absolute;left:50%;top:10px;width:74px;height:6px;margin-left:-37px;border-radius:4px;background:var(--foil);box-shadow:0 2px 3px rgba(0,0,0,.6)}
+.rc-lamp::after{content:"";position:absolute;left:50%;top:6px;width:380px;height:215px;margin-left:-190px;background:radial-gradient(60% 100% at 50% 0,rgba(255,224,150,.5),rgba(255,205,110,.16) 55%,transparent 85%);-webkit-mask:conic-gradient(from 180deg at 50% -18px,#000 0 32deg,transparent 62deg 298deg,#000 328deg);mask:conic-gradient(from 180deg at 50% -18px,#000 0 32deg,transparent 62deg 298deg,#000 328deg);pointer-events:none}
+.rc .plank{height:32px;margin:0 -8px;border-radius:2px;background:linear-gradient(#fbe596,#b27e1c) top/100% 3px no-repeat,linear-gradient(#a87718,#e6bf57) bottom/100% 2px no-repeat,linear-gradient(100deg,transparent 30%,rgba(255,255,255,.1) 45%,transparent 60%),linear-gradient(#332628,#0d090a);box-shadow:0 12px 18px rgba(0,0,0,.65)}
+.rc .plank::after{height:12px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+.rc-plates{display:flex;justify-content:center;gap:22px;height:100%;align-items:center}
+.rc-plates span{flex:none;width:96px;text-align:center;transition:opacity .15s}
+.rc-plates span{font:700 11px/18px Georgia,"Times New Roman",serif;color:#3a2502;background:var(--foil);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(80,48,0,.4),0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden}
+/* completed books: gilded pages, no ribbon */
+.rc .ribbon,.rc-g .ribbon{display:none}
+.rc .face.pages,.rc-g .face.pages{background:repeating-linear-gradient(90deg,#f6dc85 0 2px,#c1902c 2px 3px)}
+.rc .face.top,.rc-g .face.top{background:repeating-linear-gradient(0deg,#f6dc85 0 2px,#c1902c 2px 3px)}
+.rc .face.front,.rc-g .face.front{box-shadow:inset 3px 0 6px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(246,216,120,.8)}
+.rc .face.front::after,.rc-g .face.front::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 38%);pointer-events:none}
+.rc-empty{align-self:center;position:relative;text-align:center;color:#f3dfae;display:grid;gap:4px;padding:0 14px}
+.rc-empty b{font:700 18px/1.3 Georgia,"Times New Roman",serif}.rc-empty span{font-size:14px;opacity:.85}
+.rc-sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,240,190,.13) 50%,transparent 58%);transform:translateX(-100%);animation:rcSheen 9s ease-in-out infinite}
+@keyframes rcSheen{0%,55%{transform:translateX(-100%)}90%,100%{transform:translateX(100%)}}
+@media (max-width:520px){
+  .bookcase.rc{padding:20px 20px 8px}
+  .rc-shelf .shelf-books,.rc-plates{gap:16px}
+  .rc-plates span{width:82px;font-size:10.5px}
+  .rc-shelf .shelf-books{min-height:150px}
+}
+@media (min-width:900px){.bookcase.rc{max-width:860px;margin-left:auto;margin-right:auto}}
