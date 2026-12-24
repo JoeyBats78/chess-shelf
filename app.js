@@ -163,7 +163,7 @@ function setProgress(b, p, manual) {
   if (manual) { b.progress = p; b.done = p >= 100; if (b.done) b.doneAt = b.doneAt || Date.now(); else delete b.doneAt; }
   else if (!b.done && p > (b.progress || 0)) {
     b.progress = Math.min(p, 100);
-    if (b.progress >= 100) { b.done = true; b.doneAt = Date.now(); toast('Book completed! It joins Completed'); }
+    if (b.progress >= 100) { b.done = true; b.doneAt = Date.now(); toast('Book Completed!'); }
   }
 }
 
@@ -2974,7 +2974,7 @@ function openBookSheet(id, o = {}) {
     const refresh = () => { const f = $('.sheet-book .book', s); if (f) f.outerHTML = book3d(b, 'div'); };
     pr.oninput = () => { out.textContent = pr.value + '%'; };
     pr.onchange = async () => { setProgress(b, +pr.value, true); await saveBook(b); rerender(); openBookSheet(b.id); };
-    const d = $('#bsDone', s); if (d) d.onclick = async () => { setProgress(b, 100, true); await saveBook(b); rerender(); openBookSheet(b.id); toast('Book completed! It joins Completed'); };
+    const d = $('#bsDone', s); if (d) d.onclick = async () => { setProgress(b, 100, true); await saveBook(b); rerender(); openBookSheet(b.id); toast('Book Completed!'); };
     const u = $('#bsUndone', s); if (u) u.onclick = async () => { setProgress(b, Math.min(b.progress, 99), true); await saveBook(b); rerender(); openBookSheet(b.id); };
     $('#bsReset', s).onclick = async () => { setProgress(b, 0, true); b.pos = null; await saveBook(b); rerender(); openBookSheet(b.id); };
     const rd = $('#bsRead', s); if (rd) rd.onclick = () => openReader(b.id);
