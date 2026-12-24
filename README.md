@@ -45,7 +45,7 @@ Train opens with your **puzzle rating**. It starts near your rank and moves afte
 - **Review misses**: every puzzle you miss comes back the next day, then after 3 and 7 days, until you have solved it cleanly three times. A banner shows when reviews are due.
 - **From your reading**: if you've opened a tactics, endgame or opening book recently, Train suggests matching puzzles.
 
-Under More training, **Find the square** shows a coordinate and you tap that square on an empty board, as White or Black: 30 seconds, or Survival until three mistakes.
+Under More training, **Coordinates** shows a coordinate and you tap that square on an empty board. Choose White or Black and the board turns to that side: 30 seconds, or Survival until three mistakes.
 
 Ways to train:
 - **Puzzle Rush**: 3 or 5 minutes, harder as you go, three mistakes end the run. Log a run to any custom task with a target score.
@@ -72,7 +72,9 @@ Train → Openings has a **White** and a **Black** button. Each opens the course
 - White: **Vienna Gambit** (1.e4 e5 2.Nc3), **London System** (1.d4 and 2.Bf4 against anything), **Hillbilly Attack** (1.e4 c6 2.Bc4).
 - Black: **Scandinavian Defense** (1.e4 d5, with …Qa5, …Bg4, …Nc6 and …O-O-O), **Caro-Kann Defense** (1.e4 c6, with 3…c5 against the Advance and 4…Nf6 in the Classical), **Modern Defense** (1…g6 and …Bg7 against anything).
 
-The repertoire moves follow the free GothamChess-based studies on Lichess, moves only; where they stop, Stockfish picks among the moves strong players use. Every course starts at move 1: you play the opening's first moves too, and in Black courses the computer opens with White's first move. Once you know those first moves, turn on **Auto-play** on the course page: they're played for you quickly and you start where you have choices. Each course is one JSON file (`openings/<id>.json`) plus an entry in `OPENINGS` in app.js.
+The Vienna Gambit follows one written study, [Levy's Vienna Gambit (Chapter 1)](https://lichess.org/study/yeGHDCrn) by [AsaadNordien](https://lichess.org/@/AsaadNordien) on Lichess: its five studies and 31 variations, with the author's introductions and notes for both sides' moves shown below the board as you go. Those texts are the author's, not covered by this project's licence. In **Learn**, tap **Next** or play the arrow, and **Back** to read a move again.
+
+In the other courses the repertoire moves follow the free GothamChess-based studies on Lichess, moves only; where they stop, Stockfish picks among the moves strong players use. Every course starts at move 1: you play the opening's first moves too, and in Black courses the computer opens with White's first move. Once you know those first moves, turn on **Auto-play** on the course page: they're played for you quickly and you start where you have choices. Each course is one JSON file (`openings/<id>.json`) plus an entry in `OPENINGS` in app.js.
 
 - **Drill**: the whole course (**Drill course**), one chapter (**Drill chapter**) or one study. After a session you're back at the chapter and study you were working on.
 - **Chapters and studies**: each chapter is one of the opponent's main answers. Inside, studies are grouped as *Main* (the main line, and the main line with a later branch) and *Side* (the opponent leaves the main line early). Each study has **Learn** (the computer plays the other side, a green arrow shows your move, with a short idea and Stockfish's view) and **Drill** (no arrows; a wrong move is marked and the line comes back tomorrow). Black courses show the board from Black's side.
@@ -81,7 +83,7 @@ The repertoire moves follow the free GothamChess-based studies on Lichess, moves
 - **Explore moves at my rating**: every reply in the position with how often it's played at your rating, how you score, and ? / ?? on replies Stockfish calls mistakes. Drill from any position.
 - **Your games**: your chess.com and imported games in that opening with your colour, with the move where you left your line (or where your opponent left the book). With a Stockfish review, your first real mistake in the opening is shown too. Repeated slips are listed with **Drill it**, which puts those lines up for review now.
 
-Move statistics come from rated blitz, rapid and classical games in the [Lichess game database](https://database.lichess.org/) (CC0), 2025-26: about 179,000 games for the Vienna, 150,000 each for the London, Scandinavian, Caro-Kann and Modern, and 17,000 for the rarer Hillbilly. They are grouped by Lichess rating. Lichess and chess.com use different rating pools, so your chess.com rapid rating is converted to its rough Lichess equivalent first (roughly +500 at 1000, +350 at 1400 and +150 at 2000, after the ChessGoals comparison); the screens show chess.com numbers. You can pick another rating range on the course page. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Progress is kept in your settings and syncs.
+Move statistics come from rated blitz, rapid and classical games in the [Lichess game database](https://database.lichess.org/) (CC0), 2025-26: about 184,000 games for the Vienna, 150,000 each for the London, Scandinavian, Caro-Kann and Modern, and 17,000 for the rarer Hillbilly. They are grouped by Lichess rating. Lichess and chess.com use different rating pools, so your chess.com rapid rating is converted to its rough Lichess equivalent first (roughly +500 at 1000, +350 at 1400 and +150 at 2000, after the ChessGoals comparison); the screens show chess.com numbers. You can pick another rating range on the course page. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). Progress is kept in your settings and syncs.
 
 ## Search inside books
 

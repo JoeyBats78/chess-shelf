@@ -1020,3 +1020,14 @@ body.px-lock{overflow:hidden}
   .rc-shelf .shelf-books{min-height:150px}
 }
 @media (min-width:900px){.bookcase.rc{max-width:860px;margin-left:auto;margin-right:auto}}
+
+/* courses with a study's own text */
+.op-text{display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.5}
+.op-tx b{display:block}.op-tx p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.op-intro{white-space:pre-line;overflow-wrap:anywhere}
+/* Coordinates: labels show before a run; during one only the near left corner stays, so you know which side you're on */
+.co-board:not(.idle) .cb-coord:not(.co-key){display:none}
+.co-turn{animation:coTurn .45s ease-out}
+@keyframes coTurn{from{transform:rotate(180deg)}to{transform:none}}
+.op-text+.px-fb,.op-text+.op-xh{margin-top:8px}
+#opPrev:disabled,#opXBack:disabled{opacity:.45}
