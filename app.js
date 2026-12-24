@@ -5140,7 +5140,7 @@ function opIndex(d, meta) {
     C.chapters = d.chapters.map((ch, i) => ({ i, t: ch.t, desc: ch.desc, ps: [rp], own: true, studies: ch.studies.map((st, j) => ({ id: `${d.id}:s${i}-${j}`, t: st.t, intro: st.intro || '', kind: 'study', main: true, lines: [] })) }));
     d.chapters.forEach((ch, i) => ch.studies.forEach((st, j) => st.lines.forEach(x => {
       const path = x.m.split(' '), key = path.join(' '), study = C.chapters[i].studies[j];
-      const l = { path, key, id: d.id + ':' + hashN(key).toString(36), name: x.t, text: x.c, intro: study.lines.length ? '' : study.intro, end: opNodeAt(C, path), ch: C.chapters[i], cp: rp, main: true };
+      const l = { path, key, id: d.id + ':' + hashN(key).toString(36), name: x.t, text: x.c, ar: x.ar, intro: study.lines.length && !x.i ? '' : study.intro, end: opNodeAt(C, path), ch: C.chapters[i], cp: rp, main: true };
       C.byKey.set(l.id, l); lines.push(l); study.lines.push(l);
     })));
     C.allPs = [rp];
@@ -5313,7 +5313,7 @@ function opRender() {
     <div class="op-band"><span class="mute small">Move stats for chess.com</span>
       <select class="input sm" id="opBandSel" aria-label="Rating for move statistics">${C.d.bands.map((_, i) => `<option value="${i}" ${i === b ? 'selected' : ''}>${opBandLabel(C, i)}${auto && i === b ? ' (you)' : ''}</option>`).join('')}</select></div>
     ${C.chapters.map(ch => opChapterHTML(C, ch)).join('')}
-    <p class="mute small op-foot">${C.d.credit ? `Moves and text: <a href="${esc(C.d.credit.url)}" target="_blank" rel="noopener">${esc(C.d.credit.title)}</a> by ${esc(C.d.credit.by)} on Lichess. Move stats come from Lichess games (CC0); ratings are converted to chess.com rapid, roughly.` : `Lines and move stats come from ${C.d.games.toLocaleString()} Lichess games (CC0); Lichess ratings are converted to chess.com rapid, roughly. More openings are on the way.`}</p>`;
+    <p class="mute small op-foot">${C.d.credits ? `Moves and text, from Lichess: ${C.d.credits.map(c => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> by ${esc(c.by)}`).join('; ')}. Move stats come from Lichess games (CC0); ratings are converted to chess.com rapid, roughly.` : `Lines and move stats come from ${C.d.games.toLocaleString()} Lichess games (CC0); Lichess ratings are converted to chess.com rapid, roughly. More openings are on the way.`}</p>`;
   paintIcons(el);
   $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) { opFocus(C, nx.id); opLearn(nx.lines.filter(l => !opDone(l)), nx.t); } };
   $('#opReal', el).onclick = () => pxOpen('op', { op: { kind: 'real' } });
@@ -5339,7 +5339,7 @@ function opChapterHTML(C, ch) {
     const inner = A.filter(q => ext(p, q) && !A.some(r => ext(p, r) && ext(r, q)));
     return sum + Math.max(0, opLike(C, p) - inner.reduce((a, q) => a + opLike(C, q), 0));
   }, 0));
-  return `<details class="op-ch" data-ch="${ch.i}" ${OP.open.has(ch.i) ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${ch.own ? `${ch.studies.length} studies` : `${opPct(like)} of your games`}</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
+  return `<details class="op-ch" data-ch="${ch.i}" ${OP.open.has(ch.i) ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${ch.own ? `${ch.studies.length} ${ch.studies.length === 1 ? 'study' : 'studies'}` : `${opPct(like)} of your games`}</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
     <div class="op-chd"><p class="mute small">${esc(ch.desc)}</p><button class="btn sm" data-chdrill="${ch.i}">${icon('target')} Drill chapter</button></div>
     ${ch.studies.map((s, i) => { const d = s.lines.filter(opDone).length, all = d === s.lines.length, due = s.lines.some(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
       return `<button class="op-st${all ? ' done' : ''}" data-st="${esc(s.id)}">${ch.own ? '' : `<span class="op-tag ${s.main ? 't-main' : 't-side'}">${s.main ? 'Main' : 'Side'}</span>`}<span class="grow"><b>${esc(s.t)}</b><small>${s.lines.length} line${s.lines.length > 1 ? 's' : ''}${opRate(C, s.lines) && ' · ' + opRate(C, s.lines)}${due ? ' · <span class="op-due">due</span>' : ''}</small></span>${all ? `<span class="op-ok" aria-label="Learned">${icon('check')}</span>` : d ? `<span class="op-cnt">${d}/${s.lines.length}</span>` : ''}</button>`; }).join('')}
@@ -5397,7 +5397,7 @@ function opAdvance() {
   }
   const mineNext = O.i % 2 === (C.meta.side === 'w' ? 0 : 1);
   if (mineNext) { opHintArrow(); pxDraw(); return; }
-  O.busy = true; pxDraw();
+  O.busy = true; bd.setArrows(opDrawn()); pxDraw();
   pxLater(() => {
     if (!PX.on || PX.op !== O || O.tok !== tok) return;
     if (real) { const nx = opPick(here(), opBand(C)); if (!nx) return opLineEnd(); opPlaySan(nx.m); }
@@ -5408,7 +5408,14 @@ function opAdvance() {
 }
 function opPlaySan(san) { const bd = PX.board, c = new Chess(bd.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) pxAuto(m.from + m.to + (m.promotion || '')); }
 function opExpected() { const O = PX.op, C = OP.C, bd = PX.board; if (O.kind === 'real') { const nd = opNodeAt(C, bd.main.slice(0, O.i)); return nd && nd.c[0] ? nd.c[0] : null; } return opNodeAt(C, O.line.path.slice(0, O.i + 1)); }
-function opArrow(san, color = '#81b64c') { const c = new Chess(PX.board.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) PX.board.setArrows([{ from: m.from, to: m.to, color, opacity: .8 }]); }
+// arrows a study's author drew: all of them in their own position; plans (blue) stay up through the reply, like the note they go with
+const AR_COL = { G: '#81b64c', R: '#e0524d', B: '#4a90d9', Y: '#e6b33d' };
+function opDrawn(but = '') {
+  const O = PX.op, l = O.line, i = O.i; if (O.kind !== 'learn' || !l || !l.ar) return [];
+  const plans = OP.C.mineIdx(i) ? (l.ar[i - 1] || []).filter(a => a[0] === 'B') : [];
+  return plans.concat(l.ar[i] || []).filter(a => a.slice(1) !== but).map(a => ({ from: a.slice(1, 3), to: a.slice(3, 5), color: AR_COL[a[0]] || AR_COL.G, opacity: .7 }));
+}
+function opArrow(san, color = '#81b64c') { const c = new Chess(PX.board.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) PX.board.setArrows([...opDrawn(m.from + m.to), { from: m.from, to: m.to, color, opacity: .8 }]); }
 function opHintArrow() { const O = PX.op; PX.board.setArrows([]); if (O.kind === 'learn' && !O.done) { const e = opExpected(); if (e) opArrow(e.m); } }
 function opMove(m) {
   const O = PX.op, C = OP.C; if (!O || O.busy || O.done || !PX.on) return;
@@ -5441,7 +5448,7 @@ function opStepBack() {
 }
 function opShowMove() { const O = PX.op; if (!O || O.done || O.busy) return; const e = opExpected(); if (!e) return; O.miss = true; O.shown = true; opArrow(e.m); O.msg = { cls: 'miss', text: `Your line: ${opMoveNo(O.i)}${e.m}`, sub: 'Play the arrow to carry on. This line comes back tomorrow.' }; pxDraw(); }
 function opLineEnd() {
-  const O = PX.op, C = OP.C, bd = PX.board; O.done = true; O.busy = false; bd.intercept = null;
+  const O = PX.op, C = OP.C, bd = PX.board; O.done = true; O.busy = false; bd.intercept = null; bd.setArrows(opDrawn());
   let l = O.line;
   if (O.kind === 'real') { const p = bd.main.slice(0, O.i).join(' '); l = C.lines.filter(x => x.key === p || p.startsWith(x.key + ' ')).sort((a, b) => b.key.length - a.key.length)[0] || null; O.line = l; }
   O.n++;
@@ -5513,7 +5520,7 @@ function opDrawExplore(el) {
   const myTurn = O.path.length % 2 === (C.meta.side === 'w' ? 0 : 1);
   $('#pxTurn', el).innerHTML = `<i class="px-dot ${O.path.length % 2 ? 'b' : 'w'}"></i><span>${esc(opName(C, O.path))}</span>`;
   let body;
-  if (!nd) body = `<div class="px-fb px-miss"><b>Out of the course</b><div class="mute small">${C.d.credit ? 'The study doesn’t cover this move.' : 'Too few games reach this position to give reliable numbers.'} Go back a move.</div></div>`;
+  if (!nd) body = `<div class="px-fb px-miss"><b>Out of the course</b><div class="mute small">${C.d.credits ? 'The study doesn’t cover this move.' : 'Too few games reach this position to give reliable numbers.'} Go back a move.</div></div>`;
   else if (!nd.c.length) body = `<div class="px-fb"><b>End of the course here</b><div class="mute small">From here, play on general principles. Go back to look at other moves.</div></div>`;
   else if (myTurn) { const r = nd.c[0], idea = opNote(C, O.path.concat(r.m)); body = `<div class="px-fb px-ok"><b>Your move: ${opMoveNo(O.path.length)}${esc(r.m)}</b><div class="mute small">Engine ${opEval(r.e)}${r.a && r.a.length ? ` · also playable: ${esc(r.a.join(', '))}` : ''}</div>${idea ? `<div class="op-idea">${esc(idea)}</div>` : ''}</div>
       <button class="op-rep" data-xm="${esc(r.m)}"><b>${opMoveNo(O.path.length)}${esc(r.m)}</b><span class="grow"></span>${icon('fwd')}</button>`; }
