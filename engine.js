@@ -99,15 +99,16 @@
     send('stop');
     send('setoption name MultiPV value ' + job.multipv);
     send('position fen ' + job.fen);
-    send(job.movetime ? 'go movetime ' + job.movetime : 'go depth ' + job.depth0);
+    send(job.movetime ? 'go movetime ' + job.movetime : 'go depth ' + job.depth0 + (job.maxtime ? ' movetime ' + job.maxtime : ''));
   }
-  // analyse(fen, {depth, multipv, movetime, onInfo}) -> Promise<{lines, best, depth}>
+  // maxtime (ms) ends a depth search early: with few pieces left a deep one can take minutes
+  // analyse(fen, {depth, maxtime, multipv, movetime, onInfo}) -> Promise<{lines, best, depth}>
   async function analyse(fen, o = {}) {
     const term = terminal(fen);
     if (term) return term;
     if (!(await start())) throw new Error('Stockfish could not start on this device');
     return new Promise((res, rej) => {
-      const job = { fen, turn: fen.split(' ')[1] || 'w', depth0: o.depth || 16, movetime: o.movetime || 0, multipv: o.multipv || 1, onInfo: o.onInfo, lines: [], depth: 0, res, rej };
+      const job = { fen, turn: fen.split(' ')[1] || 'w', depth0: o.depth || 16, movetime: o.movetime || 0, maxtime: o.maxtime || 0, multipv: o.multipv || 1, onInfo: o.onInfo, lines: [], depth: 0, res, rej };
       if (E.job) {
         E.job.stopping = true;
         if (E.queue) E.queue.res(Object.assign(result(E.queue), { best: null, cancelled: true }));

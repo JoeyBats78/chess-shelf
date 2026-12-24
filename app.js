@@ -4177,7 +4177,7 @@ async function drillMove(m) {
   if (drillAfterUser(c, m)) return;
   D.busy = true; D.msg = { cls: 'wait', text: 'Stockfish is thinking…' }; pxDraw();
   const E = EV(), tok = D.tok; let r = null;
-  try { if (E && await E.start()) r = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 14 }); } catch (e) { r = null; }
+  try { if (E && await E.start()) r = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 14, maxtime: 6000 }); } catch (e) { r = null; }
   if (!PX.on || PX.drill !== D || D.tok !== tok) return;
   D.busy = false;
   const line = r && !r.cancelled && r.lines && r.lines[0];
@@ -4186,7 +4186,7 @@ async function drillMove(m) {
   let engWin = forEng(line);
   if (slip(engWin)) { // a quick look can misjudge a sacrifice: look deeper before calling it a mistake
     D.busy = true; let r2 = null;
-    try { r2 = await E.analyse(c.fen(), { depth: E.state.slow ? 18 : 22 }); } catch (e) { r2 = null; }
+    try { r2 = await E.analyse(c.fen(), { depth: E.state.slow ? 18 : 22, maxtime: 6000 }); } catch (e) { r2 = null; }
     if (!PX.on || PX.drill !== D || D.tok !== tok) return;
     D.busy = false;
     const l2 = r2 && !r2.cancelled && r2.lines && r2.lines[0]; if (l2) engWin = forEng(l2);
@@ -4205,7 +4205,7 @@ async function drillHint() {
   const D = PX.drill; if (!D || D.over || D.busy) return;
   D.busy = true; D.msg = { cls: 'wait', text: 'Looking for a good move…' }; pxDraw();
   const E = EV(), tok = D.tok; let r = null;
-  try { if (E && await E.start()) r = await E.analyse(PX.board.curFen(), { depth: E.state.slow ? 10 : 14 }); } catch (e) { r = null; }
+  try { if (E && await E.start()) r = await E.analyse(PX.board.curFen(), { depth: E.state.slow ? 10 : 14, maxtime: 6000 }); } catch (e) { r = null; }
   if (!PX.on || PX.drill !== D || D.tok !== tok) return;
   D.busy = false;
   const u = r && !r.cancelled && r.lines[0] && r.lines[0].pv && r.lines[0].pv[0];
