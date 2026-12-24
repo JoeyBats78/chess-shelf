@@ -47,6 +47,8 @@ Train opens with your **puzzle rating**. It starts near your rank and moves afte
 
 Under More training, **Coordinates** shows a coordinate and you tap that square on an empty board. Choose White or Black and the board turns to that side: 30 seconds, or Survival until three mistakes.
 
+**Famous games** (also under More training) plays through classics move by move, with notes, arrows and marked squares. Side lines sit under the move they replace: tap one to follow it, then **To the game** to return. It opens where you left off. First game: The Opera Game (Morphy, Paris 1858), with the notes from [this Lichess study](https://lichess.org/study/T5MuJ9Eo) by [george_mcgeorge](https://lichess.org/@/george_mcgeorge); the text is the author's, not covered by this project's licence. Each game is one file (`famous/<id>.json`) plus an entry in `FAMOUS` in app.js.
+
 Ways to train:
 - **Puzzle Rush**: 3 or 5 minutes, harder as you go, three mistakes end the run. Log a run to any custom task with a target score.
 - **Survival**: no clock and one life; each puzzle is about 35 points harder.

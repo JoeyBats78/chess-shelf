@@ -1030,4 +1030,10 @@ body.px-lock{overflow:hidden}
 .co-turn{animation:coTurn .45s ease-out}
 @keyframes coTurn{from{transform:rotate(180deg)}to{transform:none}}
 .op-text+.px-fb,.op-text+.op-xh{margin-top:8px}
-#opPrev:disabled,#opXBack:disabled{opacity:.45}
+#opPrev:disabled,#opXBack:disabled,#fgActs .btn:disabled{opacity:.45}
+/* famous games */
+#fgText:empty{display:none}
+.fg-alts{margin-top:10px}.fg-alts>small{display:block;margin:0 0 6px 2px}
+.fg-alts .op-rep b{flex:none}.fg-snip{min-width:0;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fg-moves button{all:unset;cursor:pointer}.fg-moves button.pm{padding:3px 5px;border-radius:5px;font-weight:600}.px-moves.fg-moves button.cur{background:#5d8f36;color:#fff}
+.fg-moves button:focus-visible{outline:2px solid var(--blue)}
