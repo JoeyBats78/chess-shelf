@@ -89,7 +89,7 @@ Shelf → Search looks for a word or phrase in every PDF, EPUB, text, Markdown, 
 
 ## Shelf style
 
-The Shelf has two bookcases. **Library** holds the books you're reading or haven't started; pick the wood: Walnut, Oak, Cherry, Ebony or White birch. **Completed** is where every book moves once it's 100% read or marked completed, with a plate showing when you finished it.
+The Shelf has two bookcases. **Library** holds the books you're reading or haven't started; pick the wood: Walnut, Oak, Cherry, Ebony or White birch. **Completed** is where a book moves when you mark it completed, with a plate showing when you finished it. Reading to the last page never completes a book by itself: tap **Mark completed** at the end of the book or on its sheet, and **Mark not completed** to undo it and get your bookmark back.
 
 Sort by recently used, title, progress or **Custom**: hold a book (or drag it with a mouse) and it snaps into the nearest place; with a keyboard, the left and right arrows move the focused book. The order (`shelfOrder`) syncs and is remembered.
 

@@ -290,6 +290,7 @@ details.plan .tasks{padding:0 14px 6px}
 .doc a{color:var(--doc-a)}
 .paper .doc a{color:#1b5fa8}
 .doc .chap-nav{display:flex;justify-content:space-between;gap:10px;margin-top:40px;font-family:Figtree,system-ui,sans-serif}
+.rd-end{display:flex;justify-content:center;padding:18px 12px 28px;font-family:Figtree,system-ui,sans-serif}
 .rd-content.paper .pdf-page{box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .rd-board{--fbw:340px;position:fixed;z-index:30;left:0;top:0;width:var(--fbw);max-height:calc(100dvh - 8px);display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--edge);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3);overflow:hidden;touch-action:none}
 .rd-board.moving{opacity:.92;box-shadow:0 18px 50px rgba(0,0,0,.55)}
@@ -747,6 +748,8 @@ mark.seek.fade{background:rgba(247,198,49,.25)}
 @media (pointer:coarse){.dropzone{display:none}}
 /* puzzle trainer */
 .px-hero{background:linear-gradient(140deg,#5b3a2a 0%,#3d2c25 50%,var(--card) 100%);border-radius:18px;padding:16px;margin:14px 0 12px}
+/* the card stays dark in both themes, so its text stays light */
+:root[data-theme=light] .px-hero{--card:#3c3a37;--ink:#f4f2ef;--mute:#b3aea7;--dim:#8b867f;--gold:#e8b931;color:var(--ink)}
 .px-hero .lbl{font-size:13px;color:#f3c9b5;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .px-hero .num{display:flex;align-items:baseline;gap:10px;margin:4px 0 2px;flex-wrap:wrap}
 .px-hero .num b{font-size:44px;line-height:1}

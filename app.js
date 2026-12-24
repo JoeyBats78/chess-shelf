@@ -158,13 +158,20 @@ function book3d(b, tag = 'button') {
 function newBook(o) {
   return Object.assign({ id: uid(), title: 'Untitled', author: '', category: 'other', fileId: null, fileName: '', format: '', size: 0, cover: null, color: null, progress: 0, done: false, pos: null, total: 0, recKey: null, addedAt: Date.now(), lastOpened: 0 }, o);
 }
+// how far you've read; reaching the end never completes a book, only setDone does
 function setProgress(b, p, manual) {
   p = clamp(Math.round(p * 10) / 10, 0, 100);
-  if (manual) { b.progress = p; b.done = p >= 100; if (b.done) b.doneAt = b.doneAt || Date.now(); else delete b.doneAt; }
-  else if (!b.done && p > (b.progress || 0)) {
-    b.progress = Math.min(p, 100);
-    if (b.progress >= 100) { b.done = true; b.doneAt = Date.now(); toast('Book Completed!'); }
-  }
+  if (manual) { b.progress = p; if (b.done && p < 100) { b.done = false; delete b.doneAt; delete b.doneFrom; } }
+  else if (!b.done && p > (b.progress || 0)) b.progress = p;
+}
+// completed is a choice you can undo: undoing puts the bookmark back where it was
+function setDone(b, on) {
+  if (on === !!b.done) return;
+  b.done = on;
+  if (on) { b.doneAt = Date.now(); b.doneFrom = b.progress || 0; return; }
+  const q = b.pos || {}, n = b.total || 0; // books completed before v31 kept no bookmark percentage: work it out from the page
+  const at = b.doneFrom != null ? b.doneFrom : n && q.page ? q.page / n * 100 : n && q.ch != null ? (q.ch + (q.frac || 0)) / n * 100 : 0;
+  delete b.doneAt; delete b.doneFrom; setProgress(b, at, true);
 }
 
 /* ---------------- UI primitives ---------------- */
@@ -216,6 +223,29 @@ function route() {
   $$('#tabs a').forEach(a => { const on = a.dataset.route === (TAB_OF[S.route] || S.route); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   ROUTES[S.route]();
   paintIcons($('#view'));
+}
+/* the phone's Back button (or browser Back) closes what is on top: each open layer has its own history entry */
+const LAYERS = ['sheetWrap', 'coScreen', 'pxScreen', 'opScreen', 'boardView', 'reader'];
+const layersOpen = () => LAYERS.filter(id => { const e = document.getElementById(id); return e && !e.hidden; }).length;
+const layersHist = () => (history.state && history.state.ov) || 0;
+function closeTop() { if (!$('#sheetWrap').hidden) closeSheet(); else if (CO.on) coClose(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (!$('#boardView').hidden) leaveBoard(); else if (!$('#reader').hidden) closeReader(); }
+function bindBack() {
+  let hop = 0, t = 0;
+  const sync = () => {
+    if (hop) return;
+    try {
+      const o = layersOpen(), h = layersHist();
+      for (let k = h + 1; k <= o; k++) history.pushState({ ov: k }, '');
+      if (o < h) { hop = setTimeout(() => { hop = 0; }, 600); history.go(o - h); } // closed with a button: drop its entry
+    } catch (e) { /* no history here: buttons still work */ }
+  };
+  const soon = () => { clearTimeout(t); t = setTimeout(sync, 0); };
+  window.addEventListener('popstate', () => {
+    if (hop) { clearTimeout(hop); hop = 0; } else for (let n = layersOpen() - layersHist(); n > 0; n--) closeTop();
+    soon();
+  });
+  new MutationObserver(soon).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+  soon();
 }
 const rerender = () => { if (ROUTES[S.route]) { ROUTES[S.route](); paintIcons($('#view')); } };
 
@@ -467,7 +497,7 @@ function bindHome(body) {
   $$('[data-done]', body).forEach(b => b.onclick = async () => {
     const k = b.dataset.done; let bk = shelfFor(k);
     if (!bk) { bk = bookFromRec(k, b.dataset.cat); toast('Added to your shelf as a paper copy'); }
-    setProgress(bk, bk.done ? Math.min(bk.progress, 99) : 100, true);
+    setDone(bk, !bk.done);
     await saveBook(bk); rerender();
   });
 }
@@ -1067,7 +1097,16 @@ async function goPage_(n) {
   R.book.pos = { page: n };
   setProgress(R.book, R.total <= 1 ? 100 : n / R.total * 100);
   saveBook(R.book);
-  updateBottom();
+  updateBottom(); drawEnd();
+}
+// at the end of a book: mark it completed, or undo that
+function drawEnd() {
+  const box = $('#rdContent'), old = $('.rd-end', box), b = R.book; if (old) old.remove();
+  if (!b || !(isPaged() ? R.page >= R.total : R.ch >= R.spine.length - 1)) return;
+  const d = document.createElement('div'); d.className = 'rd-end';
+  d.innerHTML = b.done ? '<button class="btn">Mark not completed</button>' : `<button class="btn gold">${icon('check')} Mark completed</button>`;
+  d.firstChild.onclick = () => { setDone(b, !b.done); saveBook(b); updateBottom(); drawEnd(); if (b.done) toast('Book Completed!'); };
+  box.appendChild(d);
 }
 function goChapter(i, frac) { return goChapter_(i, frac).catch(e => { if (R.book) console.warn(e); }); }
 async function goChapter_(i, frac) {
@@ -1101,14 +1140,14 @@ async function goChapter_(i, frac) {
   nav.innerHTML = `${i > 0 ? `<button class="btn" data-chap="-1">${icon('back')} Previous chapter</button>` : '<span></span>'}${i < R.spine.length - 1 ? `<button class="btn primary" data-chap="1">Next chapter ${icon('fwd')}</button>` : ''}`;
   d.appendChild(nav);
   box.innerHTML = ''; box.appendChild(d);
-  requestAnimationFrame(() => { box.scrollTop = frac ? frac * (box.scrollHeight - box.clientHeight) : 0; });
+  requestAnimationFrame(() => { box.scrollTop = frac ? frac * (box.scrollHeight - box.clientHeight) : 0; onContentScroll(); });
   onPageText(d.innerText || d.textContent);
   if (tok !== R.token || !R.book) return;
   hideHlBar(); hlApply();
   R.book.pos = { ch: i, frac: frac || 0 };
   setProgress(R.book, R.spine.length ? (i + (frac || 0)) / R.spine.length * 100 : 0);
   saveBook(R.book);
-  updateBottom();
+  updateBottom(); drawEnd();
 }
 function onContentClick(e) {
   const hm = e.target.closest('mark[data-hl],[data-pn]');
@@ -1132,8 +1171,8 @@ function onContentScroll() {
   scrollT = setTimeout(() => {
     if (!R.book || !(R.kind === 'epub' || R.kind === 'html')) return;
     const box = $('#rdContent');
-    const frac = box.scrollHeight > box.clientHeight ? box.scrollTop / (box.scrollHeight - box.clientHeight) : 1;
-    R.book.pos = { ch: R.ch, frac };
+    const room = box.scrollHeight - box.clientHeight, frac = room - box.scrollTop < 2 ? 1 : box.scrollTop / room;
+    R.book.pos = { ch: R.ch, frac: room > 0 ? frac : 0 };
     setProgress(R.book, (R.ch + frac) / R.spine.length * 100);
     saveBook(R.book); updateBottom();
   }, 250);
@@ -1347,7 +1386,7 @@ function noteSheet(id, fresh) {
       n.note = t; n.color = color; n.at = Date.now(); saveBook(b); closeSheet(); hlRefresh(); toast('Note saved');
     };
     $('#ntDel', s).onclick = () => { b.notes = b.notes.filter(x => x.id !== id); saveBook(b); closeSheet(); hlRefresh(); toast(n.quote ? 'Highlight deleted' : 'Note deleted'); };
-  });
+  }, () => { if (!n.quote && !n.note && b.notes.includes(n)) { b.notes = b.notes.filter(x => x !== n); saveBook(b); hlRefresh(); } });
 }
 function notesSheet() {
   const b = R.book; if (!b) return;
@@ -1653,7 +1692,7 @@ async function saveBoardGame(bd, quiet) {
   if (g.clk) g.clk = g.startFen === st.startFen ? sameClk(g, st.moves) : null;
   g.startFen = st.startFen; g.moves = st.moves; g.finalFen = K.playMoves(st.startFen, st.moves).fen; g.updatedAt = Date.now(); g.ann = st.ann || g.ann || null;
   bd.meta.gameId = g.id;
-  await saveGame(g);
+  await saveGame(g); if (BV.board === bd) BV.saved = bvKey();
   if (!quiet) toast('Saved to Games');
   return g;
 }
@@ -1912,7 +1951,14 @@ function fenSheet(bd, o) {
   o = o || {};
   const cur = bd.fens[bd.ply];
   let map = o.map ? Object.assign({}, o.map) : fenToMap(cur), turn = o.turn || cur.split(' ')[1] || 'w', tool = 'wk', flipped = o.map ? false : !!bd.flipped;
-  let unsure = new Set(o.unsure || []);
+  let unsure = new Set(o.unsure || []), src = o.map ? null : cur;
+  // castling rights and the en passant square come from the loaded position, as far as they still fit the pieces
+  const fenNow = () => {
+    const a = mapToFen(map, turn).split(' '), q = src ? src.split(' ') : null; if (!q) return a.join(' ');
+    a[2] = [...a[2]].filter(c => q[2].includes(c)).join('') || '-';
+    if (a[0] === q[0] && a[1] === q[1]) { const e = q[3]; if (e !== '-' && map[e[0] + (turn === 'w' ? 5 : 4)] === (turn === 'w' ? 'bp' : 'wp')) a[3] = e; a[4] = q[4]; a[5] = q[5]; }
+    return a.join(' ');
+  };
   const pal = c => PIECES.map(p => `<button class="ed-tool pc-${c}${p}" data-tool="${c}${p}" aria-label="${c === 'w' ? 'White' : 'Black'} ${PNAME[p]}"></button>`).join('');
   openSheet(`${o.map ? `<div class="sc-head"><img class="sc-thumb" id="scThumb" alt="The scanned diagram" src="${o.image}"><div><h3>Check the scanned position</h3><p class="mute small" style="margin:0;line-height:1.35">Fix any wrong squares${o.unsure && o.unsure.length ? ' (the ones marked in yellow are the least certain)' : ''}, choose who is to move, then use it.</p></div></div>` : `<h3>Set up the board</h3><p class="mute small" style="margin:0 0 8px;line-height:1.35">Pick a piece, tap squares to place it. Tap it again to remove it; drag to move.</p>`}
     <div class="ed-pal" role="toolbar" aria-label="White pieces">${pal('w')}</div>
@@ -1939,7 +1985,7 @@ function fenSheet(bd, o) {
       board.innerHTML = h;
       $$('[data-tool]', s).forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
       $$('[data-turn]', s).forEach(b => { b.classList.toggle('on', b.dataset.turn === turn); b.setAttribute('aria-checked', b.dataset.turn === turn); });
-      ft.value = mapToFen(map, turn);
+      ft.value = fenNow();
       err.textContent = '';
     };
     const at = e => { const b = board.getBoundingClientRect(); const x = Math.floor((e.clientX - b.left) / b.width * 8), y = Math.floor((e.clientY - b.top) / b.height * 8); if (x < 0 || x > 7 || y < 0 || y > 7) return null; return flipped ? 'abcdefgh'[7 - x] + (y + 1) : 'abcdefgh'[x] + (8 - y); };
@@ -1971,25 +2017,25 @@ function fenSheet(bd, o) {
       const tn = e.target.closest('[data-turn]'); if (tn) { turn = tn.dataset.turn; draw(); return; }
       const b = e.target.closest('[data-ed]'); if (!b) return;
       const a = b.dataset.ed;
-      if (a === 'start') { map = fenToMap(K.START); turn = 'w'; unsure.clear(); draw(); }
+      if (a === 'start') { src = null; map = fenToMap(K.START); turn = 'w'; unsure.clear(); draw(); }
       else if (a === 'rot') { const m2 = {}; for (const [q, p] of Object.entries(map)) m2['abcdefgh'[7 - 'abcdefgh'.indexOf(q[0])] + (9 - q[1])] = p; map = m2; unsure = new Set([...unsure].map(q => 'abcdefgh'[7 - 'abcdefgh'.indexOf(q[0])] + (9 - q[1]))); draw(); }
       else if (a === 'scan' || a === 'rescan') scanSheet(bd);
       else if (a === 'adjust' && o.adjust) o.adjust();
-      else if (a === 'clear') { map = {}; unsure.clear(); draw(); }
-      else if (a === 'kings') { map = { e1: 'wk', e8: 'bk' }; unsure.clear(); draw(); }
+      else if (a === 'clear') { src = null; map = {}; unsure.clear(); draw(); }
+      else if (a === 'kings') { src = null; map = { e1: 'wk', e8: 'bk' }; unsure.clear(); draw(); }
       else if (a === 'flip') { flipped = !flipped; draw(); }
-      else if (a === 'copy') copyText(mapToFen(map, turn), 'FEN copied');
+      else if (a === 'copy') copyText(fenNow(), 'FEN copied');
       else if (a === 'loadfen') {
         let f = ft.value.trim(); if (f.split(/\s+/).length === 1) f += ' w - - 0 1';
         if (!K.validFen(f)) { err.textContent = 'That FEN is not valid.'; return; }
-        map = fenToMap(f); turn = f.split(' ')[1]; unsure.clear(); draw();
+        src = f.split(/\s+/).join(' '); map = fenToMap(src); turn = src.split(' ')[1]; unsure.clear(); draw();
       }
       else if (a === 'cancel') closeSheet();
       else if (a === 'done') {
         const msg = checkSetup(map, turn);
         if (msg) { err.textContent = msg; return; }
         if (o.onDone) o.onDone(Object.assign({}, map), turn);
-        bd.load({ startFen: mapToFen(map, turn), moves: [], meta: bd.meta, flipped });
+        bd.load({ startFen: fenNow(), moves: [], meta: bd.meta, flipped });
         closeSheet(); toast(`Position set · ${turn === 'w' ? 'White' : 'Black'} to move`);
       }
     });
@@ -2036,13 +2082,10 @@ function logRating(r) {
 }
 function setRating(r) {
   S.settings.rating = r; logRating(r); saveSettings();
-  if (!setBand(bandOfRating(r))) toast(`Rating saved: ${r}`);
+  setBand(bandOfRating(r)); toast(`Rating saved: ${r}`);
 }
 function setBand(band) {
-  const st = S.settings, up = BANDS.indexOf(band) > BANDS.indexOf(st.band);
-  st.band = band; S.ui.recBand = null; saveSettings(); rerender();
-  if (up) celebrate(band);
-  return up;
+  S.settings.band = band; S.ui.recBand = null; saveSettings(); rerender();
 }
 function celebrate(band) { confetti(`You reached ${rankName(band)}!`); }
 
@@ -2171,7 +2214,7 @@ function openBoardView(state, opts = {}) {
     onChange: () => { if (AN.review && AN.review.key !== reviewKey(BV.board)) { AN.review = null; BV.board.marks = null; } renderBVSide(); },
     onPos: bd => { drawPlayers(bd); anPos(bd); }
   });
-  BV.board.restore(Object.assign({ line: null, branch: -1 }, state));
+  BV.board.restore(Object.assign({ line: null, branch: -1 }, state)); BV.saved = bvKey();
   if (BV.game && BV.game.review && BV.game.review.key === reviewKey(BV.board)) applyReview(BV.game.review);
   $('#bvBoardHost').addEventListener('click', e => {
     const b = e.target.closest('[data-bv]'); if (!b) return;
@@ -2213,7 +2256,18 @@ function closeBoardView() {
   if (PZ.on) PZ.on = false;
   stopAnalysis();
   $('#boardView').hidden = true; BV.board = null; lockScroll();
+  if (BV.opts.fromPx) { BV.opts = {}; PX.on = true; $('#pxScreen').hidden = false; document.body.classList.add('px-lock'); pxDraw(); return; } // back to the puzzle you were analysing
   if ($('#reader').hidden) rerender(); else rdEngSync();
+}
+// leaving by hand: ask first when the board has moves that aren't saved
+const bvKey = () => BV.board.startFen + '|' + BV.board.main.join(' ');
+function leaveBoard() {
+  const bd = BV.board, k = bd && bvKey();
+  if (!bd || BV.opts.fromReader || PZ.on || GM.on || k === BV.saved || k === K.START + '|') { closeBoardView(); return; }
+  openSheet(`<h3>Save before you leave?</h3><p class="mute">${BV.game ? 'You changed this game and the changes aren’t saved.' : 'The moves on this board aren’t saved.'}</p><div class="acts"><button class="btn ghost" data-x="0">Leave without saving</button><button class="btn primary" data-x="1">Save to Games</button></div>`, s => {
+    $('[data-x="0"]', s).onclick = () => { closeSheet(); closeBoardView(); };
+    $('[data-x="1"]', s).onclick = async () => { closeSheet(); if (await saveBoardGame(bd)) closeBoardView(); };
+  });
 }
 function backToBook() {
   const bd = BV.board; const st = bd.state();
@@ -2427,12 +2481,18 @@ async function ccCheck(opts = {}) {
   CC.busy = true;
   try {
     const local = (await DB.get('kv', 'cc')) || {};
-    if (local.user !== user) { local.user = user; local.last = 0; }
+    if (local.user !== user) { local.user = user; local.last = 0; local.r = null; }
     const stats = await ccGet('player/' + encodeURIComponent(user) + '/stats');
     const type = st.ccType || 'rapid';
     const r = ccRatingOf(stats, type);
     let msg = [];
-    if (r !== null && r !== st.rating) { setRatingQuiet(r); msg.push(`${type} rating ${r}`); }
+    if (r !== null) {
+      // rank-up confetti compares with the last rating chess.com gave (not when you just linked, or follow another time control)
+      const from = local.r === undefined ? st.rating : local.rt === type ? local.r : null;
+      local.r = r; local.rt = type; await DB.put('kv', local, 'cc');
+      if (r !== st.rating) { setRatingQuiet(r); msg.push(`${type} rating ${r}`); }
+      if (from != null && BANDS.indexOf(bandOfRating(r)) > BANDS.indexOf(bandOfRating(from))) celebrate(bandOfRating(r));
+    }
     let n = 0;
     if (st.ccAuto !== false || opts.games) {
       const res = await ccImport(user, local.last || 0, local.last ? 50 : 10);
@@ -2974,8 +3034,8 @@ function openBookSheet(id, o = {}) {
     const refresh = () => { const f = $('.sheet-book .book', s); if (f) f.outerHTML = book3d(b, 'div'); };
     pr.oninput = () => { out.textContent = pr.value + '%'; };
     pr.onchange = async () => { setProgress(b, +pr.value, true); await saveBook(b); rerender(); openBookSheet(b.id); };
-    const d = $('#bsDone', s); if (d) d.onclick = async () => { setProgress(b, 100, true); await saveBook(b); rerender(); openBookSheet(b.id); toast('Book Completed!'); };
-    const u = $('#bsUndone', s); if (u) u.onclick = async () => { setProgress(b, Math.min(b.progress, 99), true); await saveBook(b); rerender(); openBookSheet(b.id); };
+    const d = $('#bsDone', s); if (d) d.onclick = async () => { setDone(b, true); await saveBook(b); rerender(); openBookSheet(b.id); toast('Book Completed!'); };
+    const u = $('#bsUndone', s); if (u) u.onclick = async () => { setDone(b, false); await saveBook(b); rerender(); openBookSheet(b.id); };
     $('#bsReset', s).onclick = async () => { setProgress(b, 0, true); b.pos = null; await saveBook(b); rerender(); openBookSheet(b.id); };
     const rd = $('#bsRead', s); if (rd) rd.onclick = () => openReader(b.id);
     const bb = $('#bsBoard', s); if (bb) bb.onclick = () => { R.boardOpen = true; openReader(b.id); };
@@ -3034,7 +3094,7 @@ function renderRecs() {
   qi.oninput = () => { S.ui.recQuery = qi.value; const pos = qi.selectionStart; renderRecs(); paintIcons(v); const n = $('#recQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } };
   $$('[data-band]', v).forEach(p => p.onclick = () => { S.ui.recBand = p.dataset.band; S.ui.recQuery = ''; renderRecs(); paintIcons(v); });
   const on = $('#bandPills .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-  const mb = $('#setMyBand'); if (mb) mb.onclick = () => { const up = BANDS.indexOf(band) > BANDS.indexOf(S.settings.band); setBand(band); if (!up) toast(`You are now ${rankName(band)}`); };
+  const mb = $('#setMyBand'); if (mb) mb.onclick = () => { setBand(band); toast(`You are now ${rankName(band)}`); };
   bindRecButtons(body);
 }
 function bindRecButtons(root) {
@@ -3278,7 +3338,7 @@ function startPuzzle(id) {
 }
 function exitPuzzle() {
   const bd = BV.board; PZ.on = false;
-  if (bd) { bd.intercept = null; bd.setArrows([]); bd.render(); renderBVSide(); anPos(bd); }
+  if (bd) { BV.saved = bvKey(); bd.intercept = null; bd.setArrows([]); bd.render(); renderBVSide(); anPos(bd); }
 }
 function pzMark(solved) {
   const all = S.settings.pz || (S.settings.pz = {}), p = PZ.p, prev = all[p.id] || {};
@@ -3942,7 +4002,8 @@ function pxTags(p) {
 function pxAnalyse() {
   const p = PX.p, bd = PX.board; if (!p) return;
   const st = { startFen: p.fen, moves: bd.main.slice(), ply: bd.main.length, flipped: bd.flipped, meta: {} };
-  pxClose(); newBoard(); BV.board.restore(Object.assign({ line: null, branch: -1 }, st)); renderBVSide(); anPos(BV.board);
+  pxClear(); PX.on = false; $('#pxScreen').hidden = true; document.body.classList.remove('px-lock');
+  openBoardView(st, { fromPx: true });
 }
 function pxNext() {
   if (PX.mode === 'daily') PX.mode = 'rated';
@@ -3991,7 +4052,7 @@ function pxDraw() {
   if (kind === 'drill') return drillDraw(el);
   if (kind === 'op') return opDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
-  $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
+  $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done && run ? (PX.rush.over ? 'Run over' : PX.rush.trail[PX.rush.trail.length - 1] ? 'Solved!' : 'Not the best move') : PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
   const fb = PX.fb, dl = PX.delta;
   $('#pxFb', el).innerHTML = run ? runPanel() : fb ? `<div class="px-fb px-${fb.cls}">${dl != null && !PX.retry ? `<span class="px-delta ${dl >= 0 ? 'up' : 'down'}">${dl >= 0 ? '+' : '−'}${Math.abs(dl)}</span>` : ''}<b>${esc(fb.text)}</b>${fb.sub ? `<div class="mute small">${esc(fb.sub)}</div>` : ''}${PX.done ? `<div class="px-tags">${pxTags(p).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>` : '';
   const acts = $('#pxActs', el);
@@ -4673,11 +4734,11 @@ function bind() {
     st = 0;
   }, { passive: true });
   // board view
-  $('#bvBack').onclick = closeBoardView;
+  $('#bvBack').onclick = leaveBoard;
   $('#bvMenu').onclick = gameMenu;
   // keyboard
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if (!$('#sheetWrap').hidden) closeSheet(); else if (CO.on) coClose(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (!$('#boardView').hidden) closeBoardView(); else if (!$('#reader').hidden) closeReader(); return; }
+    if (e.key === 'Escape') { closeTop(); return; }
     if (PX.on || CO.on || !$('#sheetWrap').hidden || /input|textarea|select/i.test((e.target.tagName || '')) && e.target.type !== 'range') return;
     const bd = !$('#boardView').hidden ? BV.board : (!$('#reader').hidden && R.boardOpen ? R.board : null);
     if (bd) {
@@ -4718,7 +4779,6 @@ async function start() {
     if (Array.isArray(tasks)) S.tasks = tasks;
     try { const qn = await DB.get('kv', 'qnotes'); if (Array.isArray(qn)) S.notes = qn; } catch (e) { /* ignore */ }
     S.books = (books || []).map(b => Object.assign(newBook({}), b));
-    for (const b of S.books) if (b.progress >= 100 && !b.done) { b.done = true; b.doneAt = b.lastOpened || Date.now(); saveBook(b); } // read to the end before that counted as completed
     S.games = (games || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     if (settings) Object.assign(S.settings, settings);
     if (!S.settings.planOpen) S.settings.planOpen = {};
@@ -4728,6 +4788,7 @@ async function start() {
   } catch (e) { /* start empty */ }
   bind();
   route();
+  bindBack();
   bootSync();
   bootCC();
 }
