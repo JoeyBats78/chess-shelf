@@ -2,42 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Chatterbox Arcade</title>
-<meta name="claude:search" content="Speech and language games for grades 1 to 7, played in teams on one screen. Pick a target such as R at the beginning of words, past tense verbs or WH questions, then play bowling, basketball, volleyball, battleship, a race, mystery tiles or a monster pie fight, with silly power-ups. Each team can build and name its own cartoon character. Bright yellow arcade look with cartoon animals. A Baamboozle-style quiz game for speech therapy.">
+<title>Chatterbox Comics</title>
+<meta name="claude:search" content="Speech and language games for grades 1 to 7, played in teams on one screen. Pick a target such as R at the beginning of words, past tense verbs or WH questions, then play bowling, basketball, volleyball, battleship, a race, mystery tiles or a monster pie fight, with silly power-ups. Each team can build and name its own cartoon character. Looks like a comic book, with bold panels, halftone dots and speech bubbles. A Baamboozle-style quiz game for speech therapy.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
   <header class="hero">
-    <div class="hero-in">
-      <div>
-        <h1>Chatterbox Arcade</h1>
-        <p>Pick a game, pick what to practice, pick your teams. Say the card, then take your turn.</p>
-      </div>
-      <div class="crowd" id="crowd" aria-hidden="true"></div>
-    </div>
+    <h1>Chatterbox Comics!</h1>
+    <div><div id="mode" class="modes" role="group" aria-label="Where are we playing?"></div><p id="modeLine"></p></div>
   </header>
 
-  <section class="band where" aria-labelledby="h-how">
-    <h2 id="h-how">Where are we playing?</h2>
-    <div id="mode" class="modes" role="group" aria-labelledby="h-how"></div>
-    <p class="note" id="modeTip">Share this tab or window with its sound turned on. Every choice has a number or name to say, and nothing depends on timing, so video delay doesn’t matter. Handy keys: number keys choose, O is OK, N saves a card for later, H says the word, A shows the answer.</p>
-  </section>
-
-  <section class="band games" aria-labelledby="h-games">
-    <h2 id="h-games">Pick a game</h2>
-    <div id="gameList" class="game-list" role="radiogroup" aria-labelledby="h-games"></div>
-  </section>
+  <div class="front">
+    <section aria-label="Pick a game"><div id="gameList" class="game-list" role="radiogroup" aria-label="Pick a game"></div></section>
+    <section class="panel mission" aria-labelledby="h-mission">
+      <h2 class="capt" id="h-mission">Today’s mission</h2>
+      <label for="search">Search sounds or skills</label>
+      <input id="search" type="search" placeholder="r initial, past tense, WH" autocomplete="off">
+      <div id="quick" class="quick"></div>
+      <button id="browse" class="btn plain">See every sound and skill</button>
+    </section>
+  </div>
 
   <section class="band targets" aria-labelledby="h-targets">
-    <div class="row head">
-      <h2 id="h-targets">What are we practicing?</h2>
-      <label class="search"><span class="vh">Search sounds, skills or words</span>
-        <input id="search" type="search" placeholder="Search: R, past tense, WH, dinosaur" autocomplete="off"></label>
-    </div>
+    <h2 id="h-targets">Every sound and skill</h2>
     <div class="row tabs" role="tablist" id="tabs"></div>
     <div id="library"></div>
   </section>
@@ -61,9 +52,10 @@
     <div id="teamList" class="team-list"></div>
     <h3>Game settings</h3>
     <div class="settings" id="settings"></div>
+    <p class="note" id="modeTip">Virtual therapy: share this tab or window with its sound turned on. Every choice has a number or name to say, and nothing depends on timing, so video delay doesn’t matter. Handy keys: number keys choose, O is OK, N saves a card for later, H says the word, A shows the answer.</p>
   </section>
 
-  <div class="startbar"><div id="startInfo"></div><button id="start" class="btn big">Start game</button></div>
+  <div class="startbar"><div id="barTeams" class="bar-teams"></div><div id="startInfo"></div><button id="start" class="btn hot big">Start!</button></div>
 </main>
 
 <main id="play" hidden>

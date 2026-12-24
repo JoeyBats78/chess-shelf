@@ -1,4 +1,4 @@
-# Chatterbox Arcade
+# Chatterbox Comics
 
 Speech and language practice games for grades 1 to 7, for 1 to 6 teams on one screen. A separate app from Chess Shelf.
 

@@ -8,22 +8,26 @@ function put(x, ch, cx, cy, size, rot = 0, sx = 1, sy = 1) { const s = sprite(ch
 const oval = (x, cx, cy, rx, ry, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(cx, cy, Math.max(0, rx), Math.max(0, ry), 0, 0, TAU); x.fill(); };
 const poly = (x, pts, c) => { x.fillStyle = c; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.fill(); };
 const rr = (x, a, b, w, h, r, c) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); };
+const box = (x, a, b, w, h, c, l = 5) => { x.fillStyle = c; x.fillRect(a, b, w, h); x.lineWidth = l; x.strokeStyle = '#111'; x.lineJoin = 'miter'; x.strokeRect(a, b, w, h); };
+let dotTile; // halftone dots, like a printed comic
+const dots = (x, y1 = H) => { if (!dotTile) { dotTile = document.createElement('canvas'); dotTile.width = dotTile.height = 18; const d = dotTile.getContext('2d'); d.fillStyle = 'rgba(255,255,255,.2)'; d.beginPath(); d.arc(9, 9, 4.6, 0, TAU); d.fill(); } x.fillStyle = x.createPattern(dotTile, 'repeat'); x.fillRect(0, 0, W, y1); };
+const boom = (x, cx, cy, rx, ry) => { x.beginPath(); for (let i = 0; i < 28; i++) { const a = i * TAU / 28 - .1, k = i % 2 ? .76 : 1 + (i % 3) * .07; x.lineTo(cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k); } x.closePath(); x.lineJoin = 'miter'; x.fillStyle = '#fff'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#111'; x.stroke(); };
 const grad = (x, y0, y1, a, b) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
-function say(x, t, cx, cy, size = 34, c = '#fff', edge = '#2d1b4e') { x.font = `${size}px "Lilita One", "Arial Black", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (edge) { x.lineWidth = size / 5; x.strokeStyle = edge; x.strokeText(t, cx, cy); } x.fillStyle = c; x.fillText(t, cx, cy); }
+function say(x, t, cx, cy, size = 34, c = '#fff', edge = '#111111') { x.font = `${size}px Bangers, Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (edge) { x.lineWidth = size / 5; x.strokeStyle = edge; x.strokeText(t, cx, cy); } x.fillStyle = c; x.fillText(t, cx, cy); }
 function stage(board, draw) {
   const c = document.createElement('canvas'); c.className = 'stage'; c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Game board. Tap or press space to play.'); board.append(c);
   const x = c.getContext('2d'), st = { c, hint: '', t: 0, live: true, waiting: null, shake: 0, puffs: [], pops: [] };
-  const size = () => { const r = board.getBoundingClientRect(), k = Math.min(r.width / W, r.height / H), d = Math.min(2, devicePixelRatio || 1); c.style.width = W * k + 'px'; c.style.height = H * k + 'px'; c.width = W * k * d; c.height = H * k * d; };
+  const size = () => { const r = board.getBoundingClientRect(), k = Math.min((r.width - 26) / W, (r.height - 20) / H), d = Math.min(2, devicePixelRatio || 1); c.style.width = W * k + 'px'; c.style.height = H * k + 'px'; c.width = W * k * d; c.height = H * k * d; };
   const ro = new ResizeObserver(size); ro.observe(board); size();
   let last = performance.now();
   requestAnimationFrame(function f(now) { if (!st.live) return; const dt = clamp((now - last) / 1000, 0, .04); last = now; st.t += dt;
     x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); x.save(); if (st.shake > 0 && !calm) { x.translate(rnd(-st.shake, st.shake), rnd(-st.shake, st.shake)); } st.shake = Math.max(0, st.shake - dt * 40);
     draw(x, dt, st);
     st.puffs = st.puffs.filter(p => (p.l -= dt) > 0); for (const p of st.puffs) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; x.globalAlpha = clamp(p.l * 2, 0, 1); oval(x, p.x, p.y, p.r, p.r, p.c); } x.globalAlpha = 1;
-    st.pops = st.pops.filter(p => (p.l -= dt) > 0); for (const p of st.pops) { p.y -= 40 * dt; x.globalAlpha = clamp(p.l * 3, 0, 1); say(x, p.t, p.x, p.y, p.s, p.c); } x.globalAlpha = 1;
+    st.pops = st.pops.filter(p => (p.l -= dt) > 0); for (const p of st.pops) { p.y -= 40 * dt; x.globalAlpha = clamp(p.l * 3, 0, 1); if (p.s >= 56 && String(p.t).length > 2) { x.font = `${p.s}px Bangers, Impact, sans-serif`; const w = x.measureText(p.t).width; p.x = clamp(p.x, w * .74 + 10, W - w * .74 - 10); boom(x, p.x, p.y, w * .72 + 14, p.s * 1.15); say(x, p.t, p.x, p.y, p.s, '#e6222e', '#111'); } else say(x, p.t, p.x, p.y, p.s, p.c); } x.globalAlpha = 1;
     if (st.opts) st.opts.forEach((o, i) => { const b = calm ? 0 : Math.sin(st.t * 4 + i) * 4, y = o.y + b, w = o.w || 0; if (o.to) { x.strokeStyle = '#fff'; x.lineWidth = 5; x.setLineDash([4, 12]); x.lineCap = 'round'; x.beginPath(); x.moveTo(o.x, y); x.lineTo(...o.to); x.stroke(); x.setLineDash([]); }
-      if (o.pic) { rr(x, o.x - 74, y - 40, 148, 138, 24, '#fff'); put(x, o.pic, o.x, y + 30, 66); } oval(x, o.x, y - (o.pic ? 40 : 0), 34, 34, '#2d1b4e'); oval(x, o.x, y - (o.pic ? 40 : 0), 29, 29, '#ffc91f'); say(x, i + 1, o.x, y - (o.pic ? 38 : -2), 38, '#2d1b4e', null); if (o.n) say(x, o.n, o.x, y + (o.pic ? 80 : 56), o.pic ? 23 : 30, o.pic ? '#2d1b4e' : '#fff', o.pic ? null : '#2d1b4e'); });
-    x.restore(); if (st.hint) { x.font = '30px "Lilita One", sans-serif'; const w = x.measureText(st.hint).width + 50; rr(x, W / 2 - w / 2, 14, w, 48, 24, '#2d1b4e'); say(x, st.hint, W / 2, 39, 30, '#ffc91f', null); }
+      if (o.pic) { box(x, o.x - 74, y - 40, 148, 138, '#fff'); put(x, o.pic, o.x, y + 30, 66); } oval(x, o.x, y - (o.pic ? 40 : 0), 34, 34, '#111111'); oval(x, o.x, y - (o.pic ? 40 : 0), 29, 29, '#ffe45c'); say(x, i + 1, o.x, y - (o.pic ? 38 : -2), 38, '#111111', null); if (o.n) say(x, o.n, o.x, y + (o.pic ? 80 : 56), o.pic ? 23 : 30, o.pic ? '#111111' : '#fff', o.pic ? null : '#111111'); });
+    x.restore(); if (st.hint) { x.font = '34px Bangers, Impact, sans-serif'; const w = x.measureText(st.hint).width + 50; box(x, W / 2 - w / 2, 12, w, 52, '#ffe45c'); say(x, st.hint, W / 2, 40, 34, '#111', null); }
     requestAnimationFrame(f); });
   const hit = (px, py) => { if (!st.waiting || !over.hidden || !dlg.hidden) return; const w = st.waiting; if (w.test && !w.test(px, py)) return; st.waiting = null; w.res([px, py]); };
   c.addEventListener('pointerdown', e => { const r = c.getBoundingClientRect(); hit((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H); });
@@ -34,7 +38,7 @@ function stage(board, draw) {
     st.tap(hint, { at: () => [-999, -999], test: (a, b) => { const i = opts.findIndex(o => Math.abs(a - o.x) < (o.pic ? 78 : 60) && b > o.y - (o.pic ? 80 : 46) && b < o.y + (o.pic ? 104 : 76)); if (i >= 0) end(i); return false; }, keys: e => { if (opts[+e.key - 1]) end(+e.key - 1); } }); });
   st.run = (sec, fn) => new Promise(res => { const t0 = st.t; (function f() { if (!st.live) return; const p = clamp((st.t - t0) / sec, 0, 1); fn?.(p); p < 1 ? requestAnimationFrame(f) : res(); })(); });
   st.puff = (px, py, n, col, sp = 200, g = 500) => { for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(sp * .3, sp); st.puffs.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - sp * .4, g, r: rnd(3, 9), l: rnd(.4, .9), c: Array.isArray(col) ? pick(col) : col }); } };
-  st.pop = (t, px, py, s = 44, col = '#ffc91f') => st.pops.push({ t, x: clamp(px, t.length * s * .28, W - t.length * s * .28), y: py, s, c: col, l: 1.2 });
+  st.pop = (t, px, py, s = 44, col = '#ffe45c') => st.pops.push({ t, x: px, y: py, s, c: col, l: 1.2 });
   st.stop = () => { st.live = false; ro.disconnect(); removeEventListener('keydown', st.key); };
   return st;
 }
@@ -48,7 +52,7 @@ const GAMES = [
     this.rounds = LEN(4, 6, 9); this.pins = []; this.ball = null; this.aim = null; this.fans = E.teams; this.rack();
     const P = (px, d) => { const s = 1 / (1 + d / 14 * 1.75); return [500 + px * 330 * s, -21 + 581 * s, s]; }; this.P = P;
     this.st = stage(b, (x, dt, st) => {
-      x.fillStyle = grad(x, 0, 200, '#3d1d75', '#8d3fae'); x.fillRect(0, 0, W, H);
+      x.fillStyle = grad(x, 0, 200, '#3d1d75', '#8d3fae'); x.fillRect(0, 0, W, H); dots(x);
       for (let i = 0; i < 9; i++) { const on = (Math.floor(st.t * 3) + i) % 3 === 0; oval(x, 60 + i * 110, 90, on ? 12 : 8, on ? 12 : 8, on ? '#ffe37a' : '#b978d6'); }
       // side floor and crowd
       poly(x, [[0, 250], [1000, 250], [1000, 600], [0, 600]], '#5b2a94');
@@ -57,12 +61,12 @@ const GAMES = [
       q(-1.28, 1.28, -.6, 14.6, '#2f1557'); q(-1, 1, -.6, 14.6, '#f0b469');
       for (let i = 0; i < 10; i += 2) q(-1 + i * .2, -1 + (i + 1) * .2, -.6, 14.6, '#e8a457');
       for (let i = -2; i <= 2; i++) { const a = P(i * .3, 5 + Math.abs(i) * .4), c = P(i * .3, 5.7 + Math.abs(i) * .4); poly(x, [[a[0] - 9, a[1]], [a[0] + 9, a[1]], [c[0], c[1]]], '#b8593a'); }
-      { const a = P(-1.28, 14.6), c = P(1.28, 14.6); rr(x, a[0] - 14, 92, c[0] - a[0] + 28, 44, 12, '#ff4f5e'); say(x, 'SPLAT LANES', 500, 115, 25, '#fff', null); x.fillStyle = '#24103f'; x.fillRect(a[0], 136, c[0] - a[0], a[1] - 136); q(-1, 1, 13.9, 14.6, '#c98544'); }
+      { const a = P(-1.28, 14.6), c = P(1.28, 14.6); box(x, a[0] - 14, 92, c[0] - a[0] + 28, 44, '#e6222e'); say(x, 'SPLAT LANES', 500, 115, 25, '#fff', null); x.fillStyle = '#24103f'; x.fillRect(a[0], 136, c[0] - a[0], a[1] - 136); q(-1, 1, 13.9, 14.6, '#c98544'); }
       // aim
       if (this.aim) { const a = this.aim; x.strokeStyle = '#fff'; x.lineWidth = 7; x.setLineDash([16, 14]); x.lineDashOffset = -st.t * 60; x.beginPath(); const A = P(a.x, .4), B = P(clamp(a.x + a.a * 1, -1.2, 1.2), 11); x.moveTo(A[0], A[1]); if (a.show) x.lineTo(B[0], B[1]); x.stroke(); x.setLineDash([]); if (a.show) oval(x, B[0], B[1], 12, 8, '#ff4f5e'); }
       this.step(dt, st);
       const things = this.pins.filter(p => !p.gone).map(p => [p.d, () => this.drawPin(x, p)]);
-      if (this.ball) things.push([this.ball.d, () => { const bl = this.ball, [bx, by, s] = P(bl.x, Math.max(-.3, bl.d)), r = 66 * s; oval(x, bx, by + 4 * s, r * 1.05, r * .3, 'rgba(45,27,78,.35)'); if (bl.pic) return put(x, bl.pic, bx, by - r, r * 2.3, bl.d * 2); oval(x, bx, by - r, r, r, E.cur.color); oval(x, bx - r * .35, by - r * 1.4, r * .28, r * .18, 'rgba(255,255,255,.6)'); const w = bl.d * 3; for (const [hx, hy] of [[0, -.2], [.25, .05], [-.2, .12]]) { const yy = Math.sin(w) * .5 + hy; if (Math.cos(w) > -.1) oval(x, bx + hx * r, by - r + yy * r, r * .1, r * .13, '#2d1b4e'); } }]);
+      if (this.ball) things.push([this.ball.d, () => { const bl = this.ball, [bx, by, s] = P(bl.x, Math.max(-.3, bl.d)), r = 66 * s; oval(x, bx, by + 4 * s, r * 1.05, r * .3, 'rgba(45,27,78,.35)'); if (bl.pic) return put(x, bl.pic, bx, by - r, r * 2.3, bl.d * 2); oval(x, bx, by - r, r, r, E.cur.color); oval(x, bx - r * .35, by - r * 1.4, r * .28, r * .18, 'rgba(255,255,255,.6)'); const w = bl.d * 3; for (const [hx, hy] of [[0, -.2], [.25, .05], [-.2, .12]]) { const yy = Math.sin(w) * .5 + hy; if (Math.cos(w) > -.1) oval(x, bx + hx * r, by - r + yy * r, r * .1, r * .13, '#111111'); } }]);
       things.sort((a, b2) => b2[0] - a[0]).forEach(t => t[1]());
     });
   },
@@ -78,14 +82,14 @@ const GAMES = [
   },
   drawPin(x, p) { const [a, b, s] = this.P(p.x, p.d), k = s * 1.5; if (p.down > 1.5) return; x.save(); x.globalAlpha = p.down ? clamp(2.4 - p.down * 1.6, 0, 1) : 1; if (!p.down) oval(x, a, b, 26 * k, 7 * k, 'rgba(45,27,78,.3)'); x.translate(a, b - (p.down ? Math.sin(Math.min(1, p.down * 1.6) * Math.PI) * 46 : 0)); x.rotate(p.rot); x.scale(k, k);
     x.fillStyle = '#fff'; x.beginPath(); x.moveTo(-14, 0); x.bezierCurveTo(-32, -45, -16, -62, -11, -78); x.bezierCurveTo(-22, -112, 22, -112, 11, -78); x.bezierCurveTo(16, -62, 32, -45, 14, 0); x.closePath(); x.fill(); x.fillStyle = 'rgba(123,63,196,.18)'; x.beginPath(); x.moveTo(5, 0); x.bezierCurveTo(18, -45, 8, -62, 5, -100); x.bezierCurveTo(20, -104, 16, -86, 11, -78); x.bezierCurveTo(16, -62, 32, -45, 14, 0); x.fill();
-    x.fillStyle = '#ff4f5e'; x.fillRect(-11, -76, 22, 5); x.fillRect(-13, -66, 26, 5); oval(x, -5, -90, 2.4, 3.4, '#2d1b4e'); oval(x, 5, -90, 2.4, 3.4, '#2d1b4e'); if (p.down) oval(x, 0, -82, 3, 3.6, '#2d1b4e'); x.restore(); },
+    x.fillStyle = '#ff4f5e'; x.fillRect(-11, -76, 22, 5); x.fillRect(-13, -66, 26, 5); oval(x, -5, -90, 2.4, 3.4, '#111111'); oval(x, 5, -90, 2.4, 3.4, '#111111'); if (p.down) oval(x, 0, -82, 3, 3.6, '#111111'); x.restore(); },
   async turn(t, E) {
     const st = this.st, P2 = this.P; this.rack(); let first = 0;
     for (let n = 0; n < 2; n++) {
       const b = this.ball = { x: 0, d: 0, v: 0, vx: 0 }, a = this.aim = { x: 0, a: 0, show: false }; let t0 = st.t, phase = 1;
       const mv = () => { if (!st.live || !phase) return; if (phase === 1) b.x = a.x = swing(st, t0, 3.4) * .8; else a.a = swing(st, t0, 2.6) * .95; requestAnimationFrame(mv); }; mv();
       if (S.virtual) { phase = 0; a.x = 0; this.aim = null;
-        if (!n) this.kind = this.BALLS[await st.choose('Say a number: which ball?', this.BALLS.map((q, i) => ({ x: 300 + i * 200, y: 380, pic: q.pic, n: q.n })))];
+        if (!n) this.kind = this.BALLS[await st.choose('Say a number: which ball?', this.BALLS.map((q, i) => ({ x: 300 + i * 200, y: 322, pic: q.pic, n: q.n })))];
         const k = this.kind; b.pic = k.pic === '🎳' ? null : k.pic; b.big = k.big; const go = await st.choose(n ? 'Second ball! Say a number to aim' : 'Say a number: where do we aim?', [-.64, -.32, 0, .32, .64].map(v => { const q = P2(v, 7); return { x: q[0] + v * 160, y: q[1] + 26, to: P2(v, 10).slice(0, 2), v }; }));
         a.a = (go - 2) * .32 + rnd(-k.wob, k.wob); b.curve = k.curve ? pick([-1, 1]) * k.curve : 0; a.a -= b.curve * .75;
       } else {
@@ -108,13 +112,13 @@ const GAMES = [
   setup(b, E) {
     this.rounds = LEN(4, 6, 9); this.net = 0; this.ball = null; this.spot = null;
     this.st = stage(b, (x, dt, st) => {
-      x.fillStyle = grad(x, 0, 430, '#ff8a3d', '#ffc26b'); x.fillRect(0, 0, W, H);
+      x.fillStyle = grad(x, 0, 430, '#ff8a3d', '#ffc26b'); x.fillRect(0, 0, W, H); dots(x);
       for (let r = 0; r < 3; r++) for (let i = 0; i < 17; i++) { const bob = Math.max(0, Math.sin(st.t * 5 + i * 1.7 + r)) * (this.cheer ? 16 : 3); oval(x, 30 + i * 60 + (r % 2) * 30, 215 + r * 62 - bob, 25, 27, ['#e8743b', '#db6034', '#cc4e30'][r]); if (r < 2) { oval(x, 22 + i * 60 + (r % 2) * 30, 210 + r * 62 - bob, 3, 4, '#7a2a23'); oval(x, 38 + i * 60 + (r % 2) * 30, 210 + r * 62 - bob, 3, 4, '#7a2a23'); } }
       x.fillStyle = '#a63f2c'; x.fillRect(0, 372, W, 40); say(x, 'GO  TEAM  GO', 330, 393, 24, '#ffd98a', null);
       x.fillStyle = grad(x, 412, 600, '#d98a4a', '#b9652f'); x.fillRect(0, 412, W, 188); x.strokeStyle = 'rgba(255,240,214,.8)'; x.lineWidth = 6; x.beginPath(); x.ellipse(850, 530, 320, 74, 0, Math.PI * .5, Math.PI * 1.5); x.stroke();
       // hoop
       rr(x, 905, 190, 18, 340, 6, '#5a3550'); poly(x, [[860, 212], [915, 230], [915, 250], [860, 236]], '#5a3550'); rr(x, 848, 96, 18, 160, 6, '#fff'); x.fillStyle = '#ff4f5e'; x.fillRect(848, 160, 8, 56);
-      this.SPOTS.forEach((s, i) => { const on = this.choosing || this.spot === s; oval(x, s.x, 540, 62, 18, on ? E.cur.color : 'rgba(255,240,214,.35)'); if (this.choosing) { const bob = Math.sin(st.t * 5 + i) * 6; rr(x, s.x - 66, 396 + bob, 132, 104, 18, '#fff'); say(x, S.virtual ? `${3 - i}: ${s.n}` : s.n, s.x, 422 + bob, 28, E.cur.color, null); say(x, s.pts + ' pts', s.x, 466 + bob, 36, '#2d1b4e', null); } });
+      this.SPOTS.forEach((s, i) => { const on = this.choosing || this.spot === s; oval(x, s.x, 540, 62, 18, on ? E.cur.color : 'rgba(255,240,214,.35)'); if (this.choosing) { const bob = Math.sin(st.t * 5 + i) * 6; box(x, s.x - 66, 396 + bob, 132, 104, '#fff'); say(x, S.virtual ? `${3 - i}: ${s.n}` : s.n, s.x, 422 + bob, 28, E.cur.color, null); say(x, s.pts + ' pts', s.x, 466 + bob, 36, '#111111', null); } });
       const sx = this.spot ? this.spot.x : 60; if (!this.choosing) put(x, E.cur.pic, sx, 478 - (this.jump || 0), 124);
       this.meter(x, st);
       const front = () => { this.net = Math.max(0, this.net - dt * 2); const s = Math.sin(this.net * 12) * this.net * 12; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); for (let i = 0; i <= 5; i++) { const a = 772 + i * 15, c = 786 + i * 9.5 + s; x.moveTo(a, 236); x.lineTo(c, 300 + this.net * 12); } for (let j = 1; j < 4; j++) { x.moveTo(772 + j * 4 + s * j / 4, 236 + j * 17); x.lineTo(847 - j * 5 + s * j / 4, 236 + j * 17); } x.stroke(); x.strokeStyle = '#ff4f5e'; x.lineWidth = 9; x.beginPath(); x.ellipse(810, 236, 40, 9, 0, 0, Math.PI); x.stroke(); };
@@ -122,7 +126,7 @@ const GAMES = [
       const bl = this.ball; if (bl && !bl.front) put(x, '🏀', bl.x, bl.y, 62, bl.r); front(); if (bl && bl.front) put(x, '🏀', bl.x, bl.y, 62, bl.r);
     });
   },
-  meter(x, st) { const m = this.m; if (!m) return; const v = m.stop ?? (m.v = swing(st, m.t0, 2.2)), L = 250, w = 500, y = 556; rr(x, L - 8, y - 8, w + 16, 46, 23, '#2d1b4e'); rr(x, L, y, w, 30, 15, '#ff4f5e'); const z = this.spot.z; rr(x, 500 - w / 2 * z * 1.5, y, w * z * 1.5, 30, 0, '#ffc91f'); x.fillStyle = '#2fc27d'; x.fillRect(500 - w / 2 * z, y, w * z, 30); x.fillStyle = '#fff'; x.fillRect(500 - w / 2 * z * .3, y, w * z * .3, 30); rr(x, 500 + v * w / 2 - 7, y - 14, 14, 58, 7, '#2d1b4e'); rr(x, 500 + v * w / 2 - 4, y - 11, 8, 52, 4, '#fff'); },
+  meter(x, st) { const m = this.m; if (!m) return; const v = m.stop ?? (m.v = swing(st, m.t0, 2.2)), L = 250, w = 500, y = 556; rr(x, L - 8, y - 8, w + 16, 46, 23, '#111111'); rr(x, L, y, w, 30, 15, '#ff4f5e'); const z = this.spot.z; rr(x, 500 - w / 2 * z * 1.5, y, w * z * 1.5, 30, 0, '#ffe45c'); x.fillStyle = '#2fc27d'; x.fillRect(500 - w / 2 * z, y, w * z, 30); x.fillStyle = '#fff'; x.fillRect(500 - w / 2 * z * .3, y, w * z * .3, 30); rr(x, 500 + v * w / 2 - 7, y - 14, 14, 58, 7, '#111111'); rr(x, 500 + v * w / 2 - 4, y - 11, 8, 52, 4, '#fff'); },
   async turn(t, E) {
     const st = this.st;
     for (let n = 0; n < 2; n++) {
@@ -138,7 +142,7 @@ const GAMES = [
       bl.front = true; st.run(.35, p => this.jump = Math.sin(p * Math.PI) * 60);
       await st.run(T, p => { bl.x = lerp(x0, tx, p); bl.y = y0 + vy0 * p + g * p * p / 2; bl.r += .12; });
       this.m = null;
-      if (made) { bl.front = false; this.net = 1; swish ? sfx.swish() : (sfx.rim(), sfx.swish()); this.cheer = true; const x1 = bl.x; await st.run(.4, p => { bl.x = lerp(x1, 810, p); bl.y = 226 + p * 120; }); st.puff(810, 300, 26, ['#ffc91f', '#fff', t.color]); st.pop(swish ? 'SWISH!' : pick(['Boom!', 'Buckets!', 'Yes!']), 640, 200, 80); st.run(.5, p => bl.y = 346 + 180 * p * p); await E.give(t, s.pts + (swish ? 2 : 0), swish ? 'Swish!' : 'In!'); this.cheer = false; }
+      if (made) { bl.front = false; this.net = 1; swish ? sfx.swish() : (sfx.rim(), sfx.swish()); this.cheer = true; const x1 = bl.x; await st.run(.4, p => { bl.x = lerp(x1, 810, p); bl.y = 226 + p * 120; }); st.puff(810, 300, 26, ['#ffe45c', '#fff', t.color]); st.pop(swish ? 'SWISH!' : pick(['Boom!', 'Buckets!', 'Yes!']), 640, 200, 80); st.run(.5, p => bl.y = 346 + 180 * p * p); await E.give(t, s.pts + (swish ? 2 : 0), swish ? 'Swish!' : 'In!'); this.cheer = false; }
       else { sfx.rim(); st.shake = 5; const dir = v > 0 ? -1 : -1.6, x1 = bl.x; st.pop(pick(['Boing!', 'So close!', 'Clank!', 'Oh noodles!']), 620, 180, 60); await st.run(1, p => { bl.x = x1 + dir * 170 * p; bl.y = 226 - 260 * p + 560 * p * p; bl.r -= .1; }); sfx.boing(); await st.run(.4); }
     }
     this.spot = null; this.ball = null;
@@ -150,7 +154,7 @@ const GAMES = [
   setup(b, E) {
     this.rounds = LEN(4, 6, 9); this.crab = { x: 700, hop: 0 }; this.ZONES = [[470, 600, 2, '#fff1b8'], [600, 720, 3, '#ffdf8a'], [720, 830, 4, '#ffc56e'], [830, 905, 7, '#ff9f6e']];
     this.st = stage(b, (x, dt, st) => {
-      x.fillStyle = grad(x, 0, 300, '#29a9e0', '#b5f0f2'); x.fillRect(0, 0, W, H); oval(x, 830, 110, 58, 58, '#fff2a8'); oval(x, 830, 110, 44, 44, '#ffd84a');
+      x.fillStyle = grad(x, 0, 300, '#29a9e0', '#b5f0f2'); x.fillRect(0, 0, W, H); dots(x); oval(x, 830, 110, 58, 58, '#fff2a8'); oval(x, 830, 110, 44, 44, '#ffd84a');
       for (const [cx, cy, k] of [[170, 120, 1], [500, 100, .7]]) { const o = Math.sin(st.t * .3 + cx) * 20; oval(x, cx + o, cy, 70 * k, 24 * k, '#fff'); oval(x, cx + 34 * k + o, cy - 18 * k, 38 * k, 28 * k, '#fff'); }
       x.fillStyle = '#1787c4'; x.fillRect(0, 290, W, 110); x.fillStyle = '#4cc3e6'; for (let i = 0; i < 12; i++) { x.beginPath(); x.ellipse((i * 100 + st.t * 14) % 1200 - 100, 325 + (i % 3) * 26, 46, 4, 0, 0, TAU); x.fill(); }
       put(x, '⛵', 300 + Math.sin(st.t * .2) * 40, 282, 70);
@@ -158,7 +162,7 @@ const GAMES = [
       put(x, '🌴', 60, 312, 190); put(x, '⛱️', 955, 400, 120);
       const Y0 = 450, Y1 = 575, sk = 34; x.fillStyle = 'rgba(255,255,255,.35)'; poly(x, [[70 + sk, Y0], [432, Y0], [420, Y1], [70 - sk, Y1]], 'rgba(255,255,255,.32)');
       for (const [a, c, p, col] of this.ZONES) { const s = v => (v - 440) / 465 * sk; poly(x, [[a - s(a) * .5, Y0], [c - s(c) * .5, Y0], [c + s(c) * .5, Y1], [a + s(a) * .5, Y1]], col); say(x, p, (a + c) / 2, 556, 34, '#a34b2a', null); }
-      if (this.mark != null) { const m = this.mark, bad = m < 470 || m > 905; oval(x, m, 512, 34, 13, bad ? '#2d1b4e' : '#ff4f5e'); oval(x, m, 512, 21, 8, '#fff'); oval(x, m, 512, 10, 4, bad ? '#2d1b4e' : '#ff4f5e'); }
+      if (this.mark != null) { const m = this.mark, bad = m < 470 || m > 905; oval(x, m, 512, 34, 13, bad ? '#111111' : '#ff4f5e'); oval(x, m, 512, 21, 8, '#fff'); oval(x, m, 512, 10, 4, bad ? '#111111' : '#ff4f5e'); }
       // net
       rr(x, 434, 288, 12, 290, 6, '#8a4b2f'); rr(x, 420, 296, 40, 12, 4, '#fff'); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i < 6; i++) { x.moveTo(424, 312 + i * 18); x.lineTo(456, 312 + i * 18); } for (let i = 0; i < 3; i++) { x.moveTo(424 + i * 16, 308); x.lineTo(424 + i * 16, 402); } x.stroke();
       const c = this.crab; if (S.virtual && !c.hold) c.x = 690 + Math.sin(st.t * 2) * 60; else if (!c.hold) c.x = 690 + Math.sin(st.t * 1.5 * SPEED()) * 165 + Math.sin(st.t * 2.7) * 25; c.hop = Math.max(0, c.hop - dt * 2.5);
@@ -222,25 +226,25 @@ const GAMES = [
     for (let i = 3; i < N - 1; i += Math.random() < .5 ? 3 : 4) this.tiles[i] = kinds[(i * 7 + Math.floor(rnd(0, 3))) % kinds.length];
     const n = E.teams.length, top = 150, bot = 450, lh = Math.min(100, (bot - top) / n), y0 = (top + bot) / 2 - lh * n / 2; const X = v => 70 + v * 850 / N; this.X = X; this.car = t => [X(t.shown), y0 + lh * (E.teams.indexOf(t) + .5)];
     this.st = stage(b, (x, dt, st) => {
-      x.fillStyle = grad(x, 0, 120, '#5ccdf2', '#c9f3f4'); x.fillRect(0, 0, W, 130); for (let i = 0; i < 6; i++) oval(x, i * 210, 128, 150, 52 + (i % 3) * 14, i % 2 ? '#6fd07a' : '#4fbf6d'); x.fillStyle = '#3eb35f'; x.fillRect(0, 118, W, 482);
+      x.fillStyle = grad(x, 0, 120, '#5ccdf2', '#c9f3f4'); x.fillRect(0, 0, W, 130); dots(x, 130); for (let i = 0; i < 6; i++) oval(x, i * 210, 128, 150, 52 + (i % 3) * 14, i % 2 ? '#6fd07a' : '#4fbf6d'); x.fillStyle = '#3eb35f'; x.fillRect(0, 118, W, 482);
       for (const [px, py, s] of [[90, 92, 80], [390, 84, 90], [660, 92, 76], [930, 86, 90]]) put(x, '🌳', px, py, s);
       E.teams.length < 6 && put(x, '🐄', 540, 108, 46);
       const Y = y0 - 12, hh = lh * n + 24; x.fillStyle = '#4c4a63'; x.fillRect(0, Y, W, hh); for (let i = 0; i < 26; i++) { x.fillStyle = i % 2 ? '#fff' : '#ff4f5e'; x.fillRect(i * 40, Y - 10, 40, 10); x.fillRect(i * 40, Y + hh, 40, 10); }
       x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 4; x.setLineDash([22, 18]); for (let i = 1; i < n; i++) { x.beginPath(); x.moveTo(0, y0 + lh * i); x.lineTo(W, y0 + lh * i); x.stroke(); } x.setLineDash([]);
-      const sq = Math.min(12, hh / 8); for (let r = 0; r * sq < hh; r++) for (let c = 0; c < 3; c++) { x.fillStyle = (r + c) % 2 ? '#fff' : '#2d1b4e'; x.fillRect(X(N) + c * sq, Y + r * sq, sq, Math.min(sq, hh - r * sq)); }
+      const sq = Math.min(12, hh / 8); for (let r = 0; r * sq < hh; r++) for (let c = 0; c < 3; c++) { x.fillStyle = (r + c) % 2 ? '#fff' : '#111111'; x.fillRect(X(N) + c * sq, Y + r * sq, sq, Math.min(sq, hh - r * sq)); }
       const s = Math.min(lh * .7, 850 / N * 1.5, 46); for (const [i, k] of Object.entries(this.tiles)) for (let j = 0; j < n; j++) put(x, { boost: '⚡', peel: '🍌', box: '🎁' }[k], X(+i), y0 + lh * (j + .5), s);
       E.teams.forEach((t, i) => { const d = t.score - t.shown; t.shown = Math.abs(d) < .02 ? t.score : t.shown + Math.sign(d) * Math.min(Math.abs(d), dt * Math.max(5, Math.abs(d) * 1.6)); const moving = d > .05, cy = y0 + lh * (i + .5), cx = X(t.shown), k = Math.min(lh / 74, 1.15); if (moving && Math.random() < .5) st.puff(cx - 40 * k, cy + 14 * k, 1, '#ddd', 60, 0); this.kart(x, cx, cy + (moving ? rnd(-1.5, 1.5) : 0), k, t, d < -.05 ? st.t * 14 : 0, st); });
       // gas dial
-      const g = this.dial; if (g) { const cx = 500, cy = 590; oval(x, cx, cy, 150, 150, '#2d1b4e'); const Z = this.Z; Z.forEach((z, i) => { x.fillStyle = ['#ffc91f', '#ff9d3b', '#ff7a4f', '#2fc27d', '#fff', '#2fc27d', '#ff7a4f', '#ff9d3b', '#ffc91f'][i]; x.beginPath(); const a = Math.PI + z.a * Math.PI, c = Math.PI + z.b * Math.PI; x.arc(cx, cy, 138, a, c); x.arc(cx, cy, 66, c, a, true); x.fill(); const m = (a + c) / 2; say(x, z.p, cx + Math.cos(m) * 103, cy + Math.sin(m) * 103, 26, '#2d1b4e', null); });
-        g.v = g.stop ?? (swing(st, g.t0, 2.3) + 1) / 2; const a = Math.PI + g.v * Math.PI; x.strokeStyle = '#2d1b4e'; x.lineWidth = 14; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * 128, cy + Math.sin(a) * 128); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 7; x.stroke(); oval(x, cx, cy, 26, 26, E.cur.color); }
+      const g = this.dial; if (g) { const cx = 500, cy = 590; oval(x, cx, cy, 150, 150, '#111111'); const Z = this.Z; Z.forEach((z, i) => { x.fillStyle = ['#ffe45c', '#ff9d3b', '#ff7a4f', '#2fc27d', '#fff', '#2fc27d', '#ff7a4f', '#ff9d3b', '#ffe45c'][i]; x.beginPath(); const a = Math.PI + z.a * Math.PI, c = Math.PI + z.b * Math.PI; x.arc(cx, cy, 138, a, c); x.arc(cx, cy, 66, c, a, true); x.fill(); const m = (a + c) / 2; say(x, z.p, cx + Math.cos(m) * 103, cy + Math.sin(m) * 103, 26, '#111111', null); });
+        g.v = g.stop ?? (swing(st, g.t0, 2.3) + 1) / 2; const a = Math.PI + g.v * Math.PI; x.strokeStyle = '#111111'; x.lineWidth = 14; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * 128, cy + Math.sin(a) * 128); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 7; x.stroke(); oval(x, cx, cy, 26, 26, E.cur.color); }
     });
     const w = [.17, .13, .1, .07, .06, .07, .1, .13, .17], p = [1, 2, 3, 5, 8, 5, 3, 2, 1]; let a = 0; this.Z = w.map((q, i) => ({ a, b: a += q, p: p[i] }));
   },
-  kart(x, cx, cy, k, t, spin, st) { x.save(); x.translate(cx, cy); x.rotate(spin); x.scale(k, k); oval(x, 0, 27, 48, 7, 'rgba(0,0,0,.25)'); put(x, t.pic, -6, -14, 46); x.fillStyle = t.color; x.beginPath(); x.moveTo(-46, 20); x.lineTo(-46, -2); x.quadraticCurveTo(-40, -6, -30, 4); x.lineTo(16, 4); x.quadraticCurveTo(44, 4, 50, 20); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(-28, 7, 44, 5); rr(x, -52, -10, 10, 14, 3, '#2d1b4e'); for (const w of [-28, 28]) { oval(x, w, 20, 12, 12, '#24163b'); oval(x, w, 20, 5, 5, '#fff'); x.save(); x.translate(w, 20); x.rotate(t.shown * 3); x.fillStyle = '#24163b'; x.fillRect(-1, -5, 2, 10); x.restore(); } x.restore(); },
+  kart(x, cx, cy, k, t, spin, st) { x.save(); x.translate(cx, cy); x.rotate(spin); x.scale(k, k); oval(x, 0, 27, 48, 7, 'rgba(0,0,0,.25)'); put(x, t.pic, -6, -14, 46); x.fillStyle = t.color; x.beginPath(); x.moveTo(-46, 20); x.lineTo(-46, -2); x.quadraticCurveTo(-40, -6, -30, 4); x.lineTo(16, 4); x.quadraticCurveTo(44, 4, 50, 20); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(-28, 7, 44, 5); rr(x, -52, -10, 10, 14, 3, '#111111'); for (const w of [-28, 28]) { oval(x, w, 20, 12, 12, '#24163b'); oval(x, w, 20, 5, 5, '#fff'); x.save(); x.translate(w, 20); x.rotate(t.shown * 3); x.fillStyle = '#24163b'; x.fillRect(-1, -5, 2, 10); x.restore(); } x.restore(); },
   async settle(t) { while (this.st.live && Math.abs(t.shown - t.score) > .02) await wait(60); },
   async turn(t, E) {
     const st = this.st, me = E; await this.settle(t); let z;
-    if (S.virtual) { const fuel = shuffle([['🌶️', 'Hot sauce'], ['🥤', 'Fizzy soda'], ['🫘', 'Beans'], ['🧀', 'Stinky cheese'], ['🍩', 'Donuts'], ['🦄', 'Unicorn'], ['🍌', 'Bananas'], ['🥒', 'Pickles']]).slice(0, 3), v = shuffle([pick([1, 2]), pick([3, 4]), pick([5, 6, 8])]); const c = await st.choose('Pick a silly fuel! Say 1, 2 or 3', fuel.map(([pic, n], i) => ({ x: 300 + i * 200, y: 490, pic, n }))); z = { p: v[c] }; v.forEach((p, i) => st.pop(i === c ? p + '!' : p, 300 + i * 200, 540, i === c ? 100 : 46, i === c ? '#ffc91f' : '#fff')); sfx.vroom(); }
+    if (S.virtual) { const fuel = shuffle([['🌶️', 'Hot sauce'], ['🥤', 'Fizzy soda'], ['🫘', 'Beans'], ['🧀', 'Stinky cheese'], ['🍩', 'Donuts'], ['🦄', 'Unicorn'], ['🍌', 'Bananas'], ['🥒', 'Pickles']]).slice(0, 3), v = shuffle([pick([1, 2]), pick([3, 4]), pick([5, 6, 8])]); const c = await st.choose('Pick a silly fuel! Say 1, 2 or 3', fuel.map(([pic, n], i) => ({ x: 300 + i * 200, y: 490, pic, n }))); z = { p: v[c] }; v.forEach((p, i) => st.pop(i === c ? p + '!' : p, 300 + i * 200, 540, i === c ? 100 : 46, i === c ? '#ffe45c' : '#fff')); sfx.vroom(); }
     else { this.dial = { t0: st.t }; await st.tap('Tap to hit the gas!'); const v = this.dial.stop = this.dial.v; z = this.Z.find(z => v >= z.a && v <= z.b) || this.Z[0]; sfx.vroom(); }
     if (z.p === 8) { st.pop('TURBO!', 500, 380, 90); confetti(60); }
     await E.give(t, z.p, z.p === 8 ? 'Turbo!' : 'Vroom!'); await this.settle(t); await alive(me); this.dial = null;
@@ -274,12 +278,12 @@ const GAMES = [
   setup(b, E) {
     this.me = E; this.hp = E.teams.length * LEN(24, 38, 55); this.col = pick([['#3fc380', '#2a9c6a'], ['#ff8a3d', '#dd6426'], ['#39a9f0', '#1f7fc9'], ['#f264a8', '#cc3f88']]); this.pies = []; this.shown = this.hp; this.line = 'I ate your homework! Ha ha!'; this.m = { x: 500, ow: 0 }; this.seed = [...Array(26)].map(() => [rnd(0, W), rnd(0, 330), rnd(1, 3)]);
     this.st = stage(b, (x, dt, st) => {
-      x.fillStyle = grad(x, 0, 420, '#2f1a66', '#a24bd1'); x.fillRect(0, 0, W, H); for (const [a, c, r] of this.seed) oval(x, a, c, r, r, '#e9d2ff'); oval(x, 860, 120, 56, 56, '#ffe9a8'); oval(x, 842, 108, 48, 48, '#fff6d8');
-      for (let i = 0; i < 9; i++) { const h = 90 + (i * 53) % 110; x.fillStyle = '#3d2280'; x.fillRect(i * 118 - 20, 420 - h, 96, h + 20); x.fillStyle = '#ffc91f'; for (let j = 0; j < 4; j++) if ((i + j) % 3) x.fillRect(i * 118 + (j % 2) * 34, 440 - h + Math.floor(j / 2) * 36, 16, 18); }
+      x.fillStyle = grad(x, 0, 420, '#2f1a66', '#a24bd1'); x.fillRect(0, 0, W, H); dots(x); for (const [a, c, r] of this.seed) oval(x, a, c, r, r, '#e9d2ff'); oval(x, 860, 120, 56, 56, '#ffe9a8'); oval(x, 842, 108, 48, 48, '#fff6d8');
+      for (let i = 0; i < 9; i++) { const h = 90 + (i * 53) % 110; x.fillStyle = '#3d2280'; x.fillRect(i * 118 - 20, 420 - h, 96, h + 20); x.fillStyle = '#ffe45c'; for (let j = 0; j < 4; j++) if ((i + j) % 3) x.fillRect(i * 118 + (j % 2) * 34, 440 - h + Math.floor(j / 2) * 36, 16, 18); }
       x.fillStyle = grad(x, 430, 600, '#563199', '#37206b'); x.fillRect(0, 430, W, 170);
       this.drawMonster(x, st, dt);
-      this.shown += (Math.max(0, this.left(E)) - this.shown) * Math.min(1, dt * 5); rr(x, 200, 74, 600, 32, 16, '#2d1b4e'); rr(x, 206, 80, 588 * clamp(this.shown / this.hp, .02, 1), 20, 10, '#ff4f5e'); say(x, `Monster power: ${Math.max(0, this.left(E))}`, 500, 90, 20, '#fff', null);
-      if (this.line) { x.font = '700 24px Nunito, sans-serif'; const w = x.measureText(this.line).width + 44, bx = clamp(this.m.x + 150, w / 2 + 12, W - w / 2 - 12); rr(x, bx - w / 2, 126, w, 50, 22, '#fff'); poly(x, [[bx - 40, 172], [bx - 12, 172], [bx - 48, 196]], '#fff'); x.fillStyle = '#2d1b4e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(this.line, bx, 152); }
+      this.shown += (Math.max(0, this.left(E)) - this.shown) * Math.min(1, dt * 5); rr(x, 200, 74, 600, 32, 16, '#111111'); rr(x, 206, 80, 588 * clamp(this.shown / this.hp, .02, 1), 20, 10, '#ff4f5e'); say(x, `Monster power: ${Math.max(0, this.left(E))}`, 500, 90, 20, '#fff', null);
+      if (this.line) { x.font = '700 25px "Comic Neue", "Comic Sans MS", sans-serif'; const w = x.measureText(this.line).width + 44, bx = clamp(this.m.x + 150, w / 2 + 12, W - w / 2 - 12); rr(x, bx - w / 2, 126, w, 50, 22, '#fff'); poly(x, [[bx - 40, 172], [bx - 12, 172], [bx - 48, 196]], '#fff'); x.fillStyle = '#111111'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(this.line, bx, 152); }
       E.teams.forEach((t, i) => { const px = 500 + (i - (E.teams.length - 1) / 2) * 120, on = t === E.cur; put(x, t.pic, px, 548 - (on ? 14 + Math.abs(Math.sin(st.t * 5)) * 14 : 0), on ? 104 : 78); });
       const p = this.pie; if (p) put(x, '🥧', p.x, p.y, p.s, p.r);
     });
@@ -290,7 +294,7 @@ const GAMES = [
     oval(x, m.x, 462, 130, 20, 'rgba(45,27,78,.4)'); x.save(); x.translate(m.x, y); x.scale(2 - sq, sq); if (dead) x.rotate(st.t * 8);
     for (const s of [-1, 1]) { x.strokeStyle = d; x.lineWidth = 30; x.lineCap = 'round'; x.beginPath(); x.moveTo(s * 95, 20); x.quadraticCurveTo(s * 165, 30 + Math.sin(st.t * 6 + s) * 24, s * 160, -50 + Math.sin(st.t * 6 + s) * 24); x.stroke(); oval(x, s * 50, 138, 38, 20, d); poly(x, [[s * 40, -118], [s * 82, -108], [s * 86, -176]], '#ffe9a8'); }
     x.fillStyle = c; x.beginPath(); x.moveTo(-118, 130); x.bezierCurveTo(-150, -40, -100, -140, 0, -140); x.bezierCurveTo(100, -140, 150, -40, 118, 130); for (let i = 0; i < 6; i++) x.quadraticCurveTo(118 - i * 39.3 - 19, i % 2 ? 122 : 156, 118 - (i + 1) * 39.3, 130); x.fill(); oval(x, 0, 78, 74, 56, 'rgba(255,255,255,.25)'); for (const [a, b, r] of [[-84, 20, 12], [-94, 56, 8], [86, 8, 13], [92, 44, 8]]) oval(x, a, b, r, r, d);
-    const bl = st.t % 3.2 < .12; for (const [ex, r] of [[-44, 26], [44, 26], [0, 32]]) { const ey = ex ? -62 : -88; oval(x, ex, ey, r, bl ? 4 : r, '#fff'); if (!bl) { if (m.ow > 0) { x.strokeStyle = '#2d1b4e'; x.lineWidth = 6; x.beginPath(); x.moveTo(ex - 9, ey - 9); x.lineTo(ex + 9, ey + 9); x.moveTo(ex + 9, ey - 9); x.lineTo(ex - 9, ey + 9); x.stroke(); } else oval(x, ex + Math.sin(st.t) * 7, ey + 6, r * .42, r * .42, '#2d1b4e'); } }
+    const bl = st.t % 3.2 < .12; for (const [ex, r] of [[-44, 26], [44, 26], [0, 32]]) { const ey = ex ? -62 : -88; oval(x, ex, ey, r, bl ? 4 : r, '#fff'); if (!bl) { if (m.ow > 0) { x.strokeStyle = '#111111'; x.lineWidth = 6; x.beginPath(); x.moveTo(ex - 9, ey - 9); x.lineTo(ex + 9, ey + 9); x.moveTo(ex + 9, ey - 9); x.lineTo(ex - 9, ey + 9); x.stroke(); } else oval(x, ex + Math.sin(st.t) * 7, ey + 6, r * .42, r * .42, '#111111'); } }
     const o = 30 + Math.sin(st.t * 3) * 7; oval(x, 0, 14, 58, o, '#5a1230'); oval(x, 0, 14 + o * .5, 30, o * .42, '#ff7a94'); for (const tx of [-34, -10, 14, 36]) poly(x, [[tx - 10, 16 - o * .86], [tx + 10, 16 - o * .86], [tx, 34 - o * .8]], '#fff');
     for (const p of this.pies) { oval(x, p.x, p.y, p.r, p.r * .8, '#fff6d8'); oval(x, p.x + 6, p.y + 4, p.r * .5, p.r * .4, '#ff8fb1'); oval(x, p.x - p.r * .4, p.y + p.r * .8, 7, 14, '#fff6d8'); } x.restore();
   },

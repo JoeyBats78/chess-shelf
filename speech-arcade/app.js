@@ -1,4 +1,4 @@
-// Chatterbox Arcade: setup screen, practice cards, turns and power-ups. The games themselves are in games.js.
+// Chatterbox Comics: setup screen, practice cards, turns and power-ups. The games themselves are in games.js.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -112,26 +112,26 @@ let toastT; function toast(html, ms = 1500) { const t = $('toast'); t.innerHTML 
 
 /* ---------- setup screen ---------- */
 const btn = (on, attrs, html, cls = 'chip') => `<button class="${cls}" aria-pressed="${!!on}" ${attrs}>${html}</button>`;
+// comic panels: picture, two dot colours, size, tilt
+const PANEL = { bowling: ['🎳', '#3fb8f0', '#1e9be0', 62, 8], hoops: ['🏀', '#ffb03b', '#ff8a1f', 70, -12], volley: ['🏐', '#ffd84a', '#ffc400', 34, 0], ships: ['🚢', '#58c9a5', '#1fa67a', 38, 0], race: ['🏎️', '#ff7b8a', '#ef4458', 66, 0], tiles: ['🎁', '#b387ef', '#8f58dd', 56, -6], monster: ['👹', '#7fd35c', '#4fae2c', 58, 0], random: ['🎲', '#ff9ccd', '#f0609f', 54, 10] };
 function renderGames() {
-  $('gameList').innerHTML = GAMES.map(g => `<button class="game" role="radio" aria-checked="${S.game === g.id}" data-game="${g.id}" style="--a:${g.sky[0]};--b:${g.sky[1]};--floor:${g.floor}">
-    <span class="art" aria-hidden="true">${g.art.map(([c, x, y, w, r = 0]) => `<span style="left:${x}%;top:${y}%;width:${w}%;transform:translate(-50%,-50%) rotate(${r}deg)">${one(c)}</span>`).join('')}</span>
-    <span class="cap"><b>${g.name}</b><small>${g.blurb}</small></span></button>`).join('') + `<button class="game" data-random="1" style="--a:#ff4f5e;--b:#ff8a1f;--floor:#a92340"><span class="art" aria-hidden="true"><span style="left:50%;top:48%;width:52%;transform:translate(-50%,-50%) rotate(-10deg)">${one('🎲')}</span></span><span class="cap"><b>Surprise me</b><small>Pick a game at random</small></span></button>`;
+  const cell = (id, name, blurb, attrs) => { const [e, a, b, w, r] = PANEL[id]; return `<button class="game g-${id}" ${attrs} style="--a:${a};--b:${b};--w:${w}%"><span class="capt">${name}</span><span class="art" aria-hidden="true" style="transform:rotate(${r}deg)">${one(e)}</span><small>${blurb}</small></button>`; };
+  $('gameList').innerHTML = GAMES.map(g => cell(g.id, g.name, g.blurb, `role="radio" aria-checked="${S.game === g.id}" data-game="${g.id}"`)).join('') + cell('random', 'Surprise me', 'Pick a game at random', 'data-random="1"');
 }
 function renderTabs() {
-  $('tabs').innerHTML = [['sounds', 'Speech sounds'], ['lang', 'Language'], ['mine', 'My own cards']].map(([k, n]) => `<button role="tab" class="tab" aria-selected="${S.tab === k && !$('search').value}" data-tab="${k}">${n}</button>`).join('');
+  $('tabs').innerHTML = [['sounds', 'Speech sounds'], ['lang', 'Language'], ['mine', 'My own cards']].map(([k, n]) => `<button role="tab" class="tab" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('');
 }
 const deckChip = (d, text) => btn(S.decks.includes(d.id), `data-deck="${esc(d.id)}"`, `${esc(text || d.name)} <i>${d.cards.length}</i>`);
+function renderQuick() {
+  const q = $('search').value.trim().toLowerCase(), item = (d, on) => `<button class="pickdeck" aria-pressed="${on}" data-deck="${esc(d.id)}"><b>${esc(d.name)}</b><small>${d.cards.length} cards${on ? ', in the pile' : ''}</small></button>`;
+  if (!q) { const mine = S.decks.map(id => DECKS[id]).filter(Boolean), more = ['r:i', 's:i', 'l:i', 'past', 'who', 'sh:i', 'opp'].map(id => DECKS[id]).filter(d => d && !mine.includes(d)); $('quick').innerHTML = mine.map(d => item(d, true)).join('') + more.slice(0, Math.max(0, 4 - mine.length)).map(d => item(d, false)).join(''); return; }
+  const toks = q.split(/\s+/), has = (kw, t) => t.length < 3 ? kw.split(/[^a-z]+/).includes(t) : kw.includes(t);
+  const decks = Object.values(DECKS).filter(d => toks.every(t => has(d.kw, t))), words = q.length < 3 ? [] : Object.values(DECKS).filter(d => !decks.includes(d) && d.cards.some(c => label(c).toLowerCase().includes(q))).slice(0, 24);
+  const list = ds => ds.map(d => item(d, S.decks.includes(d.id))).join('');
+  $('quick').innerHTML = list(decks) + (words.length ? `<p>Sets with a card that says “${esc(q)}”</p>${list(words)}` : '') || `<p>Nothing matches “${esc(q)}”. Try a sound (“sh”), a position (“r final”) or a skill (“plurals”).</p>`;
+}
 function renderLibrary() {
-  const q = $('search').value.trim().toLowerCase(), L = $('library'); renderTabs();
-  if (q) {
-    const toks = q.split(/\s+/), has = (kw, t) => t.length < 3 ? kw.split(/[^a-z]+/).includes(t) : kw.includes(t);
-    const decks = Object.values(DECKS).filter(d => toks.every(t => has(d.kw, t)));
-    const seen = new Set(), words = q.length < 3 ? [] : Object.values(DECKS).flatMap(d => d.cards.filter(c => label(c).toLowerCase().includes(q)).map(c => [d, c])).filter(([d]) => !seen.has(d.id) && seen.add(d.id));
-    L.innerHTML = (decks.length ? `<h3>Matching sets</h3><div class="row">${decks.map(d => deckChip(d)).join('')}</div>` : '') +
-      (words.length ? `<h3>Sets with a card that says “${esc(q)}”</h3><div class="row">${words.slice(0, 24).map(([d]) => deckChip(d)).join('')}</div>` : '') ||
-      `<p class="note">Nothing matches “${esc(q)}”. Try a sound (“sh”), a position (“r final”) or a skill (“plurals”). You can also make your own set under My own cards.</p>`;
-    return;
-  }
+  const L = $('library'); renderTabs();
   if (S.tab === 'sounds') {
     L.innerHTML = [...new Set(SOUNDS.map(s => s.group))].map(g => `<h3>${g}</h3><div class="sounds">${SOUNDS.filter(s => s.group === g).map(s => {
       const ps = ['i', 'm', 'f', 'mix'].filter(p => s[p]), ids = ps.map(p => s.id + ':' + p), all = ids.every(i => S.decks.includes(i));
@@ -167,16 +167,17 @@ function renderTeams() {
   renderStart();
 }
 function renderMode() {
-  $('mode').innerHTML = [[true, 'Virtual', 'Students call it out, you click'], [false, 'In person', 'Students tap and aim']].map(([v, n, d]) => `<button class="modebtn" aria-pressed="${S.virtual === v}" data-mode="${v}"><b>${n}</b><small>${d}</small></button>`).join('');
-  $('modeTip').hidden = !S.virtual;
+  $('mode').innerHTML = [[true, 'Virtual'], [false, 'In person']].map(([v, n]) => `<button aria-pressed="${S.virtual === v}" data-mode="${v}">${n}</button>`).join('');
+  $('modeLine').textContent = S.virtual ? 'Students call it out, you click' : 'Students tap and aim'; $('modeTip').hidden = !S.virtual;
 }
 function renderStart() {
   const n = pile().length, g = GAMES.find(g => g.id === S.game), ds = S.decks.map(d => DECKS[d]?.name).filter(Boolean);
   $('startInfo').innerHTML = `<b>${g.name}</b> <span>${n ? esc(ds.slice(0, 2).join(', ') + (ds.length > 2 ? ` and ${ds.length - 2} more` : '')) + `, ${n} cards` : 'Pick some cards first'}, ${S.count === 1 ? '1 player' : S.count + ' teams'}</span>`;
+  $('barTeams').innerHTML = S.teams.slice(0, S.count).map((t, i) => `<button data-maker="${i}" style="--c:${teamColor(i)}" aria-label="Customize ${esc(t.name)}">${one(teamPic(i))}<span>${esc(t.name)}</span></button>`).join('');
   $('start').disabled = $('flip').disabled = !n; save();
 }
 function toggleDeck(id) { S.decks = S.decks.includes(id) ? S.decks.filter(d => d !== id) : [...S.decks, id]; }
-function refresh() { renderLibrary(); renderPile(); }
+function refresh() { renderQuick(); renderLibrary(); renderPile(); }
 
 function homeEvents() {
   $('home').addEventListener('click', e => {
@@ -186,7 +187,7 @@ function homeEvents() {
     if (d.mode) { S.virtual = d.mode === 'true'; save(); renderMode(); renderTeams(); }
     else if (d.random) { S.game = pick(GAMES.filter(g => g.id !== S.game)).id; renderGames(); renderStart(); }
     else if (d.game) { S.game = d.game; renderGames(); renderStart(); }
-    else if (d.tab) { S.tab = d.tab; $('search').value = ''; renderLibrary(); save(); }
+    else if (d.tab) { S.tab = d.tab; renderLibrary(); save(); }
     else if (d.deck) { toggleDeck(d.deck); refresh(); }
     else if (d.mixed) { const ids = Object.keys(DECKS).filter(i => i.startsWith(d.mixed + ':')), all = ids.every(i => S.decks.includes(i)); S.decks = S.decks.filter(i => !ids.includes(i)).concat(all ? [] : ids); refresh(); }
     else if (d.group) { const ids = LANGUAGE.filter(l => l.group === d.group).map(l => l.id), all = ids.every(i => S.decks.includes(i)); S.decks = S.decks.filter(i => !ids.includes(i)).concat(all ? [] : ids); refresh(); }
@@ -200,8 +201,9 @@ function homeEvents() {
     else done = false;
     if (done) { sfx.tap(); if (sel && !b.isConnected) (host && $(host)?.querySelector(sel) || document.querySelector(sel))?.focus({ preventScroll: true }); }
   });
-  $('teamList').addEventListener('input', e => { if (e.target.dataset.name) { S.teams[e.target.dataset.name].name = e.target.value; registerChar(+e.target.dataset.name); save(); } });
-  $('search').addEventListener('input', renderLibrary);
+  $('teamList').addEventListener('input', e => { if (e.target.dataset.name) { S.teams[e.target.dataset.name].name = e.target.value; registerChar(+e.target.dataset.name); renderStart(); } });
+  $('search').addEventListener('input', renderQuick);
+  $('browse').onclick = () => document.querySelector('.targets').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
   $('library').addEventListener('submit', e => { e.preventDefault(); const id = $('setId').value || 'mine' + Date.now(), s = { id, name: $('setName').value.trim(), text: $('setText').value };
     if (!s.name || !s.text.trim()) return; S.sets = S.sets.some(x => x.id === id) ? S.sets.map(x => x.id === id ? s : x) : [...S.sets, s]; if (!S.decks.includes(id)) S.decks.push(id); buildDecks(); refresh(); toast('Saved and added to the pile'); });
   $('clearPile').onclick = () => { S.decks = []; S.off = []; refresh(); };
@@ -237,27 +239,28 @@ const PHRASES = ['The magic word is ___.', 'My robot said ___.', 'I whispered __
 function cardHTML(c, head, buttons) {
   const phrase = c.word && S.level === 'phrase' ? esc(pick(PHRASES)).replace('___', `<mark>${esc(c.word)}</mark>`) : '';
   const how = c.word ? (S.level === 'sentence' ? 'Make up a sentence with this word' : S.silly && Math.random() < .35 ? pick(STYLES) : S.level === 'phrase' ? 'Say the whole sentence 3 times' : 'Say it 3 times') : '';
-  return `<div class="box card" role="dialog" aria-modal="true" aria-label="Practice card">${head}
-    <div class="card-in"><div class="card-pic">${pics(c.pic) || `<span class="bigword">${esc((c.word || c.q)[0].toUpperCase())}</span>`}</div>
-    <div class="card-text"><p class="from">${esc(c.deck || (c.sound.length < 6 ? c.sound + ' sound' : c.sound))}</p>
+  const burst = '<svg class="burst-bg" aria-hidden="true" viewBox="0 0 560 520"><path d="M280 10L330 100 430 40 430 150 545 160 460 245 550 330 435 350 440 470 335 420 280 512 225 420 120 470 125 350 10 330 100 245 15 160 130 150 130 40 230 100Z"/></svg>';
+  return `<div class="card" role="dialog" aria-modal="true" aria-label="Practice card">
+    <div class="panel card-pic">${burst}${pics(c.pic) || `<span class="bigword">${esc((c.word || c.q)[0].toUpperCase())}</span>`}<h2 class="capt">${head.title}</h2></div>
+    <div class="bubble"><p class="from">${esc(c.deck || (c.sound.length < 6 ? c.sound + ' sound' : c.sound))}</p>
       <p class="${c.word ? 'word' : 'question'}">${esc(label(c)).replace(/_+/g, '<span class="blank"></span>')}</p>
-      ${phrase ? `<p class="phrase">${phrase}</p>` : ''}${how ? `<p class="how">${how}</p>` : ''}
-      ${c.word ? `<div class="reps" aria-label="Count each try">${[1, 2, 3].map(n => `<button data-rep="${n}" aria-pressed="false" aria-label="Try ${n}">${one('⭐')}</button>`).join('')}</div>` : c.a ? `<p class="answer" hidden>${esc(c.a)}</p>` : ''}
-      <div class="row">${canSpeak ? '<button class="btn plain small" data-act="hear">Hear it</button>' : ''}${c.a ? '<button class="btn plain small" data-act="answer">Show answer</button>' : ''}${buttons.extra || ''}</div>
-    </div></div><div class="row center acts">${buttons.main}</div></div>`;
+      ${phrase ? `<p class="phrase">${phrase}</p>` : ''}${how ? `<p class="how">${how}!</p>` : ''}${c.a ? `<p class="answer" hidden>${esc(c.a)}</p>` : ''}</div>
+    <div class="card-tools">${c.word ? `<div class="reps" role="group" aria-label="Count each try">${['Pow!', 'Zap!', 'Boom!'].map((w, n) => `<button data-rep="${n + 1}" aria-pressed="false" aria-label="Try ${n + 1}">${w}</button>`).join('')}</div>` : ''}
+      <div class="row">${canSpeak ? '<button class="btn plain small" data-act="hear">Hear it</button>' : ''}${c.a ? '<button class="btn plain small" data-act="answer">Show answer</button>' : ''}${buttons.extra || ''}</div></div>
+    <p class="panel next">${head.note}</p><div class="acts">${buttons.main}</div></div>`;
 }
 function wireCard(c, on) {
-  over.hidden = false; over.querySelector('.hot')?.focus({ preventScroll: true });
+  over.hidden = false; over.classList.add('page'); over.scrollTop = 0; over.querySelector('.hot')?.focus({ preventScroll: true });
   over.onclick = e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.rep) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); if (on) sfx.star(+b.dataset.rep); return; }
     const a = b.dataset.act; if (a === 'hear') return speak(c.word || c.q); if (a === 'answer') { const p = over.querySelector('.answer'); p.hidden = !p.hidden; b.textContent = p.hidden ? 'Show answer' : 'Hide answer'; return; }
     if (a) on(a);
   };
 }
-const closeOver = () => { over.hidden = true; over.onclick = null; over.innerHTML = ''; try { speechSynthesis.cancel(); } catch (e) {} };
+const closeOver = () => { over.hidden = true; over.classList.remove('page'); over.onclick = null; over.innerHTML = ''; try { speechSynthesis.cancel(); } catch (e) {} };
 function flipThrough() {
   const cs = shuffle(pile()); let i = 0;
-  const show = () => { over.innerHTML = cardHTML(cs[i], `<div class="card-head"><b>Card ${i + 1} of ${cs.length}</b><button class="btn small" data-act="close">Close</button></div>`, { main: `<button class="btn" data-act="back" ${i ? '' : 'disabled'}>Back</button><button class="btn hot big" data-act="next">${i < cs.length - 1 ? 'Next card' : 'All done'}</button>` });
+  const show = () => { over.innerHTML = cardHTML(cs[i], { title: 'Practice time!', note: `Card ${i + 1} of ${cs.length}` }, { extra: '<button class="btn plain small" data-act="close">Close</button>', main: `<button class="btn" data-act="back" ${i ? '' : 'disabled'}>Back</button><button class="btn hot big" data-act="next">${i < cs.length - 1 ? 'Next card' : 'All done'}</button>` });
     wireCard(cs[i], a => { if (a === 'back') i--; else if (a === 'next') { sfx.good(); i++; } if (a === 'close' || i >= cs.length) { closeOver(); $('flip').focus(); if (i >= cs.length) confetti(); } else show(); }); };
   show();
 }
@@ -326,7 +329,7 @@ function nextCard() { if (!E.cards.length) { E.cards = shuffle(pile()); if (E.ca
 function askCard(t) {
   return new Promise(res => { const me = E; let c;
     const show = () => { c = nextCard(); const last = E.game.rounds ? `Round ${E.round} of ${E.game.rounds}` : `Round ${E.round}`;
-      over.innerHTML = cardHTML(c, `<div class="card-head" style="--c:${t.color}">${one(t.pic)}<b>${esc(t.name)}, you’re up!</b><small>${last}</small></div>`, { extra: '<button class="btn plain small" data-act="skip">Different card</button>', main: `<button class="btn${S.virtual ? ' plain' : ''}" data-act="work">${S.virtual ? 'Save card for later' : 'Needs more practice'}</button><button class="btn hot big" data-act="ok">OK, take your turn!</button>` });
+      over.innerHTML = cardHTML(c, { title: `${one(t.pic)} ${esc(t.name)}, go!`, note: `<b>${last}</b> <span>Next up: ${E.game.name}</span>` }, { extra: `<button class="btn plain small" data-act="skip">Different card</button><button class="btn plain small" data-act="work">${S.virtual ? 'Save for later' : 'Needs more practice'}</button>`, main: `<button class="btn hot big" data-act="ok">OK, take your turn!</button>` });
       wireCard(c, a => { if (me !== E) return; if (a === 'skip') return show(); t.said++; if (a === 'ok') t.ok++; else t.work.push(label(c)); closeOver(); sfx.good(); res(); }); };
     show(); });
 }
@@ -361,7 +364,6 @@ function goHome() { E?.game.stop?.(); E = null; closeOver(); $('play').hidden = 
 
 function boot() {
   initChars(); buildDecks(); S.decks = S.decks.filter(d => DECKS[d]); if (!GAMES.some(g => g.id === S.game)) S.game = GAMES[0].id;
-  $('crowd').innerHTML = ['🦁', '🐸', '🦊', '🐼', '🦄'].map(c => one(c)).join('');
   new ResizeObserver(([e]) => document.documentElement.style.setProperty('--tb', e.borderBoxSize[0].blockSize + 'px')).observe(document.querySelector('.topbar'));
-  renderMode(); renderGames(); renderLibrary(); renderTeams(); renderPile(); homeEvents();
+  renderMode(); renderGames(); renderQuick(); renderLibrary(); renderTeams(); renderPile(); homeEvents();
 }
