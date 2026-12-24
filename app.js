@@ -163,7 +163,7 @@ function setProgress(b, p, manual) {
   if (manual) { b.progress = p; b.done = p >= 100; if (b.done) b.doneAt = b.doneAt || Date.now(); else delete b.doneAt; }
   else if (!b.done && p > (b.progress || 0)) {
     b.progress = Math.min(p, 100);
-    if (b.progress >= 100) { b.done = true; b.doneAt = Date.now(); toast('Book completed! It joins The Royal Collection'); }
+    if (b.progress >= 100) { b.done = true; b.doneAt = Date.now(); toast('Book completed! It joins Completed'); }
   }
 }
 
@@ -643,7 +643,7 @@ function goldCaseHTML(list, bc) {
     const near = S.books.filter(b => b.progress > 0).sort((a, b) => b.progress - a.progress)[0];
     rows = shelf(`<div class="rc-empty"><b>Reserved for finished books</b><span>${near ? `Closest: ${esc(near.title)}, ${esc(pctLabel(near))} read` : 'Complete a book and it takes its place here.'}</span></div>`, '');
   }
-  return `<div class="rc-head">${RC_CREST}<div class="rc-plaque"><b>The Royal Collection</b><small>${list.length ? `${list.length} completed` : 'Completed books'}</small></div></div>${rows}<span class="rc-sheen" aria-hidden="true"></span>`;
+  return `<div class="rc-head">${RC_CREST}<div class="rc-plaque"><b>Completed</b><small>${list.length ? `${list.length} completed` : 'Completed books'}</small></div></div>${rows}<span class="rc-sheen" aria-hidden="true"></span>`;
 }
 function layoutShelf(list) {
   if (list) shelfList = list;
@@ -2974,7 +2974,7 @@ function openBookSheet(id, o = {}) {
     const refresh = () => { const f = $('.sheet-book .book', s); if (f) f.outerHTML = book3d(b, 'div'); };
     pr.oninput = () => { out.textContent = pr.value + '%'; };
     pr.onchange = async () => { setProgress(b, +pr.value, true); await saveBook(b); rerender(); openBookSheet(b.id); };
-    const d = $('#bsDone', s); if (d) d.onclick = async () => { setProgress(b, 100, true); await saveBook(b); rerender(); openBookSheet(b.id); toast('Book completed! It joins The Royal Collection'); };
+    const d = $('#bsDone', s); if (d) d.onclick = async () => { setProgress(b, 100, true); await saveBook(b); rerender(); openBookSheet(b.id); toast('Book completed! It joins Completed'); };
     const u = $('#bsUndone', s); if (u) u.onclick = async () => { setProgress(b, Math.min(b.progress, 99), true); await saveBook(b); rerender(); openBookSheet(b.id); };
     $('#bsReset', s).onclick = async () => { setProgress(b, 0, true); b.pos = null; await saveBook(b); rerender(); openBookSheet(b.id); };
     const rd = $('#bsRead', s); if (rd) rd.onclick = () => openReader(b.id);
