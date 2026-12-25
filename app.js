@@ -5281,11 +5281,12 @@ const OPENINGS = [
   { id: 'viennag', name: 'Vienna Gambit', side: 'w', moves: '1.e4 e5 2.Nc3', file: 'openings/vienna-gambit.json', color: '#5fa8a0' },
   { id: 'london', name: 'London System', side: 'w', moves: '1.d4 and 2.Bf4', file: 'openings/london.json', color: '#7fb8f0' },
   { id: 'hillbilly', name: 'Hillbilly Attack', side: 'w', moves: '1.e4 c6 2.Bc4', file: 'openings/hillbilly.json', color: '#f2a541' },
-  { id: 'scandinavian', name: 'Scandinavian Defense', side: 'b', moves: '1.e4 d5', file: 'openings/scandinavian.json', color: '#f07a6a' },
+  { id: 'scandi', name: 'Scandinavian Defense', side: 'b', moves: '1.e4 d5', file: 'openings/scandinavian.json', color: '#f07a6a' },
   { id: 'caro', name: 'Caro-Kann Defense', side: 'b', moves: '1.e4 c6', file: 'openings/caro.json', color: '#d99bea' },
   { id: 'modern', name: 'Modern Defense', side: 'b', moves: '1…g6 against anything', file: 'openings/modern.json', color: '#81b64c' },
   { id: 'french', name: 'French Defense', side: 'b', moves: '1.e4 e6', file: 'openings/french.json', color: '#6f9be8' },
-  { id: 'dutch', name: 'Dutch Defense', side: 'b', moves: '1.d4 f5, also against 1.c4 and 1.Nf3', first: 'f5', file: 'openings/dutch.json', color: '#e8913a' }
+  { id: 'dutch', name: 'Dutch Defense', side: 'b', moves: '1.d4 f5, also against 1.c4 and 1.Nf3', first: 'f5', file: 'openings/dutch.json', color: '#e8913a' },
+  { id: 'antilondon', name: 'Anti-London', side: 'b', moves: '1.d4 Nf6 2.Bf4 c5', file: 'openings/antilondon.json', color: '#b8a042' }
   // more openings: add an entry and a JSON file built with the same script
 ];
 const ODB = {}; // id -> course data, loaded on demand
@@ -5460,7 +5461,7 @@ const opDone = l => !!opRec(l.id);
 function opDueCount(id) { const l = opS().l, now = Date.now(); return Object.keys(l).filter(k => k.startsWith(id + ':') && l[k].due <= now).length; }
 function opRowSub(o) {
   const C = ODB[o.id], l = opS().l, n = Object.keys(l).filter(k => k.startsWith(o.id + ':')).length;
-  return C ? (n ? `${Math.min(n, C.lines.length)} of ${C.lines.length} lines learned · your games` : `${o.moves} · main lines, sidelines and your games`) : (n ? `${n} lines learned` : `${o.moves} · main lines, sidelines and your games`);
+  return C ? (n ? `${Math.min(n, C.lines.length)} of ${C.lines.length} lines learned · your games` : `${o.moves} · main lines, sidelines and your games`) : (n ? `${n} line${n > 1 ? 's' : ''} learned` : `${o.moves} · main lines, sidelines and your games`);
 }
 
 function opSideSheet(sd) {
@@ -5630,8 +5631,10 @@ function opExpected() { const O = PX.op, C = OP.C, bd = PX.board; if (O.kind ===
 // arrows a study's author drew: all of them in their own position; plans (blue) stay up through the reply, like the note they go with
 const AR_COL = { G: '#81b64c', R: '#e0524d', B: '#4a90d9', Y: '#e6b33d' };
 function opDrawn(but = '') {
-  const O = PX.op, l = O.line, i = O.i; if (O.kind !== 'learn' || !l || !l.ar) return [];
-  const plans = OP.C.mineIdx(i) ? (l.ar[i - 1] || []).filter(a => a[0] === 'B') : [];
+  const O = PX.op, i = O.i; let l = O.line; if (O.kind !== 'learn' || !l || !l.ar) return [];
+  const mine = OP.C.mineIdx(i), hold = OP.C.d.hold; // hold: every mark stays as long as its note, and green ones turn blue next to the arrow you play
+  let plans = mine ? (l.ar[i - 1] || []).filter(a => hold || a[0] === 'B') : [];
+  if (hold && mine && i < O.end) { const blue = a => a[0] === 'G' ? 'B' + a.slice(1) : a; plans = plans.map(blue); l = { ar: { [i]: (l.ar[i] || []).map(blue).filter(a => !plans.includes(a)) } }; }
   return plans.concat(l.ar[i] || []).filter(a => a.slice(1) !== but).map(a => a.length < 5 ? { ring: true, from: a.slice(1), color: AR_COL[a[0]] || AR_COL.G, opacity: .75 } : { from: a.slice(1, 3), to: a.slice(3, 5), color: AR_COL[a[0]] || AR_COL.G, opacity: .7 });
 }
 function opArrow(san, color = '#81b64c') { const c = new Chess(PX.board.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) PX.board.setArrows([...opDrawn(m.from + m.to), { from: m.from, to: m.to, color, opacity: .8 }]); }
@@ -5640,9 +5643,9 @@ function opMove(m) {
   const O = PX.op, C = OP.C; if (!O || O.busy || O.done || !PX.on) return;
   const e = opExpected(); if (!e) return;
   const c = new Chess(PX.board.curFen()), mv = c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' }); if (!mv) return;
-  if (mv.san === e.m) {
+  if (mv.san === e.m || (O.kind === 'real' && e.par.c.some(c => c.m === mv.san))) { // playing freely, any of the course's own moves will do
     pxAuto(m.from + m.to + (m.promotion || '')); O.i++; PX.board.setArrows([]);
-    O.msg = O.kind === 'learn' ? null : { cls: 'ok', text: `${opMoveNo(O.i - 1)}${e.m} ✓` };
+    O.msg = O.kind === 'learn' ? null : { cls: 'ok', text: `${opMoveNo(O.i - 1)}${mv.san} ✓` };
     return opAdvance();
   }
   if ((e.a || []).includes(mv.san)) { O.msg = { cls: 'miss', text: `${mv.san} is fine too`, sub: `But your line plays ${opMoveNo(O.i)}${e.m}. Try that.` }; pxDraw(); return; }
@@ -5742,7 +5745,7 @@ function opDrawExplore(el) {
   if (!nd) body = `<div class="px-fb px-miss"><b>Out of the course</b><div class="mute small">${C.d.credits ? 'The study doesn’t cover this move.' : 'Too few games reach this position to give reliable numbers.'} Go back a move.</div></div>`;
   else if (!nd.c.length) body = `<div class="px-fb"><b>End of the course here</b><div class="mute small">From here, play on general principles. Go back to look at other moves.</div></div>`;
   else if (myTurn) { const r = nd.c[0], idea = opNote(C, O.path.concat(r.m)); body = `<div class="px-fb px-ok"><b>Your move: ${opMoveNo(O.path.length)}${esc(r.m)}</b><div class="mute small">Engine ${opEval(r.e)}${r.a && r.a.length ? ` · also playable: ${esc(r.a.join(', '))}` : ''}</div>${idea ? `<div class="op-idea">${esc(idea)}</div>` : ''}</div>
-      <button class="op-rep" data-xm="${esc(r.m)}"><b>${opMoveNo(O.path.length)}${esc(r.m)}</b><span class="grow"></span>${icon('fwd')}</button>`; }
+      ${nd.c.map(c => `<button class="op-rep" data-xm="${esc(c.m)}"><b>${opMoveNo(O.path.length)}${esc(c.m)}</b>${c === r ? '' : '<small class="mute">also in this course</small>'}<span class="grow"></span>${icon('fwd')}</button>`).join('')}`; }
   else {
     const rows = nd.c.map(c => ({ c, p: opProb(c, b) })).sort((x, y) => y.p - x.p);
     body = `<div class="op-xh"><span>${C.opp}'s replies at chess.com ${opBandLabel(C, b)}</span><span>You score</span></div>${rows.map(({ c, p }) => `<button class="op-x" data-xm="${esc(c.m)}"><b>${opMoveNo(O.path.length)}${esc(c.m)}</b>${c.q ? `<span class="op-q ${c.q}">${c.q === 'b' ? '??' : '?'}</span>` : ''}<span class="op-bar"><i style="width:${opKnown(c) ? Math.round(p * 100) : 0}%"></i></span><span class="op-p">${opKnown(c) ? opPct(p) : '–'}</span><span class="op-s">${c.s[b] != null ? opMy(C, c.s[b]) + '%' : '–'}</span></button>`).join('')}
