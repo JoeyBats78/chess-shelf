@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { createRequire }
 const here = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const req = createRequire(path.resolve(process.argv[2] || '.', 'x.js'));
 const { icons } = req('@iconify-json/fluent-emoji-flat/icons.json'), chars = req('@iconify-json/fluent-emoji-flat/chars.json');
-const text = ['cards.js', 'games.js', 'app.js', 'maker.js', 'index.html'].map(f => fs.existsSync(path.join(here, f)) ? fs.readFileSync(path.join(here, f), 'utf8') : '').join('\n');
+const text = ['cards.js', 'games.js', 'games2.js', 'setup.js', 'app.js', 'maker.js', 'index.html'].map(f => fs.existsSync(path.join(here, f)) ? fs.readFileSync(path.join(here, f), 'utf8') : '').join('\n');
 const out = {}, missing = new Set();
 for (const { segment: s } of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text)) {
   if (!/\p{Extended_Pictographic}/u.test(s) || /^[©®™]$/.test(s)) continue;

@@ -1,4 +1,4 @@
-// Chatterbox Comics: setup screen, practice cards, turns and power-ups. The games themselves are in games.js.
+// Chatterbox Arcade: setup screen, practice cards, turns and power-ups. The games themselves are in games.js.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -33,7 +33,7 @@ const KEY = 'chatterbox-v1';
 const MASCOTS = ['🦊', '🐸', '🐼', '🦁', '🐙', '🦄', '🐵', '🐯', '🐷', '🐧', '🦖', '🐨', '👽', '🤖', '👻', '🐲'];
 const COLORS = ['#ff4f5e', '#1f9ae0', '#17a673', '#9b5de5', '#ff8a1f', '#e0479e'];
 const NAMES = ['Funky Foxes', 'Disco Frogs', 'Pizza Pandas', 'Loud Lions', 'Wiggly Octopuses', 'Sparkle Unicorns'];
-const S = { virtual: true, game: 'bowling', decks: ['r:i'], off: [], tab: 'sounds', level: 'word', silly: true, grade: 0, count: 2, length: 'medium', pranks: 'wild', speed: 'normal', sound: true, sets: [],
+const S = { virtual: true, game: 'bowling', decks: ['r:i'], off: [], tab: 'lang', featured: null, level: 'word', silly: true, grade: 0, count: 2, length: 'medium', pranks: 'wild', speed: 'normal', sound: true, sets: [],
   teams: NAMES.map((n, i) => ({ name: n, pic: MASCOTS[i] })) };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -112,32 +112,13 @@ let toastT; function toast(html, ms = 1500) { const t = $('toast'); t.innerHTML 
 
 /* ---------- setup screen ---------- */
 const btn = (on, attrs, html, cls = 'chip') => `<button class="${cls}" aria-pressed="${!!on}" ${attrs}>${html}</button>`;
-// comic panels: picture, two dot colours, size, tilt
-const PANEL = { bowling: ['🎳', '#3fb8f0', '#1e9be0', 62, 8], hoops: ['🏀', '#ffb03b', '#ff8a1f', 70, -12], volley: ['🏐', '#ffd84a', '#ffc400', 34, 0], ships: ['🚢', '#58c9a5', '#1fa67a', 38, 0], race: ['🏎️', '#ff7b8a', '#ef4458', 66, 0], tiles: ['🎁', '#b387ef', '#8f58dd', 56, -6], monster: ['👹', '#7fd35c', '#4fae2c', 58, 0], random: ['🎲', '#ff9ccd', '#f0609f', 54, 10] };
-function renderGames() {
-  const cell = (id, name, blurb, attrs) => { const [e, a, b, w, r] = PANEL[id]; return `<button class="game g-${id}" ${attrs} style="--a:${a};--b:${b};--w:${w}%"><span class="capt">${name}</span><span class="art" aria-hidden="true" style="transform:rotate(${r}deg)">${one(e)}</span><small>${blurb}</small></button>`; };
-  $('gameList').innerHTML = GAMES.map(g => cell(g.id, g.name, g.blurb, `role="radio" aria-checked="${S.game === g.id}" data-game="${g.id}"`)).join('') + cell('random', 'Surprise me', 'Pick a game at random', 'data-random="1"');
-}
 function renderTabs() {
-  $('tabs').innerHTML = [['sounds', 'Speech sounds'], ['lang', 'Language'], ['mine', 'My own cards']].map(([k, n]) => `<button role="tab" class="tab" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('');
+  $('tabs').innerHTML = [['lang', 'Language'], ['mine', 'My own cards']].map(([k, n]) => `<button role="tab" class="tab" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('');
 }
 const deckChip = (d, text) => btn(S.decks.includes(d.id), `data-deck="${esc(d.id)}"`, `${esc(text || d.name)} <i>${d.cards.length}</i>`);
-function renderQuick() {
-  const q = $('search').value.trim().toLowerCase(), item = (d, on) => `<button class="pickdeck" aria-pressed="${on}" data-deck="${esc(d.id)}"><b>${esc(d.name)}</b><small>${d.cards.length} cards${on ? ', in the pile' : ''}</small></button>`;
-  if (!q) { const mine = S.decks.map(id => DECKS[id]).filter(Boolean), more = ['r:i', 's:i', 'l:i', 'past', 'who', 'sh:i', 'opp'].map(id => DECKS[id]).filter(d => d && !mine.includes(d)); $('quick').innerHTML = mine.map(d => item(d, true)).join('') + more.slice(0, Math.max(0, 4 - mine.length)).map(d => item(d, false)).join(''); return; }
-  const toks = q.split(/\s+/), has = (kw, t) => t.length < 3 ? kw.split(/[^a-z]+/).includes(t) : kw.includes(t);
-  const decks = Object.values(DECKS).filter(d => toks.every(t => has(d.kw, t))), words = q.length < 3 ? [] : Object.values(DECKS).filter(d => !decks.includes(d) && d.cards.some(c => label(c).toLowerCase().includes(q))).slice(0, 24);
-  const list = ds => ds.map(d => item(d, S.decks.includes(d.id))).join('');
-  $('quick').innerHTML = list(decks) + (words.length ? `<p>Sets with a card that says “${esc(q)}”</p>${list(words)}` : '') || `<p>Nothing matches “${esc(q)}”. Try a sound (“sh”), a position (“r final”) or a skill (“plurals”).</p>`;
-}
 function renderLibrary() {
   const L = $('library'); renderTabs();
-  if (S.tab === 'sounds') {
-    L.innerHTML = [...new Set(SOUNDS.map(s => s.group))].map(g => `<h3>${g}</h3><div class="sounds">${SOUNDS.filter(s => s.group === g).map(s => {
-      const ps = ['i', 'm', 'f', 'mix'].filter(p => s[p]), ids = ps.map(p => s.id + ':' + p), all = ids.every(i => S.decks.includes(i));
-      return `<div class="sound${ids.some(i => S.decks.includes(i)) ? ' has' : ''}"><b class="${s.name.length > 3 ? 'long' : ''}">${s.name}</b>${s.sub ? `<small>${s.sub}</small>` : ''}<span class="pos">${ps.map(p => btn(S.decks.includes(s.id + ':' + p), `data-deck="${s.id}:${p}" aria-label="${s.name}, ${POS[p]}"`, POS[p])).join('')}${ps.length > 1 ? btn(all, `data-mixed="${s.id}" aria-label="${s.name}, mixed positions"`, 'Mixed') : ''}</span></div>`;
-    }).join('')}</div>`).join('');
-  } else if (S.tab === 'lang') {
+  if (S.tab !== 'mine') {
     L.innerHTML = [...new Set(LANGUAGE.map(s => s.group))].map(g => { const ds = LANGUAGE.filter(d => d.group === g), all = ds.every(d => S.decks.includes(d.id));
       return `<div class="row head"><h3>${g}</h3>${btn(all, `data-group="${g}"`, all ? 'Remove all' : 'Add all')}</div><div class="skills">${ds.map(d => `<button class="skill" aria-pressed="${S.decks.includes(d.id)}" data-deck="${d.id}">${one(graphemes(DECKS[d.id].cards[0].pic.replace(/^scene:\w+:/, ''))[0])}<span><b>${d.name}</b><small>${DECKS[d.id].cards.length} cards</small></span></button>`).join('')}</div>`; }).join('');
   } else {
@@ -154,7 +135,7 @@ function renderPile() {
   $('chosen').innerHTML = S.decks.map(id => DECKS[id]).filter(Boolean).map(d => `<button class="chip x" aria-pressed="true" data-deck="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">${esc(d.name)} ×</button>`).join('');
   $('pileOpts').innerHTML = (words ? opt('Say words', 'level', [['word', 'As a word'], ['phrase', 'In a phrase'], ['sentence', 'In a sentence']]) + opt('Silly voices', 'silly', [[true, 'On'], [false, 'Off']]) : '') +
     (lang ? opt('Language level', 'grade', [[0, 'All'], [1, 'Grades 1–2'], [2, 'Grades 3–5'], [3, 'Grades 6–7']]) : '');
-  $('pileNote').textContent = all.length ? `${on.length} of ${all.length} cards are in. Tap a card to take it out or put it back.` : S.decks.length ? 'No cards at this language level. Pick another level.' : 'The pile is empty. Pick a sound or a skill above.';
+  $('pileNote').textContent = all.length ? `${on.length} of ${all.length} cards are in. Tap a card to take it out or put it back.` : S.decks.length ? 'No cards at this language level. Pick another level.' : 'The pile is empty. Pick a sound or a skill in Power words.';
   $('pile').innerHTML = all.slice(0, lim).map(c => `<button class="thumb" aria-pressed="${!S.off.includes(c.id)}" data-card="${esc(c.id)}">${pics(c.pic)}<span>${esc(label(c))}</span></button>`).join('');
   $('morePile').hidden = all.length <= 24; $('morePile').textContent = showAll ? 'Show fewer cards' : `Show all ${all.length} cards`;
   renderStart();
@@ -177,7 +158,7 @@ function renderStart() {
   $('start').disabled = $('flip').disabled = !n; save();
 }
 function toggleDeck(id) { S.decks = S.decks.includes(id) ? S.decks.filter(d => d !== id) : [...S.decks, id]; }
-function refresh() { renderQuick(); renderLibrary(); renderPile(); }
+function refresh() { renderPickers(); renderLibrary(); renderPile(); }
 
 function homeEvents() {
   $('home').addEventListener('click', e => {
@@ -185,10 +166,12 @@ function homeEvents() {
     // redrawing replaces the button, so remember it and give the focus back
     const key = Object.keys(d)[0], sel = key && `[data-${key}="${CSS.escape(d[key])}"]${d.v ? `[data-v='${d.v}']` : ''}`, host = b.parentElement.closest('[id]')?.id;
     if (d.mode) { S.virtual = d.mode === 'true'; save(); renderMode(); renderTeams(); }
-    else if (d.random) { S.game = pick(GAMES.filter(g => g.id !== S.game)).id; renderGames(); renderStart(); }
+    else if (d.pos) { pressPos(d.pos); refresh(); }
+    else if (d.rmrow) { removeRow(+d.rmrow); refresh(); }
+    else if (d.addsound) { rows.push(null); renderPickers(); $('snd' + (rows.length - 1)).focus(); done = false; }
     else if (d.game) { S.game = d.game; renderGames(); renderStart(); }
     else if (d.tab) { S.tab = d.tab; renderLibrary(); save(); }
-    else if (d.deck) { toggleDeck(d.deck); refresh(); }
+    else if (d.deck) { const s = DECKS[d.deck]?.sound; toggleDeck(d.deck); if (s && !picked(s.id).length) rows = rows.filter(r => r !== s.id); refresh(); }
     else if (d.mixed) { const ids = Object.keys(DECKS).filter(i => i.startsWith(d.mixed + ':')), all = ids.every(i => S.decks.includes(i)); S.decks = S.decks.filter(i => !ids.includes(i)).concat(all ? [] : ids); refresh(); }
     else if (d.group) { const ids = LANGUAGE.filter(l => l.group === d.group).map(l => l.id), all = ids.every(i => S.decks.includes(i)); S.decks = S.decks.filter(i => !ids.includes(i)).concat(all ? [] : ids); refresh(); }
     else if (d.card) { S.off = S.off.includes(d.card) ? S.off.filter(c => c !== d.card) : [...S.off, d.card]; renderPile(); }
@@ -202,11 +185,11 @@ function homeEvents() {
     if (done) { sfx.tap(); if (sel && !b.isConnected) (host && $(host)?.querySelector(sel) || document.querySelector(sel))?.focus({ preventScroll: true }); }
   });
   $('teamList').addEventListener('input', e => { if (e.target.dataset.name) { S.teams[e.target.dataset.name].name = e.target.value; registerChar(+e.target.dataset.name); renderStart(); } });
-  $('search').addEventListener('input', renderQuick);
+  setupEvents();
   $('browse').onclick = () => document.querySelector('.targets').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
   $('library').addEventListener('submit', e => { e.preventDefault(); const id = $('setId').value || 'mine' + Date.now(), s = { id, name: $('setName').value.trim(), text: $('setText').value };
     if (!s.name || !s.text.trim()) return; S.sets = S.sets.some(x => x.id === id) ? S.sets.map(x => x.id === id ? s : x) : [...S.sets, s]; if (!S.decks.includes(id)) S.decks.push(id); buildDecks(); refresh(); toast('Saved and added to the pile'); });
-  $('clearPile').onclick = () => { S.decks = []; S.off = []; refresh(); };
+  $('clearPile').onclick = () => { S.decks = []; S.off = []; rows = []; refresh(); };
   $('morePile').onclick = () => { showAll = !showAll; renderPile(); };
   $('start').onclick = () => startGame(); $('flip').onclick = flipThrough;
   $('quit').onclick = () => ask('Leave this game?', 'Leave game', goHome);
@@ -239,13 +222,12 @@ const PHRASES = ['The magic word is ___.', 'My robot said ___.', 'I whispered __
 function cardHTML(c, head, buttons) {
   const phrase = c.word && S.level === 'phrase' ? esc(pick(PHRASES)).replace('___', `<mark>${esc(c.word)}</mark>`) : '';
   const how = c.word ? (S.level === 'sentence' ? 'Make up a sentence with this word' : S.silly && Math.random() < .35 ? pick(STYLES) : S.level === 'phrase' ? 'Say the whole sentence 3 times' : 'Say it 3 times') : '';
-  const burst = '<svg class="burst-bg" aria-hidden="true" viewBox="0 0 560 520"><path d="M280 10L330 100 430 40 430 150 545 160 460 245 550 330 435 350 440 470 335 420 280 512 225 420 120 470 125 350 10 330 100 245 15 160 130 150 130 40 230 100Z"/></svg>';
   return `<div class="card" role="dialog" aria-modal="true" aria-label="Practice card">
-    <div class="panel card-pic">${burst}${pics(c.pic) || `<span class="bigword">${esc((c.word || c.q)[0].toUpperCase())}</span>`}<h2 class="capt">${head.title}</h2></div>
-    <div class="bubble"><p class="from">${esc(c.deck || (c.sound.length < 6 ? c.sound + ' sound' : c.sound))}</p>
+    <div class="panel card-pic">${pics(c.pic) || `<span class="bigword">${esc((c.word || c.q)[0].toUpperCase())}</span>`}</div>
+    <div class="bubble"><h2 class="who">${head.title}</h2><p class="from">${esc(c.deck || (c.sound.length < 6 ? c.sound + ' sound' : c.sound))}</p>
       <p class="${c.word ? 'word' : 'question'}">${esc(label(c)).replace(/_+/g, '<span class="blank"></span>')}</p>
       ${phrase ? `<p class="phrase">${phrase}</p>` : ''}${how ? `<p class="how">${how}!</p>` : ''}${c.a ? `<p class="answer" hidden>${esc(c.a)}</p>` : ''}</div>
-    <div class="card-tools">${c.word ? `<div class="reps" role="group" aria-label="Count each try">${['Pow!', 'Zap!', 'Boom!'].map((w, n) => `<button data-rep="${n + 1}" aria-pressed="false" aria-label="Try ${n + 1}">${w}</button>`).join('')}</div>` : ''}
+    <div class="card-tools">${c.word ? `<div class="reps" role="group" aria-label="Count each try">Voice power${[0, 1, 2].map(n => `<button data-rep="${n + 1}" aria-pressed="false" aria-label="Try ${n + 1}"></button>`).join('')}</div>` : ''}
       <div class="row">${canSpeak ? '<button class="btn plain small" data-act="hear">Hear it</button>' : ''}${c.a ? '<button class="btn plain small" data-act="answer">Show answer</button>' : ''}${buttons.extra || ''}</div></div>
     <p class="panel next">${head.note}</p><div class="acts">${buttons.main}</div></div>`;
 }
@@ -351,7 +333,7 @@ const AWARDS = [['🗣️', 'Loudest Lungs'], ['🧦', 'Freshest Socks'], ['🤪
 function endGame() {
   const e = E; E = null; e.game.stop?.(); $('play').hidden = false; closeDlg();
   const rank = [...e.teams].sort((a, b) => b.score - a.score), top = rank[0].score, win = rank.filter(t => t.score === top), aw = shuffle(AWARDS), coop = e.game.coop;
-  const title = coop ? (e.game.over() ? 'You beat the monster!' : 'The monster is getting tired!') : e.teams.length === 1 ? `${top} points! Amazing!` : win.length > 1 ? 'It’s a tie!' : `Winner: ${win[0].name}!`;
+  const title = coop ? (e.game.over() ? e.game.win || 'You beat the monster!' : e.game.lose || 'The monster is getting tired!') : e.teams.length === 1 ? `${top} points! Amazing!` : win.length > 1 ? 'It’s a tie!' : `Winner: ${win[0].name}!`;
   over.hidden = false; over.innerHTML = `<div class="box end" role="dialog" aria-modal="true"><h2>${esc(title)}</h2><div class="podium">${rank.map((t, i) => { const p = coop ? 1 : rank.findIndex(r => r.score === t.score) + 1; return `<div class="p${Math.min(p, 4)}" style="--c:${t.color}">${one(t.pic)}<b>${esc(t.name)}</b><span class="step">${t.score}</span><small>${one(aw[i][0])} ${aw[i][1]}</small></div>`; }).join('')}</div>
     <h3>Practice notes</h3>${S.virtual ? '<button class="btn plain" data-a="notes">Show notes (students may see your screen)</button>' : ''}<div class="scroll"${S.virtual ? ' hidden' : ''}><table><thead><tr><th>Team</th><th>Cards</th><th>OK</th><th>Needs more practice</th></tr></thead><tbody>${e.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.said}</td><td>${t.ok}</td><td>${esc([...new Set(t.work)].join(', ')) || 'None marked'}</td></tr>`).join('')}</tbody></table></div>
     <div class="row center"><button class="btn plain" data-a="copy">Copy notes</button><button class="btn" data-a="home">New game</button><button class="btn hot big" data-a="again">Play again</button></div></div>`;
@@ -364,6 +346,7 @@ function goHome() { E?.game.stop?.(); E = null; closeOver(); $('play').hidden = 
 
 function boot() {
   initChars(); buildDecks(); S.decks = S.decks.filter(d => DECKS[d]); if (!GAMES.some(g => g.id === S.game)) S.game = GAMES[0].id;
+  S.featured = [...new Set(S.featured || [])].filter(gameById); for (const id of [...FEATURED, ...GAMES.map(g => g.id)]) if (S.featured.length < 8 && !S.featured.includes(id)) S.featured.push(id); S.featured.length = 8;
   new ResizeObserver(([e]) => document.documentElement.style.setProperty('--tb', e.borderBoxSize[0].blockSize + 'px')).observe(document.querySelector('.topbar'));
-  renderMode(); renderGames(); renderQuick(); renderLibrary(); renderTeams(); renderPile(); homeEvents();
+  homeEvents(); renderMode(); renderGames(); renderPickers(); renderLibrary(); renderTeams(); renderPile();
 }
