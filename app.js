@@ -228,7 +228,7 @@ function route() {
 const LAYERS = ['sheetWrap', 'coScreen', 'fgScreen', 'pxScreen', 'opScreen', 'boardView', 'reader'];
 const layersOpen = () => LAYERS.filter(id => { const e = document.getElementById(id); return e && !e.hidden; }).length;
 const layersHist = () => (history.state && history.state.ov) || 0;
-function closeTop() { if (!$('#sheetWrap').hidden) closeSheet(); else if (CO.on) coClose(); else if (FG.on) fgClose(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (!$('#boardView').hidden) leaveBoard(); else if (!$('#reader').hidden) closeReader(); }
+function closeTop() { if (!$('#sheetWrap').hidden) closeSheet(); else if (CO.on) coClose(); else if (FG.on && !PX.on && !$('#fgScreen').hidden) fgClose(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (!$('#boardView').hidden) leaveBoard(); else if (!$('#reader').hidden) closeReader(); }
 function bindBack() {
   let hop = 0, t = 0;
   const sync = () => {
@@ -2256,7 +2256,7 @@ function closeBoardView() {
   if (PZ.on) PZ.on = false;
   stopAnalysis();
   $('#boardView').hidden = true; BV.board = null; lockScroll();
-  if (BV.opts.fromPx) { BV.opts = {}; PX.on = true; $('#pxScreen').hidden = false; document.body.classList.add('px-lock'); pxDraw(); return; } // back to the puzzle you were analysing
+  if (BV.opts.fromPx) { BV.opts = {}; PX.on = true; $('#pxScreen').hidden = false; if (FG.on) $('#fgScreen').hidden = false; document.body.classList.add('px-lock'); pxDraw(); return; } // back to the puzzle you were analysing
   if ($('#reader').hidden) rerender(); else rdEngSync();
 }
 // leaving by hand: ask first when the board has moves that aren't saved
@@ -3444,6 +3444,7 @@ function loadPuzzles() {
     let xl = null; try { xl = await DB.get('kv', 'pzxl'); } catch (e) { xl = null; }
     if (xl && xl.p) { const have = new Set(list.map(p => p.id)); const extra = pxParse(xl.p).filter(p => !have.has(p.id)); extra.forEach(p => { p.x = 1; }); list = list.concat(extra); PDB.xl = extra.length; }
     pxIndex(list);
+    try { await mtLoad(); } catch (e) { /* the mate course needs one online visit */ }
     return PDB.list;
   })().catch(e => { PDB.loading = null; throw e; }));
 }
@@ -3491,7 +3492,7 @@ function pxDaily() { // chosen from the built-in set, so it is the same with or 
   return pool[hashN('daily:' + dayKey()) % pool.length];
 }
 const pxMine = () => { const st = S.settings; if (!Array.isArray(st.upz)) st.upz = []; return st.upz; };
-const pxGet = id => (PDB.byId && PDB.byId.get(id)) || pxMine().find(q => q.id === id) || null;
+const pxGet = id => (PDB.byId && PDB.byId.get(id)) || (MT.byId && MT.byId.get(id)) || pxMine().find(q => q.id === id) || null;
 const pxSolver = p => { const t = p.fen.split(' ')[1]; return p.self ? t : (t === 'w' ? 'b' : 'w'); };
 function pxShowFen(p) { if (p.self) return p.fen; try { const c = new Chess(p.fen); c.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] }); return c.fen(); } catch (e) { return p.fen; } }
 const pxFenAfterFirst = pxShowFen;
@@ -3783,8 +3784,8 @@ const DRILL_HOLD = 15; // moves to survive in a defence drill
 const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'promote' ? 'Promote a pawn safely' : d.goal === 'stop' ? 'Stop the pawn and win it' : `Hold the draw for ${DRILL_HOLD} moves`;
 
 /* the puzzle screen */
-const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, themes: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false, list: null, ladder: null, drill: null, recorded: false, mileHit: null };
-const RATED_MODES = ['rated', 'theme', 'weak', 'daily', 'mates'];
+const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, themes: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false, list: null, pat: null, drill: null, recorded: false, mileHit: null };
+const RATED_MODES = ['rated', 'theme', 'weak', 'daily'];
 const pxKind = () => RATED_MODES.includes(PX.mode) ? 'rated' : PX.mode === 'rush' || PX.mode === 'survival' ? 'run' : PX.mode === 'drill' ? 'drill' : PX.mode === 'op' ? 'op' : 'practice';
 const pxRated = () => pxKind() === 'rated' && !PX.retry;
 function pxScreen() {
@@ -3811,7 +3812,7 @@ async function pxOpen(mode, opts = {}) {
   if (!$('#boardView').hidden) closeBoardView();
   const el = pxScreen();
   pxStop();
-  Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, op: null, list: opts.list || null, ladder: mode === 'mates' ? { i: 0 } : null, count: 0 });
+  Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, op: null, list: opts.list || null, pat: opts.pat || null, count: 0 });
   el.hidden = false; document.body.classList.add('px-lock'); PDB.err = false;
   setTimeout(() => { const b = $('#pxBack'); if (b) b.focus({ preventScroll: true }); }, 50);
   if (mode === 'rush' || mode === 'survival') return runStart(mode, opts.min || 3);
@@ -3825,9 +3826,10 @@ function pxClose() {
   if (!PX.on) return;
   if (PX.rush && !PX.rush.over) runEnd('stopped');
   pxStop();
-  PX.on = false; const el = $('#pxScreen'); if (el) el.hidden = true; const ops = $('#opScreen'); if (!ops || ops.hidden) document.body.classList.remove('px-lock');
+  PX.on = false; const el = $('#pxScreen'); if (el) el.hidden = true; const ops = $('#opScreen'); if ((!ops || ops.hidden) && !FG.on) document.body.classList.remove('px-lock');
   if (PX.board) { PX.board.intercept = null; PX.board.setArrows([]); }
   if (PX.mode === 'op' && typeof opRender === 'function') { opRender(); return; }
+  if (FG.on) { fgDraw(); return; } // back to the mate you were practising
   if (S.route === 'train') rerender();
 }
 function pxNextFor(mode, cur) {
@@ -3836,7 +3838,6 @@ function pxNextFor(mode, cur) {
   if (mode === 'rated') return pxPick({ avoid });
   if (mode === 'theme') return pxPick({ theme: PX.theme, avoid });
   if (mode === 'weak') { const ts = PX.themes || weakThemes(); return pxPick({ theme: ts[Math.floor(Math.random() * ts.length)], avoid }); }
-  if (mode === 'mates') { const n = 1 + Math.floor(PX.ladder.i / 3); return n > 4 ? null : pxPick({ theme: 'mateIn' + n, avoid }); }
   if (mode === 'review') { const d = pxDue().filter(id => !avoid.has(id)); return d.length ? pxGet(d[0]) : null; }
   const L = PX.list || [], i = cur ? L.indexOf(cur.id) : -1; // favourites, history, your puzzles: walk the list
   for (let j = i + 1; j < L.length; j++) { const p = pxGet(L[j]); if (p) return p; }
@@ -3914,7 +3915,7 @@ function pxFinish(win) {
   const secs = Math.round((Date.now() - PX.t0) / 1000), clean = !PX.fail;
   if (clean) pxOutcome(true);
   if (PX.mode === 'daily' && !PX.retry) { const x = pxS(); x.daily[dayKey()] = clean ? 1 : 0; const ks = Object.keys(x.daily).sort(); while (ks.length > 60) delete x.daily[ks.shift()]; const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}); d.daily = 1; saveActivity(); }
-  if (PX.mode === 'mates') PX.ladder.i++;
+  if (PX.pat && clean) mtSolved(PX.pat, p.id);
   saveSettings(); if (!PX.retry) PX.count = (PX.count || 0) + 1;
   if (clean) Sound.play('correct');
   const x = pxS(), last = PX.board.main[PX.board.main.length - 1] || '', time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -3923,7 +3924,6 @@ function pxFinish(win) {
     : PX.fail ? { cls: 'miss', text: `Solved: ${last}`, sub: pxRated() ? 'You got there in the end. Only a first-try solve counts for your rating.' : 'You got there. It comes back for review tomorrow.' }
     : PX.alt ? { cls: 'ok', text: `Correct! ${PX.alt} works too`, sub: `Stockfish agrees. The saved answer was ${p.moves[0]}.` }
     : { cls: 'ok', text: `Correct! ${last}`, sub: `Solved first try in ${time}${streak}.` };
-  if (PX.mode === 'mates' && PX.ladder.i >= 12) PX.fb.sub += ' Mate ladder complete!';
   pxDraw();
   const mile = !!PX.mileHit;
   if (PX.mileHit) { const m = PX.mileHit; PX.mileHit = null; confetti(`Puzzle rating ${m}! A new milestone.`); }
@@ -4003,6 +4003,7 @@ function pxAnalyse() {
   const p = PX.p, bd = PX.board; if (!p) return;
   const st = { startFen: p.fen, moves: bd.main.slice(), ply: bd.main.length, flipped: bd.flipped, meta: {} };
   pxClear(); PX.on = false; $('#pxScreen').hidden = true; document.body.classList.remove('px-lock');
+  if (FG.on) $('#fgScreen').hidden = true; // it comes back with the puzzle
   openBoardView(st, { fromPx: true });
 }
 function pxNext() {
@@ -4025,7 +4026,7 @@ function pxModeTitle() {
   if (m === 'op') return opTitle();
   if (PX.retry && pxKind() === 'rated') return 'Retry · not rated';
   return ({ rated: 'Rated puzzle', daily: 'Daily puzzle', weak: 'Weak spots', review: 'Review misses', fav: 'Favourite', hist: 'From your history', mine: (PX.p && PX.p.name) || 'Your puzzle' })[m]
-    || (m === 'theme' ? pxThemeName(PX.theme) : m === 'mates' ? `Mate in ${Math.min(4, 1 + Math.floor(PX.ladder.i / 3))}` : 'Puzzle');
+    || (m === 'theme' ? pxThemeName(PX.theme) : m === 'pat' ? mtCh(PX.pat).t : 'Puzzle');
 }
 function pxModeSub() {
   const m = PX.mode, k = pxKind();
@@ -4034,7 +4035,7 @@ function pxModeSub() {
   if (m === 'drill') return goalText(PX.drill.d);
   if (m === 'op') return opSub();
   if (m === 'daily') return new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  if (m === 'mates') return `Mate trainer · step ${Math.min(12, PX.ladder.i + (PX.done ? 0 : 1))} of 12`;
+  if (m === 'pat') return `Practice · ${mtDone(mtCh(PX.pat))} of ${mtCh(PX.pat).p.length} solved`;
   if (m === 'weak') return (PX.themes || []).map(pxThemeName).join(' · ');
   if (m === 'review') { const n = pxDue().length; return `Practice · ${n} more due`; }
   if (k === 'practice' || PX.retry) return 'Practice · not rated';
@@ -4310,14 +4311,45 @@ function rushSheet() {
     $$('[data-rush]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('rush', { min: +b.dataset.rush }); });
   });
 }
-function mateSheet() {
-  const x = pxS(), pct = k => { const a = x.th[k]; return a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% of ${a[1]}` : 'Not tried yet'; };
-  openSheet(`<h3>Mate trainer</h3><p class="mute small">Checkmates only, shortest first. Mating patterns win games quickly.</p>
-    <button class="px-go" id="mtLadder">${icon('flag')} Mate ladder: 3 each of mate in 1 to 4</button>
-    <div class="px-ths" style="margin-top:12px">${[1, 2, 3, 4].map(n => `<button class="px-th" data-mt="mateIn${n}"><span class="grow"><b>Mate in ${n}</b><small>${(PDB.counts || {})['mateIn' + n] || 0} puzzles</small></span><span class="acc"><span>${pct('mateIn' + n)}</span></span></button>`).join('')}</div>`, s => {
-    $('#mtLadder', s).onclick = () => { closeSheet(); pxOpen('mates'); };
-    $$('[data-mt]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('theme', { theme: b.dataset.mt }); });
+/* Mate trainer: a written study of mating patterns, one chapter each, with real puzzles that end in the same mate.
+   famous/mates.json: { credit, intro, outro, ch: [{ id, t: name, idea, fen, s: side, n: moves, end: mate position, root: tree as in Famous games, p: puzzles }] } */
+const MT = { d: null, byId: null, loading: null, last: null };
+const mtS = () => S.settings.mates || (S.settings.mates = {}); // id -> { done, s: [puzzles solved first try] }
+const mtCh = id => MT.d.ch.find(c => c.id === id);
+const mtDone = c => { const r = mtS()[c.id]; return r && r.s ? c.p.filter(p => r.s.includes(p.id)).length : 0; };
+function mtSub() { const n = Object.values(mtS()).filter(r => r.done).length; return n ? `${n} of 37 mates learned` : '37 checkmates, step by step'; }
+function mtLoad() {
+  return MT.loading || (MT.loading = (async () => {
+    const r = await fetch('famous/mates.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json(); MT.byId = new Map();
+    d.ch.forEach(c => { fgTree(c.root); c.p = pxParse(c.p); c.p.forEach(p => MT.byId.set(p.id, p)); });
+    return (MT.d = d);
+  })().catch(e => { MT.loading = null; throw e; }));
+}
+function mtSolved(id, pid) { const x = mtS(), r = x[id] || (x[id] = {}); if (!r.s) r.s = []; if (!r.s.includes(pid)) r.s.push(pid); }
+async function mateSheet(at) {
+  try { await mtLoad(); } catch (e) { toast('The mates could not load. Open the app once while online to download them.'); return; }
+  const x = mtS(), d = MT.d, n = d.ch.filter(c => x[c.id] && x[c.id].done).length;
+  openSheet(`<h3>Mate trainer</h3><p class="mute small">${n ? `${n} of ${d.ch.length} learned.` : `${d.ch.length} checkmates to know.`} Play each mate, then practise it on real puzzles.</p>
+    <div class="px-ths">${d.ch.map((c, i) => { const k = mtDone(c), dn = x[c.id] && x[c.id].done; return `<button class="px-th" data-mt="${esc(c.id)}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(c.end)}</span><span class="grow"><b>${i + 1}. ${esc(c.t)}</b><small>${k ? `${k} of ${c.p.length} puzzles solved` : `${c.p.length} puzzles`}</small></span>${dn ? `<span class="px-done" aria-label="Learned">${icon('check')}</span>` : ''}</button>`; }).join('')}</div>
+    <div class="op-info op-text mt-by"><small class="mute">From the author, ${esc(d.credit.by)}</small><div class="op-tx"><p>${opTextHTML(d.intro)}</p></div><div class="op-tx"><p>${opTextHTML(d.outro)}</p></div><small class="mute"><a href="${esc(d.credit.url)}" target="_blank" rel="noopener">Open the study on Lichess</a></small></div>`, s => {
+    $$('[data-mt]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mt); });
+    const cur = at && $(`[data-mt="${at}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 40; // back where you were
   });
+}
+function mateOpen(id) {
+  const c = mtCh(id), i = MT.d.ch.indexOf(c), el = fgScreen();
+  Object.assign(FG, { on: true, mate: c, g: { id, name: c.t }, d: { root: c.root, fen: c.fen, flip: c.s === 'b', off: c.s === 'b' ? 1 : 0 }, cur: null });
+  el.hidden = false; el.scrollTop = 0; document.body.classList.add('px-lock');
+  $('#fgTitle').textContent = c.t; $('#fgSub').textContent = `Mate ${i + 1} of ${MT.d.ch.length}`;
+  $('#fgFoot').innerHTML = `Moves, arrows and comments: <a href="${esc(MT.d.credit.url)}" target="_blank" rel="noopener">${esc(MT.d.credit.title)}</a> by ${esc(MT.d.credit.by)} on Lichess. The short explanations were written for Chess Shelf. Puzzles: Lichess puzzle database (CC0).`;
+  fgGo(c.root);
+}
+async function matePractise() {
+  const c = FG.mate; if (!c) return;
+  const x = mtS()[c.id], has = p => x && x.s && x.s.includes(p.id), todo = c.p.filter(p => !has(p)); // new ones first, easy to hard
+  const list = (todo.length ? todo : c.p).map(p => p.id);
+  await pxOpen('pat', { pat: c.id, list, p: pxGet(list[0]) });
 }
 async function themesSheet(group = 'all') {
   try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
@@ -4364,7 +4396,7 @@ function favSheet() {
 }
 function histSheet() {
   const x = pxS(), log = x.log.slice().reverse(), ids = log.map(e => e.id);
-  const mname = m => ({ rated: 'Rated', theme: 'Theme', weak: 'Weak spots', daily: 'Daily', mates: 'Mate trainer', review: 'Review', fav: 'Favourite', hist: 'History', mine: 'Your puzzle' })[m] || 'Puzzle';
+  const mname = m => ({ rated: 'Rated', theme: 'Theme', weak: 'Weak spots', daily: 'Daily', mates: 'Mate trainer', pat: 'Mate practice', review: 'Review', fav: 'Favourite', hist: 'History', mine: 'Your puzzle' })[m] || 'Puzzle';
   openSheet(`<h3>Puzzle history</h3><p class="mute small">Your last ${log.length || 100} puzzles. Tap one to try it again (not rated).</p>
     <div class="px-hl">${log.map((e, i) => { const p = pxGet(e.id); return pzRow(p, `<b><span class="px-res ${e.ok ? 'ok' : 'bad'}" aria-label="${e.ok ? 'Solved' : 'Missed'}">${e.ok ? '✓' : '✕'}</span>${esc(mname(e.m))}${p && !p.self ? ` · ${p.r}` : ''}${e.d != null ? ` <span class="px-d ${e.d >= 0 ? 'up' : 'down'}">${e.d >= 0 ? '+' : '−'}${Math.abs(e.d)}</span>` : ''}</b><small>${esc(p ? pxTags(p).filter(t => !/^Rated|moves?$/.test(t)).slice(0, 2).join(' · ') : 'Not on this device')} · ${esc(ago(e.t))}</small>`, `data-hi="${i}"`); }).join('') || '<div class="empty">No puzzles yet.</div>'}</div>`, s => {
     $$('[data-hi]', s).forEach(b => b.onclick = () => { const e = log[+b.dataset.hi]; closeSheet(); pxOpen('hist', { p: pxGet(e.id), list: ids }); });
@@ -4523,7 +4555,7 @@ function renderTrain() {
       ${mode('rush', 'clock', '#f2a541', 'Puzzle Rush', rb ? `Best ${rb}${rt ? ` · goal ${fmtN(rt.goal)}` : ''}` : '3 or 5 minutes, 3 strikes', rt && rb ? Math.min(100, Math.round(rb / Math.max(1, rt.goal) * 100)) : null)}
       ${mode('survival', 'heart', '#f07a6a', 'Survival', x.surv ? `Best ${x.surv} · one mistake ends it` : 'No clock, one life, harder each time')}
       ${mode('themes', 'list', '#d99bea', 'Themes', 'Forks, pins, endgames, openings…')}
-      ${mode('mates', 'flag', '#e8b931', 'Mate trainer', 'Mate in 1 to 4, shortest first')}
+      ${mode('mates', 'flag', '#e8b931', 'Mate trainer', mtSub())}
       ${mode('weak', 'target', '#7fb8f0', 'Weak spots', esc(PDB.list ? weakThemes().map(pxThemeName).join(', ') : 'Your three weakest themes'))}
       ${mode('drills', 'knight', '#81b64c', 'Endgame drills', drillsDone ? `${drillsDone} of ${DRILLS.length} done · play Stockfish` : 'Win or hold key endgames against Stockfish')}
     </div>
@@ -4629,18 +4661,20 @@ function coDraw() {
 /* ---------------- FAMOUS GAMES: a classic, move by move, with the notes, arrows and side lines of a written study ----------------
    One entry here plus famous/<id>.json: a tree of { m: move, c: text, a: arrows, q: squares, k: [next move, side lines...] } */
 const FAMOUS = [
-  { id: 'opera', name: 'The Opera Game', white: 'Paul Morphy', black: 'Duke Karl & Count Isouard', where: 'Paris, 1858', result: '1-0', n: 33, file: 'famous/opera.json', fen: '1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17' }
+  { id: 'opera', name: 'The Opera Game', white: 'Paul Morphy', black: 'Duke Karl & Count Isouard', where: 'Paris, 1858', result: '1-0', n: 33, file: 'famous/opera.json', fen: '1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17' },
+  { id: 'immortal', name: 'The Immortal Game', white: 'Adolf Anderssen', black: 'Lionel Kieseritzky', where: 'London, 1851', result: '1-0', n: 45, file: 'famous/immortal.json', fen: 'r1bk3r/p2pBpNp/n4n2/1p1NP2P/6P1/3P4/P1P1K3/q5b1 b - - 1 23' }
 ];
-const FG = { on: false, g: null, d: null, cur: null, board: null };
+const FG = { on: false, g: null, d: null, cur: null, board: null, mate: null }; // mate: the Mate trainer chapter shown on this screen
 const FDB = {};
 const fgS = () => S.settings.famous || (S.settings.famous = {}); // id -> { p: move you're on, done }
 async function fgLoad(id) {
   if (FDB[id]) return FDB[id];
   const r = await fetch(FAMOUS.find(g => g.id === id).file); if (!r.ok) throw new Error('HTTP ' + r.status);
   const d = await r.json();
-  (function walk(n, main) { n.k = n.k || []; n.main = main; n.k.forEach((c, i) => { c.par = n; c.ply = n.ply + 1; walk(c, main && !i); }); })(Object.assign(d.root, { ply: 0, par: null }), true);
+  fgTree(d.root);
   return (FDB[id] = d);
 }
+function fgTree(root) { (function walk(n, main) { n.k = n.k || []; n.main = main; n.k.forEach((c, i) => { c.par = n; c.ply = n.ply + 1; walk(c, main && !i); }); })(Object.assign(root, { ply: 0, par: null }), true); }
 function famousSheet() {
   const x = fgS();
   openSheet(`<h3>Famous games</h3><p class="mute small">Play through a classic with a note on the moves.</p>${FAMOUS.map(g => { const r = x[g.id];
@@ -4654,19 +4688,20 @@ function fgScreen() {
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'fgTitle');
   el.innerHTML = `<div class="px-top"><button class="icon-btn" id="fgClose" aria-label="Close">${icon('back')}</button><div class="grow px-tt"><b id="fgTitle"></b><small id="fgSub"></small></div></div>
     <div class="px-body"><div class="px-main"><div class="px-turn" id="fgTurn" aria-live="polite"></div><div class="px-board" id="fgBoard"></div></div>
-    <div class="px-side"><div class="px-acts" id="fgActs"></div><div id="fgText" aria-live="polite"></div><div class="px-moves fg-moves" id="fgMoves" aria-label="Moves"></div><p class="mute small op-foot" id="fgFoot"></p></div></div>`;
+    <div class="px-side"><div class="px-acts" id="fgActs"></div><div id="fgText" aria-live="polite"></div><div class="px-moves fg-moves" id="fgMoves" aria-label="Moves"></div><div id="fgMate"></div><p class="mute small op-foot" id="fgFoot"></p></div></div>`;
   document.body.appendChild(el);
   $('#fgClose', el).onclick = fgClose;
-  $('#fgActs', el).onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) ({ start: () => fgGo(FG.d.root), back: fgBack, next: fgNext, game: fgGame, done: fgClose })[b.dataset.f](); };
+  $('#fgActs', el).onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) ({ start: () => fgGo(FG.d.root), back: fgBack, next: fgNext, game: fgGame, done: fgClose, practise: matePractise })[b.dataset.f](); };
   $('#fgText', el).onclick = e => { const b = e.target.closest('[data-v]'); if (b) fgGo(fgAlts()[+b.dataset.v]); };
   $('#fgMoves', el).onclick = e => { const b = e.target.closest('[data-p]'); if (b) { let n = FG.d.root; for (let i = 0; i < +b.dataset.p; i++) n = n.k[0]; fgGo(n); } };
+  $('#fgMate', el).onclick = e => { if (e.target.closest('#mtGo')) matePractise(); else { const b = e.target.closest('[data-mn]'); if (b) mateOpen(b.dataset.mn); } };
   FG.board = new K.BoardUI($('#fgBoard', el), { noExplore: true, noAnn: true, onPos: b => b.setArrows(b.arrows) }); // tapping a piece redraws the board: keep the arrows
   return el;
 }
 async function fgOpen(id) {
   const g = FAMOUS.find(x => x.id === id); let d;
   try { d = await fgLoad(id); } catch (e) { toast('The game could not load. Open the app once while online to download it.'); return; }
-  const el = fgScreen(), r = fgS()[id]; Object.assign(FG, { on: true, g, d, cur: null });
+  const el = fgScreen(), r = fgS()[id]; Object.assign(FG, { on: true, mate: null, g, d, cur: null });
   el.hidden = false; document.body.classList.add('px-lock');
   $('#fgTitle').textContent = g.name; $('#fgSub').textContent = `${g.white} vs ${g.black}`;
   $('#fgFoot').innerHTML = `Notes: <a href="${esc(d.credit.url)}" target="_blank" rel="noopener">${esc(d.credit.title)}</a> by ${esc(d.credit.by)} on Lichess.`;
@@ -4674,19 +4709,24 @@ async function fgOpen(id) {
   fgGo(n);
   setTimeout(() => { const b = $('#fgClose'); if (b) b.focus({ preventScroll: true }); }, 50);
 }
-function fgClose() { if (!FG.on) return; FG.on = false; FG.board.intercept = null; $('#fgScreen').hidden = true; document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); }
+function fgClose() { if (!FG.on) return; const m = FG.mate; FG.on = false; FG.mate = null; FG.board.intercept = null; $('#fgScreen').hidden = true; document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); if (m) mateSheet(m.id); }
 const fgPath = n => { const p = []; for (; n.par; n = n.par) p.unshift(n); return p; };
 const fgAlts = () => { const n = FG.cur; return n.par && n === n.par.k[0] ? n.par.k.slice(1) : []; }; // side lines: what else could have been played instead of this move
-const fgLbl = n => `${opMoveNo(n.ply - 1)}${n.m}`;
+const fgLbl = n => `${opMoveNo(n.ply - 1 + (FG.d.off || 0))}${n.m}`;
 function fgGo(n) {
   const was = FG.cur, bd = FG.board, p = fgPath(n).map(x => x.m); FG.cur = n;
   bd.intercept = null;
-  bd.restore({ startFen: K.START, moves: p, ply: Math.max(0, p.length - 1), flipped: false });
+  bd.restore({ startFen: FG.d.fen || K.START, moves: p, ply: Math.max(0, p.length - 1), flipped: !!FG.d.flip });
   bd.setArrows([]);
   bd.go(p.length, !!was && (n.par === was || !n.main && n.par === was.par)); // slide the piece when stepping forward
   bd.setArrows((n.q || []).map(q => ({ ring: true, from: q.slice(1), color: AR_COL[q[0]] || AR_COL.G, opacity: .75 })).concat((n.a || []).map(a => ({ from: a.slice(1, 3), to: a.slice(3, 5), color: AR_COL[a[0]] || AR_COL.G, opacity: .7 }))));
-  bd.intercept = m => { const x = FG.cur.k.find(c => c.m === m.san); if (x) fgGo(x); else toast('That wasn’t played here. Tap Next to see the move.'); };
-  if (n.main) { const x = fgS(), r = x[FG.g.id] || (x[FG.g.id] = { p: 0 }); if (r.p !== n.ply || !n.k.length && !r.done) { r.p = n.ply; if (!n.k.length) r.done = true; saveSettings(); } }
+  bd.intercept = m => {
+    const x = FG.cur.k.find(c => c.m === m.san); if (!x) { toast(FG.mate ? 'Not this one. Try again, or tap Next to see the move.' : 'That wasn’t played here. Tap Next to see the move.'); return; }
+    fgGo(x);
+    if (FG.mate && x.main && x.k[0] && !x.c && !x.a && !x.q) setTimeout(() => { if (FG.on && FG.cur === x) fgGo(x.k[0]); }, 700); // your move was right: the reply plays itself, unless there is something to read
+  };
+  if (FG.mate) { if (n.main && !n.k.length) { const x = mtS(), r = x[FG.mate.id] || (x[FG.mate.id] = {}); if (!r.done) { r.done = true; saveSettings(); } } }
+  else if (n.main) { const x = fgS(), r = x[FG.g.id] || (x[FG.g.id] = { p: 0 }); if (r.p !== n.ply || !n.k.length && !r.done) { r.p = n.ply; if (!n.k.length) r.done = true; saveSettings(); } }
   fgDraw();
 }
 function fgNext() { const n = FG.cur.k[0]; if (n) fgGo(n); }
@@ -4694,17 +4734,28 @@ function fgNext() { const n = FG.cur.k[0]; if (n) fgGo(n); }
 function fgBack() { const n = FG.cur; if (n.par) fgGo(n === n.par.k[0] ? n.par : n.par.k[0]); }
 function fgGame() { let n = FG.cur; while (!n.main) n = n.par.main ? n.par.k[0] : n.par; fgGo(n); }
 function fgDraw() {
-  const n = FG.cur, path = fgPath(n), side = !n.main, alts = fgAlts(), end = !n.k.length, main = [];
+  const mt = FG.mate, off = FG.d.off || 0, n = FG.cur, path = fgPath(n), side = !n.main, alts = fgAlts(), end = !n.k.length, main = [];
   for (let m = FG.d.root.k[0]; m; m = m.k[0]) main.push(m);
-  $('#fgTurn').innerHTML = !n.par ? `<span>${esc(FG.g.where)}</span>` : `<i class="px-dot ${n.ply % 2 ? 'w' : 'b'}"></i><span>${side ? 'Side line · ' : ''}${esc(fgLbl(n))}${!side && end ? ` · ${esc(FG.g.result)}` : ''}</span>`;
+  const yours = n.ply % 2 === 0, me = off ? 'Black' : 'White', left = mt ? Math.ceil((mt.n - n.ply) / 2) : 0;
+  $('#fgTurn').innerHTML = mt && !side && !end && yours ? `<i class="px-dot ${off ? 'b' : 'w'}"></i><span>${n.par ? `${esc(fgLbl(n))} · ` : ''}${me} to play · mate in ${left}</span>`
+    : !n.par ? `<span>${esc(FG.g.where)}</span>` : `<i class="px-dot ${(n.ply + off) % 2 ? 'w' : 'b'}"></i><span>${side ? 'Side line · ' : ''}${esc(fgLbl(n))}${!side && end ? ` · ${mt ? 'Checkmate!' : esc(FG.g.result)}` : mt && !side ? ' · tap Next for the reply' : ''}</span>`;
   const from = side ? path.findIndex(x => !x.main) : 0;
-  $('#fgText').innerHTML = `${side ? `<div class="op-path">${esc(opMoves(path.slice(from).map(x => x.m), from))}</div>` : ''}${n.c ? `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(n.c)}</p></div></div>` : ''}${alts.length ? `<div class="fg-alts"><small class="mute">Instead of ${esc(fgLbl(n))}</small>${alts.map((a, i) => `<button class="op-rep" data-v="${i}"><b>${esc(fgLbl(a))}</b><span class="grow fg-snip">${esc(a.c || '')}</span>${icon('fwd')}</button>`).join('')}</div>` : ''}`;
+  $('#fgText').innerHTML = `${side ? `<div class="op-path">${esc(opMoves(path.slice(from).map(x => x.m), from + off))}</div>` : ''}${mt && !side && (!n.par || end) ? `<div class="op-info op-text"><div class="op-tx"><p>${esc(mt.idea)}</p></div></div>` : ''}${n.c ? `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(n.c)}</p></div></div>` : ''}${alts.length ? `<div class="fg-alts"><small class="mute">Instead of ${esc(fgLbl(n))}</small>${alts.map((a, i) => `<button class="op-rep" data-v="${i}"><b>${esc(fgLbl(a))}</b><span class="grow fg-snip">${esc(a.c || '')}</span>${icon('fwd')}</button>`).join('')}</div>` : ''}`;
   const b = (f, l, c = '', off = false) => `<button class="btn ${c}" data-f="${f}" ${off ? 'disabled' : ''}>${l}</button>`;
   $('#fgActs').className = 'px-acts three';
-  $('#fgActs').innerHTML = (side ? b('game', 'To the game', end ? 'primary' : '') : b('start', 'Start', '', !n.par)) + b('back', `${icon('back')} Back`, '', !n.par) + (!side && end ? b('done', 'Done', 'primary') : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
+  $('#fgActs').innerHTML = (side ? b('game', mt ? 'Back to the mate' : 'To the game', end ? 'primary' : '') : b('start', 'Start', '', !n.par)) + b('back', `${icon('back')} Back`, '', !n.par) + (!side && end ? (mt ? b('practise', 'Practise', 'primary') : b('done', 'Done', 'primary')) : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
   const at = side ? path[from].ply : n.ply, box = $('#fgMoves');
-  box.innerHTML = main.map((m, i) => `<span class="pmw">${i % 2 ? '' : `<span class="pm-no">${i / 2 + 1}.</span>`}<button type="button" class="pm${m.ply === at ? ' cur' : ''}" data-p="${m.ply}">${esc(m.m)}</button></span> `).join('');
+  const shown = mt ? main.slice(0, Math.max(at, n.main ? n.ply : 0)) : main; box.hidden = mt && !shown.length; // a mate: only the moves so far, no peeking
+  box.innerHTML = shown.map((m, i) => `<span class="pmw">${(i + off) % 2 ? (i ? '' : '<span class="pm-no">1…</span>') : `<span class="pm-no">${(i + off) / 2 + 1}.</span>`}<button type="button" class="pm${m.ply === at ? ' cur' : ''}" data-p="${m.ply}">${esc(m.m)}</button></span> `).join('');
   const c = $('.cur', box); if (c) box.scrollTop = c.offsetTop - box.offsetTop - box.clientHeight / 2 + 12;
+  let h = '';
+  if (mt) {
+    const k = mtDone(mt), nx = MT.d.ch[MT.d.ch.indexOf(mt) + 1];
+    h = `<h2 class="px-h mt-h">Practise this mate</h2><button class="px-go" id="mtGo">${icon('puzzle')} ${k ? (k < mt.p.length ? 'Keep practising' : 'Practise again') : `Practise ${esc(mt.t)}`}</button>
+      <p class="mute small mt-n">${k} of ${mt.p.length} puzzles solved. Each one ends in this mate, easy ones first. They don’t change your rating.</p>
+      ${nx ? `<button class="op-rep" data-mn="${esc(nx.id)}"><span class="grow"><small class="mute">Next mate</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>` : `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(MT.d.outro)}</p></div></div>`}`;
+  }
+  $('#fgMate').innerHTML = h;
 }
 
 /* ---------------- GAMES ---------------- */
@@ -4821,7 +4872,7 @@ function bind() {
   // keyboard
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { closeTop(); return; }
-    if (FG.on && $('#sheetWrap').hidden) { if (e.key === 'ArrowLeft') { fgBack(); e.preventDefault(); } else if (e.key === 'ArrowRight') { fgNext(); e.preventDefault(); } return; }
+    if (FG.on && !PX.on && !$('#fgScreen').hidden && $('#sheetWrap').hidden) { if (e.key === 'ArrowLeft') { fgBack(); e.preventDefault(); } else if (e.key === 'ArrowRight') { fgNext(); e.preventDefault(); } return; }
     if (PX.on || CO.on || !$('#sheetWrap').hidden || /input|textarea|select/i.test((e.target.tagName || '')) && e.target.type !== 'range') return;
     const bd = !$('#boardView').hidden ? BV.board : (!$('#reader').hidden && R.boardOpen ? R.board : null);
     if (bd) {
@@ -5697,6 +5748,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { FG, FAMOUS, fgOpen, famousSheet, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { MT, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
