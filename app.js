@@ -4717,10 +4717,10 @@ async function fgOpen(id) {
   fgGo(n);
   setTimeout(() => { const b = $('#fgClose'); if (b) b.focus({ preventScroll: true }); }, 50);
 }
-function fgClose() { if (!FG.on) return; const m = FG.mate; FG.on = false; FG.mate = null; FG.board.intercept = null; $('#fgScreen').hidden = true; document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); if (m) mateSheet(m.id); }
+function fgClose() { if (!FG.on) return; const m = FG.mate; FG.on = false; FG.mate = null; FG.board.intercept = null; $('#fgScreen').hidden = true; if (OP.id) { opRender(); return; } document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); if (m) mateSheet(m.id); } // from an opening course: back to its chapter
 const fgPath = n => { const p = []; for (; n.par; n = n.par) p.unshift(n); return p; };
 const fgAlts = () => { const n = FG.cur; return n.par && n === n.par.k[0] ? n.par.k.slice(1) : []; }; // side lines: what else could have been played instead of this move
-const fgLbl = n => `${opMoveNo(n.ply - 1 + (FG.d.off || 0))}${n.m}`;
+const fgLbl = n => `${opMoveNo(n.ply - 1 + (FG.d.off || 0))}${n.m}${n.g || ''}`;
 function fgGo(n) {
   const was = FG.cur, bd = FG.board, p = fgPath(n).map(x => x.m); FG.cur = n;
   bd.intercept = null;
@@ -4746,15 +4746,15 @@ function fgDraw() {
   for (let m = FG.d.root.k[0]; m; m = m.k[0]) main.push(m);
   const yours = n.ply % 2 === 0, me = off ? 'Black' : 'White', left = mt ? Math.ceil((mt.n - n.ply) / 2) : 0;
   $('#fgTurn').innerHTML = mt && !side && !end && yours ? `<i class="px-dot ${off ? 'b' : 'w'}"></i><span>${n.par ? `${esc(fgLbl(n))} · ` : ''}${me} to play · mate in ${left}</span>`
-    : !n.par ? `<span>${esc(FG.g.where)}</span>` : `<i class="px-dot ${(n.ply + off) % 2 ? 'w' : 'b'}"></i><span>${side ? 'Side line · ' : ''}${esc(fgLbl(n))}${!side && end ? ` · ${mt ? 'Checkmate!' : esc(FG.g.result)}` : mt && !side ? ' · tap Next for the reply' : ''}</span>`;
+    : !n.par ? `<span>${esc(FG.g.where)}</span>` : `<i class="px-dot ${(n.ply + off) % 2 ? 'w' : 'b'}"></i><span>${side ? 'Side line · ' : ''}${esc(fgLbl(n))}${!side && end ? ` · ${mt ? 'Checkmate!' : esc(FG.g.result || 'the end')}` : mt && !side ? ' · tap Next for the reply' : ''}</span>`;
   const from = side ? path.findIndex(x => !x.main) : 0;
   $('#fgText').innerHTML = `${side ? `<div class="op-path">${esc(opMoves(path.slice(from).map(x => x.m), from + off))}</div>` : ''}${mt && !side && (!n.par || end) ? `<div class="op-info op-text"><div class="op-tx"><p>${esc(mt.idea)}</p></div></div>` : ''}${n.c ? `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(n.c)}</p></div></div>` : ''}${alts.length ? `<div class="fg-alts"><small class="mute">Instead of ${esc(fgLbl(n))}</small>${alts.map((a, i) => `<button class="op-rep" data-v="${i}"><b>${esc(fgLbl(a))}</b><span class="grow fg-snip">${esc(a.c || '')}</span>${icon('fwd')}</button>`).join('')}</div>` : ''}`;
   const b = (f, l, c = '', off = false) => `<button class="btn ${c}" data-f="${f}" ${off ? 'disabled' : ''}>${l}</button>`;
   $('#fgActs').className = 'px-acts three';
-  $('#fgActs').innerHTML = (side ? b('game', mt ? 'Back to the mate' : 'To the game', end ? 'primary' : '') : b('start', 'Start', '', !n.par)) + b('back', `${icon('back')} Back`, '', !n.par) + (!side && end ? (mt ? b('practise', 'Practise', 'primary') : b('done', 'Done', 'primary')) : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
+  $('#fgActs').innerHTML = (side ? b('game', mt ? 'Back to the mate' : FG.g.study ? 'To the main line' : 'To the game', end ? 'primary' : '') : b('start', 'Start', '', !n.par)) + b('back', `${icon('back')} Back`, '', !n.par) + (!side && end ? (mt ? b('practise', 'Practise', 'primary') : b('done', 'Done', 'primary')) : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
   const at = side ? path[from].ply : n.ply, box = $('#fgMoves');
-  const shown = mt ? main.slice(0, Math.max(at, n.main ? n.ply : 0)) : main; box.hidden = mt && !shown.length; // a mate: only the moves so far, no peeking
-  box.innerHTML = shown.map((m, i) => `<span class="pmw">${(i + off) % 2 ? (i ? '' : '<span class="pm-no">1…</span>') : `<span class="pm-no">${(i + off) / 2 + 1}.</span>`}<button type="button" class="pm${m.ply === at ? ' cur' : ''}" data-p="${m.ply}">${esc(m.m)}</button></span> `).join('');
+  const shown = mt ? main.slice(0, Math.max(at, n.main ? n.ply : 0)) : main; box.hidden = !shown.length; // a mate: only the moves so far, no peeking
+  box.innerHTML = shown.map((m, i) => `<span class="pmw">${(i + off) % 2 ? (i ? '' : '<span class="pm-no">1…</span>') : `<span class="pm-no">${(i + off) / 2 + 1}.</span>`}<button type="button" class="pm${m.ply === at ? ' cur' : ''}" data-p="${m.ply}">${esc(m.m)}${m.g || ''}</button></span> `).join('');
   const c = $('.cur', box); if (c) box.scrollTop = c.offsetTop - box.offsetTop - box.clientHeight / 2 + 12;
   let h = '';
   if (mt) {
@@ -5231,7 +5231,9 @@ const OPENINGS = [
   { id: 'hillbilly', name: 'Hillbilly Attack', side: 'w', moves: '1.e4 c6 2.Bc4', file: 'openings/hillbilly.json', color: '#f2a541' },
   { id: 'scandinavian', name: 'Scandinavian Defense', side: 'b', moves: '1.e4 d5', file: 'openings/scandinavian.json', color: '#f07a6a' },
   { id: 'caro', name: 'Caro-Kann Defense', side: 'b', moves: '1.e4 c6', file: 'openings/caro.json', color: '#d99bea' },
-  { id: 'modern', name: 'Modern Defense', side: 'b', moves: '1…g6 against anything', file: 'openings/modern.json', color: '#81b64c' }
+  { id: 'modern', name: 'Modern Defense', side: 'b', moves: '1…g6 against anything', file: 'openings/modern.json', color: '#81b64c' },
+  { id: 'french', name: 'French Defense', side: 'b', moves: '1.e4 e6', file: 'openings/french.json', color: '#6f9be8' },
+  { id: 'dutch', name: 'Dutch Defense', side: 'b', moves: '1.d4 f5, also against 1.c4 and 1.Nf3', first: 'f5', file: 'openings/dutch.json', color: '#e8913a' }
   // more openings: add an entry and a JSON file built with the same script
 ];
 const ODB = {}; // id -> course data, loaded on demand
@@ -5279,10 +5281,11 @@ function opIndex(d, meta) {
   })(root);
   const C = { d, meta, side, mineIdx, root, pre: rp, lines, byKey: new Map(), opp: side === 'w' ? 'Black' : 'White' };
   if (own) {
-    C.chapters = d.chapters.map((ch, i) => ({ i, t: ch.t, desc: ch.desc, ps: [rp], own: true, studies: ch.studies.map((st, j) => ({ id: `${d.id}:s${i}-${j}`, t: st.t, intro: st.intro || '', kind: 'study', main: true, lines: [] })) }));
-    d.chapters.forEach((ch, i) => ch.studies.forEach((st, j) => st.lines.forEach(x => {
+    C.chapters = d.chapters.map((ch, i) => ({ i, t: ch.t, desc: ch.desc, ps: [rp], own: true, boards: ch.boards, studies: (ch.studies || []).map((st, j) => ({ id: `${d.id}:s${i}-${j}`, t: st.t, intro: st.intro || '', kind: 'study', main: true, lines: [] })) }));
+    d.chapters.forEach(ch => (ch.boards || []).forEach(b => fgTree(b.root)));
+    d.chapters.forEach((ch, i) => (ch.studies || []).forEach((st, j) => st.lines.forEach(x => {
       const path = x.m.split(' '), key = path.join(' '), study = C.chapters[i].studies[j];
-      const l = { path, key, id: d.id + ':' + hashN(key).toString(36), name: x.t, text: x.c, ar: x.ar, intro: study.lines.length && !x.i ? '' : study.intro, end: opNodeAt(C, path), ch: C.chapters[i], cp: rp, main: true };
+      const l = { path, key, id: d.id + ':' + hashN(key).toString(36), name: x.t, text: x.c, gl: x.g, ar: x.ar, intro: study.lines.length && !x.i ? '' : study.intro, end: opNodeAt(C, path), ch: C.chapters[i], cp: rp, main: true };
       C.byKey.set(l.id, l); lines.push(l); study.lines.push(l);
     })));
     C.allPs = [rp];
@@ -5348,7 +5351,7 @@ const opTextHTML = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u
 function opTextBox(l, i, mineIdx) {
   if (!l || !l.text) return '';
   const js = []; for (let j = i - 1; j >= 0 && j >= i - 2; j--) { js.unshift(j); if (mineIdx(j)) break; }
-  const rows = js.filter(j => l.text[j]).map(j => `<div class="op-tx"><b>${opMoveNo(j)}${esc(l.path[j])}</b><p>${opTextHTML(l.text[j])}</p></div>`);
+  const gl = l.gl || {}, rows = js.filter(j => l.text[j] || gl[j]).map(j => `<div class="op-tx"><b>${opMoveNo(j)}${esc(l.path[j])}${gl[j] || ''}</b>${l.text[j] ? `<p>${opTextHTML(l.text[j])}</p>` : ''}</div>`);
   if (!i && l.intro) rows.unshift(`<div class="op-tx"><p>${opTextHTML(l.intro)}</p></div>`);
   return rows.length ? `<div class="op-info op-text" aria-live="polite">${rows.join('')}</div>` : '';
 }
@@ -5463,7 +5466,7 @@ function opRender() {
   $('#opGames', el).onclick = () => opGamesSheet();
   const at = $('#opAutoT', el); if (at) at.onchange = () => { const o = opS(); o.auto = Object.assign({}, o.auto, { [C.meta.id]: at.checked }); saveSettings(); };
   $('#opBandSel', el).onchange = e => { const o = opS(); o.band = null; const v = +e.target.value; if (v !== opBand(C)) o.band = v; saveSettings(); opRender(); };
-  $$('[data-st]', el).forEach(bt => bt.onclick = () => opStudySheet(bt.dataset.st));
+  $$('[data-st]', el).forEach(bt => bt.onclick = () => 'bd' in bt.dataset ? opBoardOpen(bt.dataset.st) : opStudySheet(bt.dataset.st));
   $('#opAll', el).onclick = () => { OP.focus = null; opDrill(C.lines, `All of ${C.meta.name}`); };
   $$('[data-chdrill]', el).forEach(bt => bt.onclick = () => { const ch = C.chapters.find(c => c.i === +bt.dataset.chdrill); OP.focus = 'ch:' + ch.i; opDrill(ch.studies.flatMap(x => x.lines), ch.t); });
   $$('details.op-ch', el).forEach(d => d.ontoggle = () => { const i = +d.dataset.ch; if (d.open) OP.open.add(i); else OP.open.delete(i); });
@@ -5474,6 +5477,13 @@ function opRender() {
   }
 }
 function opChapterHTML(C, ch) {
+  if (ch.boards) {
+    const x = fgS(), done = b => x[`${C.meta.id}:${b.id}`] && x[`${C.meta.id}:${b.id}`].done, res = { '0-1': 'Black won', '1-0': 'White won', '1/2-1/2': 'Draw' };
+    return `<details class="op-ch" data-ch="${ch.i}" ${OP.open.has(ch.i) ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · play through</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${ch.boards.filter(done).length}/${ch.boards.length}</span>${icon('chev')}</summary>
+    <div class="op-chd"><p class="mute small">${esc(ch.desc)}</p></div>
+    ${ch.boards.map(b => `<button class="op-st${done(b) ? ' done' : ''}" data-st="${esc(b.id)}" data-bd><span class="grow"><b>${esc(b.t)}</b><small>${esc(b.w ? [b.at, res[b.r]].filter(Boolean).join(' · ') : b.n ? `${Math.ceil(b.n / 2)} move${b.n > 2 ? 's' : ''}` : 'To read')}</small></span>${done(b) ? `<span class="op-ok" aria-label="Done">${icon('check')}</span>` : icon('fwd')}</button>`).join('')}
+  </details>`;
+  }
   const ls = ch.studies.flatMap(s => s.lines), dn = ls.filter(opDone).length;
   // share of your games: reaching this chapter's moves, less the chapters inside it
   const ext = (p, q) => q.length > p.length && p.every((m, j) => q[j] === m), A = C.allPs;
@@ -5486,6 +5496,19 @@ function opChapterHTML(C, ch) {
     ${ch.studies.map((s, i) => { const d = s.lines.filter(opDone).length, all = d === s.lines.length, due = s.lines.some(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
       return `<button class="op-st${all ? ' done' : ''}" data-st="${esc(s.id)}">${ch.own ? '' : `<span class="op-tag ${s.main ? 't-main' : 't-side'}">${s.main ? 'Main' : 'Side'}</span>`}<span class="grow"><b>${esc(s.t)}</b><small>${s.lines.length} line${s.lines.length > 1 ? 's' : ''}${opRate(C, s.lines) && ' · ' + opRate(C, s.lines)}${due ? ' · <span class="op-due">due</span>' : ''}</small></span>${all ? `<span class="op-ok" aria-label="Learned">${icon('check')}</span>` : d ? `<span class="op-cnt">${d}/${s.lines.length}</span>` : ''}</button>`; }).join('')}
   </details>`;
+}
+// a theme or model game of a course, on the same screen as the famous games
+function opBoardOpen(id) {
+  const C = OP.C, ch = C.chapters.find(c => c.boards && c.boards.some(b => b.id === id)), b = ch.boards.find(x => x.id === id), el = fgScreen(), cr = C.d.credits[0], off = b.fen && / b /.test(b.fen) ? 1 : 0;
+  OP.focus = id; OP.open.add(ch.i);
+  const key = `${C.meta.id}:${id}`, r = fgS()[key];
+  Object.assign(FG, { on: true, mate: null, g: { id: key, name: b.t, where: b.w ? b.at || C.meta.name : b.fen ? `${off ? 'Black' : 'White'} to play` : C.meta.name, result: b.r || '', n: b.n, study: !b.w }, d: { root: b.root, fen: b.fen, flip: C.side === 'b', off }, cur: null });
+  el.hidden = false; el.scrollTop = 0; document.body.classList.add('px-lock');
+  $('#fgTitle').textContent = b.t; $('#fgSub').textContent = `${C.meta.name} · ${ch.t}`;
+  $('#fgFoot').innerHTML = `Notes: <a href="${esc(cr.url)}" target="_blank" rel="noopener">${esc(cr.title)}</a> by ${esc(cr.by)} on Lichess.`;
+  let n = b.root; if (r && r.p < b.n) for (let i = 0; i < r.p && n.k[0]; i++) n = n.k[0]; // carry on where you were
+  fgGo(n);
+  setTimeout(() => { const x = $('#fgClose'); if (x) x.focus({ preventScroll: true }); }, 50);
 }
 function opFocus(C, sid) { const f = opStudy(C, sid); if (f) { OP.focus = sid; OP.open.add(f.ch.i); } }
 function opStudy(C, id) { for (const ch of C.chapters) for (const s of ch.studies) if (s.id === id) return { ch, s }; return null; }
@@ -5555,7 +5578,7 @@ const AR_COL = { G: '#81b64c', R: '#e0524d', B: '#4a90d9', Y: '#e6b33d' };
 function opDrawn(but = '') {
   const O = PX.op, l = O.line, i = O.i; if (O.kind !== 'learn' || !l || !l.ar) return [];
   const plans = OP.C.mineIdx(i) ? (l.ar[i - 1] || []).filter(a => a[0] === 'B') : [];
-  return plans.concat(l.ar[i] || []).filter(a => a.slice(1) !== but).map(a => ({ from: a.slice(1, 3), to: a.slice(3, 5), color: AR_COL[a[0]] || AR_COL.G, opacity: .7 }));
+  return plans.concat(l.ar[i] || []).filter(a => a.slice(1) !== but).map(a => a.length < 5 ? { ring: true, from: a.slice(1), color: AR_COL[a[0]] || AR_COL.G, opacity: .75 } : { from: a.slice(1, 3), to: a.slice(3, 5), color: AR_COL[a[0]] || AR_COL.G, opacity: .7 });
 }
 function opArrow(san, color = '#81b64c') { const c = new Chess(PX.board.curFen()), m = (c.move(san) || c.move(san, { sloppy: true })); if (m) PX.board.setArrows([...opDrawn(m.from + m.to), { from: m.from, to: m.to, color, opacity: .8 }]); }
 function opHintArrow() { const O = PX.op; PX.board.setArrows([]); if (O.kind === 'learn' && !O.done) { const e = opExpected(); if (e) opArrow(e.m); } }
@@ -5694,6 +5717,7 @@ function opGames(C) {
     if (mySide(g) !== C.meta.side) continue;
     const mv = g.moves.map(m => String(m).replace(/[?!]+$/, ''));
     if (!r.every((m, i) => mv[i] === m)) continue;
+    if (C.meta.first && (mv[1] !== C.meta.first || !C.root.c.some(c => c.m === mv[0]))) continue; // an answer to several first moves
     out.push(opCheckGame(C, g, mv));
   }
   return out.sort((a, b) => (b.g.createdAt || 0) - (a.g.createdAt || 0));
