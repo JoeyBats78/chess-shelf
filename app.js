@@ -5281,6 +5281,7 @@ const OPENINGS = [
   { id: 'viennag', name: 'Vienna Gambit', side: 'w', moves: '1.e4 e5 2.Nc3', file: 'openings/vienna-gambit.json', color: '#5fa8a0' },
   { id: 'london', name: 'London System', side: 'w', moves: '1.d4 and 2.Bf4', file: 'openings/london.json', color: '#7fb8f0' },
   { id: 'hillbilly', name: 'Hillbilly Attack', side: 'w', moves: '1.e4 c6 2.Bc4', file: 'openings/hillbilly.json', color: '#f2a541' },
+  { id: 'english', name: 'English Opening', side: 'w', moves: '1.c4', file: 'openings/english.json', color: '#6f9be8' },
   { id: 'scandi', name: 'Scandinavian Defense', side: 'b', moves: '1.e4 d5', file: 'openings/scandinavian.json', color: '#f07a6a' },
   { id: 'caro', name: 'Caro-Kann Defense', side: 'b', moves: '1.e4 c6', file: 'openings/caro.json', color: '#d99bea' },
   { id: 'modern', name: 'Modern Defense', side: 'b', moves: '1…g6 against anything', file: 'openings/modern.json', color: '#81b64c' },
@@ -5720,7 +5721,7 @@ function opDraw(el) {
     const pr = opProb(last, b), q = last.q === 'b' ? ' A blunder: punish it!' : last.q === 'm' ? ' A dubious move: you can get an edge.' : '';
     info = `<div class="op-info"><b>${opMoveNo(O.i - 1)}${esc(last.m)}</b> · played in ${opPct(pr)} of games at your rating${last.s[b] != null ? ` · you score ${opMy(C, last.s[b])}%` : ''}${q ? `<span class="op-q ${last.q}">${q}</span>` : ''}</div>`;
   }
-  const e = !O.done && O.kind === 'learn' ? opExpected() : null;
+  const e = yourTurn && O.kind === 'learn' ? opExpected() : null;
   const idea = e ? opNote(C, PX.board.main.slice(0, O.i).concat(e.m)) : '';
   const own = !!(l && l.text), text = own && (O.kind === 'learn' || O.done) ? opTextBox(l, O.i, C.mineIdx, opFirst(C)) : '';
   const learnNote = e ? `<div class="op-info">Your move: <b>${opMoveNo(O.i)}${esc(e.m)}</b>${e.a && e.a.length ? ` · ${esc(e.a.join(', '))} also playable` : ''} · engine ${opEval(e.e)}${idea ? `<span class="op-idea">${esc(idea)}</span>` : ''}</div>` : '';
