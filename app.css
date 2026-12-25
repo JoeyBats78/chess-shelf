@@ -1034,7 +1034,7 @@ body.px-lock{overflow:hidden}
 /* famous games */
 #fgText:empty{display:none}
 #pxScreen{z-index:61}
-#fgMate:not(:empty){margin-top:14px}.mt-h{margin:0 0 8px}.mt-n{margin:8px 2px 12px}.mt-by{margin-top:12px}
+#fgMate:not(:empty){margin-top:14px}.mt-h{margin:0 0 8px}.mt-n{margin:8px 2px 12px}.mt-by{margin-top:12px}.mt-chs{display:flex;flex-direction:column;gap:10px}.mt-ch .op-st>svg{width:20px;height:20px;flex:none;color:var(--mute)}.mt-ch .op-st .grow small{display:block;color:var(--mute);font-size:12px}
 .fg-alts{margin-top:10px}.fg-alts>small{display:block;margin:0 0 6px 2px}
 .fg-alts .op-rep b{flex:none}.fg-snip{min-width:0;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fg-moves button{all:unset;cursor:pointer}.fg-moves button.pm{padding:3px 5px;border-radius:5px;font-weight:600}.px-moves.fg-moves button.cur{background:#5d8f36;color:#fff}

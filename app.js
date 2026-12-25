@@ -4317,7 +4317,7 @@ const MT = { d: null, byId: null, loading: null, last: null };
 const mtS = () => S.settings.mates || (S.settings.mates = {}); // id -> { done, s: [puzzles solved first try] }
 const mtCh = id => MT.d.ch.find(c => c.id === id);
 const mtDone = c => { const r = mtS()[c.id]; return r && r.s ? c.p.filter(p => r.s.includes(p.id)).length : 0; };
-function mtSub() { const n = Object.values(mtS()).filter(r => r.done).length; return n ? `${n} of 37 mates learned` : '37 checkmates, step by step'; }
+function mtSub() { const n = Object.values(mtS()).filter(r => r.done).length; return n ? `${n} of 37 chapters learned` : '37 chapters, one for each mate'; }
 function mtLoad() {
   return MT.loading || (MT.loading = (async () => {
     const r = await fetch('famous/mates.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -4330,18 +4330,26 @@ function mtSolved(id, pid) { const x = mtS(), r = x[id] || (x[id] = {}); if (!r.
 async function mateSheet(at) {
   try { await mtLoad(); } catch (e) { toast('The mates could not load. Open the app once while online to download them.'); return; }
   const x = mtS(), d = MT.d, n = d.ch.filter(c => x[c.id] && x[c.id].done).length;
-  openSheet(`<h3>Mate trainer</h3><p class="mute small">${n ? `${n} of ${d.ch.length} learned.` : `${d.ch.length} checkmates to know.`} Play each mate, then practise it on real puzzles.</p>
-    <div class="px-ths">${d.ch.map((c, i) => { const k = mtDone(c), dn = x[c.id] && x[c.id].done; return `<button class="px-th" data-mt="${esc(c.id)}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(c.end)}</span><span class="grow"><b>${i + 1}. ${esc(c.t)}</b><small>${k ? `${k} of ${c.p.length} puzzles solved` : `${c.p.length} puzzles`}</small></span>${dn ? `<span class="px-done" aria-label="Learned">${icon('check')}</span>` : ''}</button>`; }).join('')}</div>
+  const now = at || (d.ch.find(c => !(x[c.id] && x[c.id].done)) || d.ch[0]).id; // the chapter you were in, or the next one to learn
+  const sub = (attr, c, ic, t, small, ok) => `<button class="op-st" ${attr}="${esc(c.id)}">${icon(ic)}<span class="grow"><b>${t}</b><small>${small}</small></span>${ok ? `<span class="px-done" aria-label="Done">${icon('check')}</span>` : ''}</button>`;
+  const chap = (c, i) => {
+    const k = mtDone(c), dn = x[c.id] && x[c.id].done, mv = Math.ceil(c.n / 2);
+    return `<details class="op-ch mt-ch" name="mt" data-mc="${esc(c.id)}" ${c.id === now ? 'open' : ''}><summary><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(c.end)}</span><span class="grow"><small>Chapter ${i + 1}</small><b>${esc(c.t)}</b></span>${dn ? `<span class="px-done" aria-label="Learned">${icon('check')}</span>` : ''}<span class="op-cnt">${k}/${c.p.length}</span>${icon('chev')}</summary>
+      ${sub('data-mt', c, 'book', 'Learn the mate', `Mate in ${mv}, on the board`, dn)}${sub('data-mp', c, 'puzzle', 'Practise this mate', `${k} of ${c.p.length} puzzles solved`, k === c.p.length)}</details>`;
+  };
+  openSheet(`<h3>Mate trainer</h3><p class="mute small">${n ? `${n} of ${d.ch.length} chapters learned.` : `${d.ch.length} chapters, one for each mate.`} Learn the mate, then practise it on real puzzles.</p>
+    <div class="mt-chs">${d.ch.map(chap).join('')}</div>
     <div class="op-info op-text mt-by"><small class="mute">From the author, ${esc(d.credit.by)}</small><div class="op-tx"><p>${opTextHTML(d.intro)}</p></div><div class="op-tx"><p>${opTextHTML(d.outro)}</p></div><small class="mute"><a href="${esc(d.credit.url)}" target="_blank" rel="noopener">Open the study on Lichess</a></small></div>`, s => {
     $$('[data-mt]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mt); });
-    const cur = at && $(`[data-mt="${at}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 40; // back where you were
+    $$('[data-mp]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mp); matePractise(); });
+    const cur = (at || n) && $(`[data-mc="${now}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 80; // back where you were
   });
 }
 function mateOpen(id) {
   const c = mtCh(id), i = MT.d.ch.indexOf(c), el = fgScreen();
   Object.assign(FG, { on: true, mate: c, g: { id, name: c.t }, d: { root: c.root, fen: c.fen, flip: c.s === 'b', off: c.s === 'b' ? 1 : 0 }, cur: null });
   el.hidden = false; el.scrollTop = 0; document.body.classList.add('px-lock');
-  $('#fgTitle').textContent = c.t; $('#fgSub').textContent = `Mate ${i + 1} of ${MT.d.ch.length}`;
+  $('#fgTitle').textContent = c.t; $('#fgSub').textContent = `Chapter ${i + 1} of ${MT.d.ch.length}`;
   $('#fgFoot').innerHTML = `Moves, arrows and comments: <a href="${esc(MT.d.credit.url)}" target="_blank" rel="noopener">${esc(MT.d.credit.title)}</a> by ${esc(MT.d.credit.by)} on Lichess. The short explanations were written for Chess Shelf. Puzzles: Lichess puzzle database (CC0).`;
   fgGo(c.root);
 }
@@ -4753,7 +4761,7 @@ function fgDraw() {
     const k = mtDone(mt), nx = MT.d.ch[MT.d.ch.indexOf(mt) + 1];
     h = `<h2 class="px-h mt-h">Practise this mate</h2><button class="px-go" id="mtGo">${icon('puzzle')} ${k ? (k < mt.p.length ? 'Keep practising' : 'Practise again') : `Practise ${esc(mt.t)}`}</button>
       <p class="mute small mt-n">${k} of ${mt.p.length} puzzles solved. Each one ends in this mate, easy ones first. They don’t change your rating.</p>
-      ${nx ? `<button class="op-rep" data-mn="${esc(nx.id)}"><span class="grow"><small class="mute">Next mate</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>` : `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(MT.d.outro)}</p></div></div>`}`;
+      ${nx ? `<button class="op-rep" data-mn="${esc(nx.id)}"><span class="grow"><small class="mute">Chapter ${MT.d.ch.indexOf(nx) + 1}</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>` : `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(MT.d.outro)}</p></div></div>`}`;
   }
   $('#fgMate').innerHTML = h;
 }
