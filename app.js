@@ -4692,11 +4692,11 @@ function famousSheet() {
   });
 }
 /* ---------------- GAMES FROM BOOKS: whole books of games and examples, from written studies, on the same screen as the famous games ----------------
-   One entry here plus books/<id>.json: { ch: [{ t: title, g: [{ id, t: title, ex: example, at: place, op: opening, r: result, n: moves, fen: start, end: last position, root: tree as in Famous games }] }] }
+   One entry here plus books/<id>.json: { ch: [{ t: title, g: [{ id, t: title, ex: example, rd: 1 for text only, at: place, op: opening, r: result, n: moves, fen: start, end: last position, root: tree as in Famous games }] }] }
    A move can also have e: [moves], how a resigned game could have gone on. */
 const BOOKG = [
   { id: 'fischer60', name: 'My 60 Memorable Games', by: 'Bobby Fischer', what: 'games', n: 59, file: 'books/fischer60.json', fen: 'r3r1k1/pb1q1pbp/1p4p1/8/3N4/BPN3P1/P2Q3P/R2R1K2 w - - 3 22', foot: 'Moves and notes: <a href="https://lichess.org/study/nk2t0m1n" target="_blank" rel="noopener">Fischer: My 60 memorable games</a> on Lichess. The notes are by the chess program Fritz, not Fischer’s own.' },
-  { id: 'capablanca', name: 'Chess Fundamentals', by: 'José Raúl Capablanca', what: 'examples', n: 44, file: 'books/capablanca.json', fen: '8/8/8/8/4k3/8/3KP3/8 w - - 0 1', foot: 'Moves and text: <a href="https://lichess.org/study/gfZY383j" target="_blank" rel="noopener">Chess Fundamentals, part 1 of 3</a> by frankv53 on Lichess, from Capablanca’s book.' }
+  { id: 'capablanca', name: 'Chess Fundamentals', by: 'José Raúl Capablanca', what: 'lessons and games', n: 94, file: 'books/capablanca.json', fen: '8/8/8/8/4k3/8/3KP3/8 w - - 0 1', foot: `Moves and text: Chess Fundamentals, ${[['gfZY383j', 'part 1'], ['CaZ01HLL', 'part 2'], ['MLvmSIiK', 'part 3']].map(([k, l]) => `<a href="https://lichess.org/study/${k}" target="_blank" rel="noopener">${l}</a>`).join(', ')} by frankv53 on Lichess. Where the study has no text, the passage is from Capablanca’s book itself.` }
 ];
 const BDB = {}, bgKey = (b, g) => `${b.id}:${g.id}`, bgDone = (b, g) => !!(fgS()[bgKey(b, g)] || {}).done;
 const bgCount = b => Object.keys(fgS()).filter(k => k.startsWith(b.id + ':') && fgS()[k].done).length;
@@ -4721,7 +4721,7 @@ async function bookGames(id, at) {
   try { d = await bgLoad(b); } catch (e) { toast('The book could not load. Open the app once while online to download it.'); return; }
   const x = fgS(), last = at || (x['last:' + id] || {}).g, now = d.all.find(g => g.id === last) || d.all[0];
   const row = g => { const r = x[bgKey(b, g)], on = r && !r.done && r.p ? ` · you’re on move ${Math.ceil(r.p / 2)}` : '';
-    return `<button class="op-st" data-g="${esc(g.id)}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(g.end)}</span><span class="grow"><b>${esc(g.t)}</b><small>${esc(g.ex ? g.ex + (g.n ? '' : ' · position only') : `${g.at} · ${g.r}`)}${on}</small></span>${bgDone(b, g) ? `<span class="px-done" aria-label="Done">${icon('check')}</span>` : ''}</button>`; };
+    return `<button class="op-st" data-g="${esc(g.id)}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(g.end)}</span><span class="grow"><b>${esc(g.t)}</b><small>${esc([g.ex, g.at, g.r].filter(Boolean).join(' · '))}${on}</small></span>${bgDone(b, g) ? `<span class="px-done" aria-label="Done">${icon('check')}</span>` : ''}</button>`; };
   openSheet(`<h3>${esc(b.name)}</h3><p class="mute small">${esc(b.by)} · ${bgCount(b)} of ${b.n} ${b.what} done</p>
     <div class="mt-chs">${d.ch.map(c => { const k = c.g.filter(g => bgDone(b, g)).length;
       return `<details class="op-ch bg-ch" name="bg" ${c.g.includes(now) ? 'open' : ''}><summary><span class="grow"><b>${esc(c.t)}</b></span>${k === c.g.length ? `<span class="px-done" aria-label="Complete">${icon('check')}</span>` : ''}<span class="op-cnt">${k}/${c.g.length}</span>${icon('chev')}</summary>${c.g.map(row).join('')}</details>`; }).join('')}</div>
@@ -4733,9 +4733,9 @@ async function bookGames(id, at) {
 function bookOpen(id, gid) {
   const b = BOOKG.find(x => x.id === id), g = BDB[id].all.find(x => x.id === gid), el = fgScreen(), off = g.fen && / b /.test(g.fen) ? 1 : 0, key = bgKey(b, g), r = fgS()[key];
   fgS()['last:' + id] = { g: gid };
-  Object.assign(FG, { on: true, mate: null, book: b, g: { id: key, gid, name: g.t, where: g.at ? [g.at, g.op].filter(Boolean).join(' · ') : g.fen ? `${off ? 'Black' : 'White'} to play` : 'From the starting position', result: g.r || '', n: g.n, study: !g.r }, d: { root: g.root, fen: g.fen, off }, cur: null });
+  Object.assign(FG, { on: true, mate: null, book: b, g: { id: key, gid, name: g.t, where: g.rd ? 'From the book' : g.at ? [g.at, g.op].filter(Boolean).join(' · ') : g.fen ? `${off ? 'Black' : 'White'} to play` : 'From the starting position', result: g.r || '', n: g.n, study: !g.r }, d: { root: g.root, fen: g.fen, off }, cur: null });
   el.hidden = false; el.scrollTop = 0; document.body.classList.add('px-lock');
-  $('#fgTitle').textContent = g.t; $('#fgSub').textContent = g.ex ? `${b.name} · ${g.ex}` : `${b.name} · ${g.at}`;
+  $('#fgTitle').textContent = g.t; $('#fgSub').textContent = `${b.name} · ${g.ex || g.at}`;
   $('#fgFoot').innerHTML = b.foot;
   let n = g.root; if (r && r.p < g.n) for (let i = 0; i < r.p && n.k[0]; i++) n = n.k[0]; // carry on where you were
   fgGo(n); saveSettings();
@@ -4799,7 +4799,7 @@ function fgDraw() {
   $('#fgTurn').innerHTML = mt && !side && !end && yours ? `<i class="px-dot ${off ? 'b' : 'w'}"></i><span>${n.par ? `${esc(fgLbl(n))} · ` : ''}${me} to play · mate in ${left}</span>`
     : !n.par ? `<span>${esc(FG.g.where)}</span>` : `<i class="px-dot ${(n.ply + off) % 2 ? 'w' : 'b'}"></i><span>${side ? 'Side line · ' : ''}${esc(fgLbl(n))}${!side && end ? ` · ${mt ? 'Checkmate!' : esc(FG.g.result || 'the end')}` : mt && !side ? ' · tap Next for the reply' : ''}</span>`;
   const from = side ? path.findIndex(x => !x.main) : 0, altRow = (a, i) => `<button class="op-rep" data-v="${i}"><b>${esc(fgLbl(a))}</b><span class="grow fg-snip">${esc(a.c || '')}</span>${icon('fwd')}</button>`;
-  $('#fgText').innerHTML = `${side ? `<div class="op-path">${esc(opMoves(path.slice(from).map(x => x.m), from + off))}</div>` : ''}${mt && !side && (!n.par || end) ? `<div class="op-info op-text"><div class="op-tx"><p>${esc(mt.idea)}</p></div></div>` : ''}${n.c ? `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(n.c)}</p></div></div>` : ''}${alts.length ? `<div class="fg-alts"><small class="mute">Instead of ${esc(fgLbl(n))}</small>${alts.map(altRow).join('')}</div>` : ''}${n.e ? `<div class="fg-alts"><small class="mute">How it could have gone on</small>${n.e.map((a, i) => altRow(a, i + alts.length)).join('')}</div>` : ''}${FG.book && !n.par && end ? '<p class="mute small">The study shows this position without moves or text.</p>' : ''}`;
+  $('#fgText').innerHTML = `${side ? `<div class="op-path">${esc(opMoves(path.slice(from).map(x => x.m), from + off))}</div>` : ''}${mt && !side && (!n.par || end) ? `<div class="op-info op-text"><div class="op-tx"><p>${esc(mt.idea)}</p></div></div>` : ''}${n.c ? `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(n.c)}</p></div></div>` : ''}${alts.length ? `<div class="fg-alts"><small class="mute">Instead of ${esc(fgLbl(n))}</small>${alts.map(altRow).join('')}</div>` : ''}${n.e ? `<div class="fg-alts"><small class="mute">How it could have gone on</small>${n.e.map((a, i) => altRow(a, i + alts.length)).join('')}</div>` : ''}`;
   const b = (f, l, c = '', off = false) => `<button class="btn ${c}" data-f="${f}" ${off ? 'disabled' : ''}>${l}</button>`;
   $('#fgActs').className = 'px-acts three';
   $('#fgActs').innerHTML = (side ? b('game', mt ? 'Back to the mate' : FG.g.study ? 'To the main line' : 'To the game', end ? 'primary' : '') : b('start', 'Start', '', !n.par)) + b('back', `${icon('back')} Back`, '', !n.par) + (!side && end ? (mt ? b('practise', 'Practise', 'primary') : b('done', 'Done', 'primary')) : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
