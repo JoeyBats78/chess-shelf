@@ -5348,11 +5348,13 @@ function opMoves(path, from = 0) { return path.map((m, i) => { const j = from + 
 function opText(C, path) { const n = path.length; for (const l of C.lines) if (l.text && l.text[n - 1] && path.every((m, i) => l.path[i] === m)) return l.text[n - 1]; return ''; }
 const opTextHTML = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 // the text for where you are in a line: the study's introduction first, then your last move and the reply to it
-function opTextBox(l, i, mineIdx) {
+function opTextBox(l, i, mineIdx, first = 0) {
   if (!l || !l.text) return '';
   const js = []; for (let j = i - 1; j >= 0 && j >= i - 2; j--) { js.unshift(j); if (mineIdx(j)) break; }
   const gl = l.gl || {}, rows = js.filter(j => l.text[j] || gl[j]).map(j => `<div class="op-tx"><b>${opMoveNo(j)}${esc(l.path[j])}${gl[j] || ''}</b>${l.text[j] ? `<p>${opTextHTML(l.text[j])}</p>` : ''}</div>`);
-  if (!i && l.intro) rows.unshift(`<div class="op-tx"><p>${opTextHTML(l.intro)}</p></div>`);
+  // the introduction stays until you make your first move (in Black courses White has moved by then)
+  let own = false; for (let j = first; j < i; j++) if (mineIdx(j)) own = true;
+  if (!own && l.intro) rows.unshift(`<div class="op-tx"><p>${opTextHTML(l.intro)}</p></div>`);
   return rows.length ? `<div class="op-info op-text" aria-live="polite">${rows.join('')}</div>` : '';
 }
 function opName(C, path) {
@@ -5665,7 +5667,7 @@ function opDraw(el) {
   }
   const e = !O.done && O.kind === 'learn' ? opExpected() : null;
   const idea = e ? opNote(C, PX.board.main.slice(0, O.i).concat(e.m)) : '';
-  const own = !!(l && l.text), text = own && (O.kind === 'learn' || O.done) ? opTextBox(l, O.i, C.mineIdx) : '';
+  const own = !!(l && l.text), text = own && (O.kind === 'learn' || O.done) ? opTextBox(l, O.i, C.mineIdx, opFirst(C)) : '';
   const learnNote = e ? `<div class="op-info">Your move: <b>${opMoveNo(O.i)}${esc(e.m)}</b>${e.a && e.a.length ? ` · ${esc(e.a.join(', '))} also playable` : ''} · engine ${opEval(e.e)}${idea ? `<span class="op-idea">${esc(idea)}</span>` : ''}</div>` : '';
   const msg = O.msg;
   $('#pxFb', el).innerHTML = `<div class="px-fb px-${msg ? msg.cls : 'wait'}"><b>${esc(msg ? msg.text : own ? l.name : name)}</b>${msg && msg.sub ? `<div class="mute small">${esc(msg.sub)}</div>` : ''}${(!msg && !own) || O.done ? '' : `<div class="mute small">${esc(name)}</div>`}</div>${text}${learnNote}${info}`;
