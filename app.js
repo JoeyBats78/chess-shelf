@@ -4317,7 +4317,8 @@ const MT = { d: null, byId: null, loading: null, last: null };
 const mtS = () => S.settings.mates || (S.settings.mates = {}); // id -> { done, s: [puzzles solved first try] }
 const mtCh = id => MT.d.ch.find(c => c.id === id);
 const mtDone = c => { const r = mtS()[c.id]; return r && r.s ? c.p.filter(p => r.s.includes(p.id)).length : 0; };
-function mtSub() { const n = Object.values(mtS()).filter(r => r.done).length; return n ? `${n} of 37 chapters learned` : '37 chapters, one for each mate'; }
+const mtFull = c => !!(mtS()[c.id] && mtS()[c.id].done && mtDone(c) === c.p.length); // the mate learned and every puzzle solved
+function mtSub() { const n = Object.values(mtS()).filter(r => r.done && r.s && r.s.length >= 20).length; return n ? `${n} of 37 chapters complete` : '37 chapters, one for each mate'; }
 function mtLoad() {
   return MT.loading || (MT.loading = (async () => {
     const r = await fetch('famous/mates.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -4329,20 +4330,20 @@ function mtLoad() {
 function mtSolved(id, pid) { const x = mtS(), r = x[id] || (x[id] = {}); if (!r.s) r.s = []; if (!r.s.includes(pid)) r.s.push(pid); }
 async function mateSheet(at) {
   try { await mtLoad(); } catch (e) { toast('The mates could not load. Open the app once while online to download them.'); return; }
-  const x = mtS(), d = MT.d, n = d.ch.filter(c => x[c.id] && x[c.id].done).length;
-  const now = at || (d.ch.find(c => !(x[c.id] && x[c.id].done)) || d.ch[0]).id; // the chapter you were in, or the next one to learn
+  const x = mtS(), d = MT.d, n = d.ch.filter(mtFull).length;
+  const now = at || (d.ch.find(c => !(x[c.id] && x[c.id].done)) || d.ch.find(c => !mtFull(c)) || d.ch[0]).id; // the chapter you were in, or the next one to learn
   const sub = (attr, c, ic, t, small, ok) => `<button class="op-st" ${attr}="${esc(c.id)}">${icon(ic)}<span class="grow"><b>${t}</b><small>${small}</small></span>${ok ? `<span class="px-done" aria-label="Done">${icon('check')}</span>` : ''}</button>`;
   const chap = (c, i) => {
     const k = mtDone(c), dn = x[c.id] && x[c.id].done, mv = Math.ceil(c.n / 2);
-    return `<details class="op-ch mt-ch" name="mt" data-mc="${esc(c.id)}" ${c.id === now ? 'open' : ''}><summary><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(c.end)}</span><span class="grow"><small>Chapter ${i + 1}</small><b>${esc(c.t)}</b></span>${dn ? `<span class="px-done" aria-label="Learned">${icon('check')}</span>` : ''}<span class="op-cnt">${k}/${c.p.length}</span>${icon('chev')}</summary>
+    return `<details class="op-ch mt-ch" name="mt" data-mc="${esc(c.id)}" ${c.id === now ? 'open' : ''}><summary><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(c.end)}</span><span class="grow"><small>Chapter ${i + 1}</small><b>${esc(c.t)}</b></span>${mtFull(c) ? `<span class="px-done" aria-label="Complete">${icon('check')}</span>` : ''}<span class="op-cnt">${k}/${c.p.length}</span>${icon('chev')}</summary>
       ${sub('data-mt', c, 'book', 'Learn the mate', `Mate in ${mv}, on the board`, dn)}${sub('data-mp', c, 'puzzle', 'Practise this mate', `${k} of ${c.p.length} puzzles solved`, k === c.p.length)}</details>`;
   };
-  openSheet(`<h3>Mate trainer</h3><p class="mute small">${n ? `${n} of ${d.ch.length} chapters learned.` : `${d.ch.length} chapters, one for each mate.`} Learn the mate, then practise it on real puzzles.</p>
+  openSheet(`<h3>Mate trainer</h3><p class="mute small">${n ? `${n} of ${d.ch.length} chapters complete.` : `${d.ch.length} chapters, one for each mate.`} Learn the mate, then practise it on real puzzles.</p>
     <div class="mt-chs">${d.ch.map(chap).join('')}</div>
     <div class="op-info op-text mt-by"><small class="mute">From the author, ${esc(d.credit.by)}</small><div class="op-tx"><p>${opTextHTML(d.intro)}</p></div><div class="op-tx"><p>${opTextHTML(d.outro)}</p></div><small class="mute"><a href="${esc(d.credit.url)}" target="_blank" rel="noopener">Open the study on Lichess</a></small></div>`, s => {
     $$('[data-mt]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mt); });
     $$('[data-mp]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mp); matePractise(); });
-    const cur = (at || n) && $(`[data-mc="${now}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 80; // back where you were
+    const cur = (at || Object.keys(x).length) && $(`[data-mc="${now}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 80; // back where you were
   });
 }
 function mateOpen(id) {
