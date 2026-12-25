@@ -1,12 +1,13 @@
 // The front page: Featured games, game search, and the sound and skill pickers.
 const FEATURED = ['bowling', 'hoops', 'soccer', 'ships', 'race', 'wheel', 'monster', 'dragon'];
 const gameById = id => GAMES.find(g => g.id === id);
-const gameCell = (g, tag) => `<button class="game" role="radio" aria-checked="${S.game === g.id}" data-game="${g.id}"><span class="capt">${g.name}</span><span class="art" aria-hidden="true" style="transform:rotate(${g.pan[1]}deg)">${one(g.pan[0])}</span><small>${tag || g.blurb}</small></button>`;
+const gameCell = (g, tag) => `<button class="game" role="radio" aria-checked="${S.game === g.id}" data-game="${g.id}"><span class="capt">${g.name}</span><span class="art" aria-hidden="true" style="transform:rotate(${g.pan[1]}deg)">${one(g.pan[0])}</span><small>${tag || g.blurb}</small>${S.game === g.id ? `<span class="here" aria-hidden="true">${one(teamPic(0))}</span>` : ''}</button>`;
+const DECO = [['🌴', 3, 44, 64], ['🌲', 48, 45, 54], ['🌳', 71, 38, 62], ['🌴', 27, 82, 60], ['🌲', 25, 44, 50], ['🐳', -2, 88, 76], ['⛵', 90, 86, 72], ['🐚', 52, 88, 26]].map(([e, x, y, z]) => `<span class="deco" aria-hidden="true" style="left:${x}%;top:${y}%;font-size:${z}px">${one(e)}</span>`).join('');
 function renderGames() {
   const q = $('findGame').value.trim().toLowerCase(), cat = $('findCat').value, on = q || cat, list = $('gameList');
   const hits = GAMES.filter(g => (!cat || cat === '*' || g.cats.includes(cat)) && q.split(/\s+/).every(t => `${g.name} ${g.blurb} ${g.cats.join(' ')} ${g.kw || ''}`.toLowerCase().includes(t)));
   $('gamesTitle').textContent = !on ? 'Featured' : `${hits.length} ${hits.length === 1 ? 'game' : 'games'}`; $('pickFeatured').hidden = !!on; $('showFeatured').hidden = !on; list.className = on ? 'game-list found' : 'game-list';
-  list.innerHTML = on ? hits.map(g => gameCell(g)).join('') || `<p class="none">No game matches “${esc($('findGame').value)}”. Try “ball”, “board” or another category.</p>` : S.featured.map(id => gameCell(gameById(id))).join('');
+  list.innerHTML = on ? hits.map(g => gameCell(g)).join('') || `<p class="none">No game matches “${esc($('findGame').value)}”. Try “ball”, “board” or another category.</p>` : S.featured.map(id => gameCell(gameById(id))).join('') + DECO;
 }
 // Pick the eight. Taking one out leaves its place empty, and the next pick fills it, so the order is yours too.
 function chooseFeatured() {

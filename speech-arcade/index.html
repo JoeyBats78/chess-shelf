@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Chatterbox Arcade</title>
-<meta name="claude:search" content="Speech and language games for grades 1 to 7, played in teams on one screen. Pick a target such as R at the beginning of words, past tense verbs or WH questions, then play bowling, basketball, volleyball, battleship, a race, soccer, mini golf, fishing, a prize wheel, matching pairs and more (16 games), with silly power-ups. Each team can build and name its own cartoon character. Looks like a retro arcade, with neon colors, pixel letters and a glowing grid. A Baamboozle-style quiz game for speech therapy.">
+<title>Chatterbox Island</title>
+<meta name="claude:search" content="Speech and language games for grades 1 to 7, played in teams on one screen. Pick a target such as R at the beginning of words, past tense verbs or WH questions, then play bowling, basketball, volleyball, battleship, a race, soccer, mini golf, fishing, a prize wheel, matching pairs and more (16 games), with silly power-ups. Each team can build and name its own cartoon character. Looks like an adventure map: every game is a place on a sunny island. A Baamboozle-style quiz game for speech therapy.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700&family=Pixelify+Sans:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Andika:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
   <header class="hero">
-    <h1>CHATTERBOX ARCADE</h1>
+    <div><h1>Chatterbox Island</h1><p class="sub">Where shall we go today?</p></div>
     <div><div id="mode" class="modes" role="group" aria-label="Where are we playing?"></div><p id="modeLine"></p></div>
   </header>
 
@@ -26,8 +26,8 @@
       </div>
       <div id="gameList" class="game-list" role="radiogroup" aria-label="Pick a game"></div>
     </section>
-    <section class="panel mission" id="mission" aria-labelledby="h-mission">
-      <h2 class="capt" id="h-mission">Power words</h2>
+    <section class="mission" id="mission" aria-labelledby="h-mission">
+      <h2 id="h-mission">Pack your words</h2>
       <div class="quick">
         <h3>Speech sounds</h3>
         <div id="soundRows"></div>
@@ -68,7 +68,7 @@
     <p class="note" id="modeTip">Virtual therapy: share this tab or window with its sound turned on. Every choice has a number or name to say, and nothing depends on timing, so video delay doesn’t matter. Handy keys: number keys choose, O is OK, N saves a card for later, H says the word, A shows the answer.</p>
   </section>
 
-  <div class="startbar"><div id="barTeams" class="bar-teams"></div><div id="startInfo"></div><button id="start" class="btn hot big">PRESS START</button></div>
+  <div class="startbar"><div id="barTeams" class="bar-teams"></div><div id="startInfo"></div><button id="start" class="btn hot big">Set sail!</button></div>
 </main>
 
 <main id="play" hidden>

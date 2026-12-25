@@ -1,4 +1,4 @@
-// Chatterbox Arcade: setup screen, practice cards, turns and power-ups. The games themselves are in games.js.
+// Chatterbox Island: setup screen, practice cards, turns and power-ups. The games themselves are in games.js.
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -135,7 +135,7 @@ function renderPile() {
   $('chosen').innerHTML = S.decks.map(id => DECKS[id]).filter(Boolean).map(d => `<button class="chip x" aria-pressed="true" data-deck="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">${esc(d.name)} ×</button>`).join('');
   $('pileOpts').innerHTML = (words ? opt('Say words', 'level', [['word', 'As a word'], ['phrase', 'In a phrase'], ['sentence', 'In a sentence']]) + opt('Silly voices', 'silly', [[true, 'On'], [false, 'Off']]) : '') +
     (lang ? opt('Language level', 'grade', [[0, 'All'], [1, 'Grades 1–2'], [2, 'Grades 3–5'], [3, 'Grades 6–7']]) : '');
-  $('pileNote').textContent = all.length ? `${on.length} of ${all.length} cards are in. Tap a card to take it out or put it back.` : S.decks.length ? 'No cards at this language level. Pick another level.' : 'The pile is empty. Pick a sound or a skill in Power words.';
+  $('pileNote').textContent = all.length ? `${on.length} of ${all.length} cards are in. Tap a card to take it out or put it back.` : S.decks.length ? 'No cards at this language level. Pick another level.' : 'The pile is empty. Pick a sound or a skill in Pack your words.';
   $('pile').innerHTML = all.slice(0, lim).map(c => `<button class="thumb" aria-pressed="${!S.off.includes(c.id)}" data-card="${esc(c.id)}">${pics(c.pic)}<span>${esc(label(c))}</span></button>`).join('');
   $('morePile').hidden = all.length <= 24; $('morePile').textContent = showAll ? 'Show fewer cards' : `Show all ${all.length} cards`;
   renderStart();
@@ -145,7 +145,7 @@ function renderTeams() {
   $('teamCount').innerHTML = [1, 2, 3, 4, 5, 6].map(n => btn(S.count === n, `data-count="${n}"`, n === 1 ? '1 player' : n + ' teams')).join('');
   $('teamList').innerHTML = S.teams.slice(0, S.count).map((t, i) => `<div class="team" style="--c:${teamColor(i)}"><button class="face" data-maker="${i}" aria-label="Change the character for ${esc(t.name)}">${one(teamPic(i))}</button><div><label for="tn${i}">${S.count === 1 ? 'Player' : 'Team ' + (i + 1)} name</label><input id="tn${i}" data-name="${i}" maxlength="24" autocomplete="off" value="${esc(t.name)}"><button class="btn small" data-maker="${i}">Customize character</button></div></div>`).join('');
   $('settings').innerHTML = opt('Game length', 'length', [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long']]) + opt('Power-ups', 'pranks', [['wild', 'Wild: can lose points'], ['nice', 'Nice ones only'], ['off', 'Off']]) + (S.virtual ? '' : opt('Aiming speed', 'speed', [['chill', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]));
-  renderStart();
+  renderGames(); renderStart();
 }
 function renderMode() {
   $('mode').innerHTML = [[true, 'Virtual'], [false, 'In person']].map(([v, n]) => `<button aria-pressed="${S.virtual === v}" data-mode="${v}">${n}</button>`).join('');
@@ -223,13 +223,13 @@ function cardHTML(c, head, buttons) {
   const phrase = c.word && S.level === 'phrase' ? esc(pick(PHRASES)).replace('___', `<mark>${esc(c.word)}</mark>`) : '';
   const how = c.word ? (S.level === 'sentence' ? 'Make up a sentence with this word' : S.silly && Math.random() < .35 ? pick(STYLES) : S.level === 'phrase' ? 'Say the whole sentence 3 times' : 'Say it 3 times') : '';
   return `<div class="card" role="dialog" aria-modal="true" aria-label="Practice card">
-    <div class="panel card-pic">${pics(c.pic) || `<span class="bigword">${esc((c.word || c.q)[0].toUpperCase())}</span>`}</div>
+    <div class="card-pic">${pics(c.pic) || `<span class="bigword">${esc((c.word || c.q)[0].toUpperCase())}</span>`}</div>
     <div class="bubble"><h2 class="who">${head.title}</h2><p class="from">${esc(c.deck || (c.sound.length < 6 ? c.sound + ' sound' : c.sound))}</p>
       <p class="${c.word ? 'word' : 'question'}">${esc(label(c)).replace(/_+/g, '<span class="blank"></span>')}</p>
       ${phrase ? `<p class="phrase">${phrase}</p>` : ''}${how ? `<p class="how">${how}!</p>` : ''}${c.a ? `<p class="answer" hidden>${esc(c.a)}</p>` : ''}</div>
-    <div class="card-tools">${c.word ? `<div class="reps" role="group" aria-label="Count each try">Voice power${[0, 1, 2].map(n => `<button data-rep="${n + 1}" aria-pressed="false" aria-label="Try ${n + 1}"></button>`).join('')}</div>` : ''}
+    <div class="card-tools">${c.word ? `<div class="reps" role="group" aria-label="Count each try">${[0, 1, 2].map(n => `<button data-rep="${n + 1}" aria-pressed="false" aria-label="Try ${n + 1}">${one('⭐')}</button>`).join('')}</div>` : ''}
       <div class="row">${canSpeak ? '<button class="btn plain small" data-act="hear">Hear it</button>' : ''}${c.a ? '<button class="btn plain small" data-act="answer">Show answer</button>' : ''}${buttons.extra || ''}</div></div>
-    <p class="panel next">${head.note}</p><div class="acts">${buttons.main}</div></div>`;
+    <p class="next">${head.note}</p><div class="acts">${buttons.main}</div></div>`;
 }
 function wireCard(c, on) {
   over.hidden = false; over.classList.add('page'); over.scrollTop = 0; over.querySelector('.hot')?.focus({ preventScroll: true });
