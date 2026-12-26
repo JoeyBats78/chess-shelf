@@ -464,7 +464,7 @@ function drawHeat() {
 }
 function planHTML(band) {
   const b = window.REC_BANDS.find(x => x.band === band) || window.REC_BANDS[0];
-  const sect = [['main', 'Main recommendations'], ['tactics', 'Tactics'], ['endgames', 'Endgames']].filter(([c]) => b[c].length);
+  const sect = [['main', 'Main recommendations'], ['tactics', 'Tactics books'], ['endgames', 'Endgames']].filter(([c]) => b[c].length);
   let tot = 0, dn = 0;
   const html = sect.map(([c, label]) => {
     const items = b[c];
@@ -476,8 +476,33 @@ function planHTML(band) {
   }).join('');
   return `<div class="field"><span>Rank (chess.com rapid)</span><select class="input" id="planBand">${BANDS.map(x => `<option value="${esc(x)}" ${x === b.band ? 'selected' : ''}>${rankFull(x)}</option>`).join('')}</select></div>
     <div class="row" style="margin-bottom:10px"><b class="grow">Plan for ${rankName(b.band)}</b><span class="mute">${dn} / ${tot} complete</span></div>
-    <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--gold)"></b></div>${html}${customSectionHTML()}`;
+    <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--gold)"></b></div>${dailyTacHTML()}${html}${customSectionHTML()}`;
 }
+/* Daily tactics: the same task for every rank. Minutes are kept in the day's activity (puz, in seconds), so they start at zero at midnight and sync like study time */
+const TAC_GOAL = 30;
+const tacMin = () => Math.floor((todayAct().puz || 0) / 60);
+function dailyTacHTML() {
+  const m = tacMin(), ok = m >= TAC_GOAL, open = S.settings.planOpen.daily !== false;
+  return `<details class="plan" data-sec="daily" ${open ? 'open' : ''}><summary><span class="chip cat-tactics">Daily</span><div><h3>Tactics</h3><span class="mute small">${ok ? 'Done for today' : 'Resets at midnight'}</span></div><span class="chev">${icon('chev')}</span></summary>
+    <div class="tasks"><div class="task">
+      <button class="check${ok ? ' on' : ''}" data-tac aria-label="30 minutes of puzzles: ${ok ? 'done' : 'not done yet'}. Adjust minutes">${ok ? icon('check') : ''}</button>
+      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--${ok ? 'gold' : 'blue'})"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div></button>
+      <button class="icon-btn" data-tac aria-label="Adjust today's puzzle minutes">${icon('plus')}</button></div></div></details>`;
+}
+function tacSheet() {
+  const m = tacMin();
+  openSheet(`<h3>Puzzle minutes today</h3><p class="mute small" style="margin:0 0 10px">Puzzles you play here are counted for you. Add the time you spent on another site, or set the total yourself.</p>
+    <div class="row wrap">${[5, 10, 15, 30].map(q => `<button class="btn" data-q="${q}">+${q} minutes</button>`).join('')}</div>
+    <form id="tacForm" class="row" style="margin-top:12px"><label class="grow row"><span class="mute">Total today</span><input class="input" id="tacVal" type="number" inputmode="numeric" min="0" max="1440" step="1" value="${m}" style="max-width:110px"></label><button class="btn primary">Save</button></form>`, s => {
+    const day = dayKey(), set = n => {
+      closeSheet(); if (dayKey() !== day) { rerender(); toast('A new day has started: nothing was changed'); return; }
+      if (n !== m) tacAdd(n * 60 - (todayAct().puz || 0)); rerender(); toast(n >= TAC_GOAL && m < TAC_GOAL ? 'Daily tactics done!' : `Puzzles today: ${n} min`);
+    };
+    $$('[data-q]', s).forEach(b => b.onclick = () => set(Math.min(1440, m + +b.dataset.q)));
+    $('#tacForm', s).onsubmit = e => { e.preventDefault(); const v = $('#tacVal', s).value.trim(), n = Math.round(+v); if (v === '' || !(n >= 0 && n <= 1440)) { toast('Enter minutes from 0 to 1440'); return; } set(n); };
+  });
+}
+function tacAdd(secs) { const k = dayKey(), d = S.activity[k] || (S.activity[k] = {}); for (const c of ['puz', 'tactics']) d[c] = Math.max(0, (d[c] || 0) + secs); saveActivity(); } // it is study time too
 function planTask(r, cat) {
   const k = recKey(r[0], r[1]), b = shelfFor(k);
   const st = b ? bookState(b) : 'none';
@@ -493,6 +518,8 @@ function bindHome(body) {
   const sc = $('#singleColor', body); if (sc) sc.onchange = () => { S.settings.single = sc.checked; saveSettings(); renderHome(); };
   const pb = $('#planBand', body); if (pb) pb.onchange = () => setBand(pb.value);
   bindTasks(body);
+  $$('[data-tac]', body).forEach(b => b.onclick = tacSheet);
+  const tg = $('#tacGo', body); if (tg) tg.onclick = () => pxOpen('rated');
   $$('details.plan', body).forEach(d => d.addEventListener('toggle', () => { S.settings.planOpen[d.dataset.sec] = d.open; saveSettings(); }));
   $$('[data-done]', body).forEach(b => b.onclick = async () => {
     const k = b.dataset.done; let bk = shelfFor(k);
@@ -3786,7 +3813,7 @@ const goalText = d => d.goal === 'win' ? 'Checkmate the king' : d.goal === 'prom
 /* the puzzle screen */
 const PX = { on: false, mode: null, p: null, step: 0, fail: false, done: false, busy: false, delta: null, theme: null, themes: null, t0: 0, fb: null, timers: [], rush: null, board: null, shown: false, list: null, pat: null, drill: null, recorded: false, mileHit: null };
 const RATED_MODES = ['rated', 'theme', 'weak', 'daily'];
-const pxKind = () => RATED_MODES.includes(PX.mode) ? 'rated' : PX.mode === 'rush' || PX.mode === 'survival' ? 'run' : PX.mode === 'drill' ? 'drill' : PX.mode === 'op' ? 'op' : 'practice';
+const pxKind = () => RATED_MODES.includes(PX.mode) ? 'rated' : PX.mode === 'rush' || PX.mode === 'survival' ? 'run' : PX.mode === 'drill' ? 'drill' : PX.mode === 'op' ? 'op' : PX.mode === 'quiz' ? 'quiz' : 'practice';
 const pxRated = () => pxKind() === 'rated' && !PX.retry;
 function pxScreen() {
   let el = $('#pxScreen'); if (el) return el;
@@ -3799,13 +3826,22 @@ function pxScreen() {
   $('#pxBack', el).onclick = () => pxClose();
   $('#pxFav', el).onclick = pxFavToggle;
   PX.board = new K.BoardUI($('#pxBoardHost', el), { noExplore: true });
+  PX.board.premove = pxPreSide;
   return el;
+}
+// whose pre-moves count right now: yours, while a puzzle, drill or opening line is running
+function pxPreSide() {
+  if (!PX.on) return null;
+  const k = pxKind(), O = PX.op, D = PX.drill;
+  if (k === 'op') return O && !O.done && !O.over && O.kind !== 'explore' && OP.C ? OP.C.meta.side : null;
+  if (k === 'drill') return D && !D.over && !D.tut ? D.d.side : null;
+  return PX.p && k !== 'quiz' && !PX.done && !PX.shown ? pxSolver(PX.p) : null;
 }
 function pxLater(fn, ms) { const t = setTimeout(() => { PX.timers = PX.timers.filter(x => x !== t); fn(); }, ms); PX.timers.push(t); }
 function pxClear() { PX.timers.forEach(clearTimeout); PX.timers = []; }
 function pxStop() { pxClear(); if (PX.rush && PX.rush.iv) clearInterval(PX.rush.iv); if (PX.drill) { PX.drill.tok++; if (PX.drill.busy && EV()) EV().stop(); } if (PX.op) PX.op.tok++; }
 async function pxOpen(mode, opts = {}) {
-  if (mode !== 'drill' && mode !== 'op') {
+  if (mode !== 'drill' && mode !== 'op' && mode !== 'quiz') {
     try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
     if (!PDB.list.length) { toast('No puzzles available'); return; }
   }
@@ -3818,6 +3854,7 @@ async function pxOpen(mode, opts = {}) {
   if (mode === 'rush' || mode === 'survival') return runStart(mode, opts.min || 3);
   if (mode === 'drill') return drillStart(opts.d, pxS().drills[opts.d.id] ? drillPick(opts.d) : opts.d.fen);
   if (mode === 'op') return opStart(opts.op);
+  if (mode === 'quiz') return mqStart(opts.sec);
   const p = opts.p || pxNextFor(mode, null);
   if (!p) { pxClose(); toast(mode === 'review' ? 'Nothing to review right now' : 'No puzzles here yet'); return; }
   pxLoad(p, opts.retry || (mode === 'daily' && dayKey() in pxS().daily)); // the daily is rated once; replays are practice
@@ -3829,8 +3866,9 @@ function pxClose() {
   PX.on = false; const el = $('#pxScreen'); if (el) el.hidden = true; const ops = $('#opScreen'); if ((!ops || ops.hidden) && !FG.on) document.body.classList.remove('px-lock');
   if (PX.board) { PX.board.intercept = null; PX.board.setArrows([]); }
   if (PX.mode === 'op' && typeof opRender === 'function') { opRender(); return; }
+  if (PX.mode === 'quiz') { if (S.route === 'train') rerenderQuiet(); mateSheet(MQ.sec === 'pool' ? 'pool' : 'quiz'); return; }
   if (FG.on) { fgDraw(); return; } // back to the mate you were practising
-  if (S.route === 'train') rerender();
+  if (S.route === 'train') rerender(); else if (S.route === 'home') rerenderQuiet();
 }
 function pxNextFor(mode, cur) {
   const avoid = new Set(cur ? [cur.id] : []);
@@ -3853,7 +3891,7 @@ function pxLoad(p, retry) {
   bd.intercept = m => pxMove(m);
   if (p.self) { PX.busy = false; pxDraw(); return; } // your own puzzles start with your move
   pxDraw();
-  pxLater(() => { pxAuto(p.moves[0]); PX.step = 1; PX.busy = false; PX.t0 = Date.now(); pxDraw(); }, pxKind() === 'run' ? 250 : 550);
+  pxLater(() => { pxAuto(p.moves[0]); PX.step = 1; PX.busy = false; PX.t0 = Date.now(); pxDraw(); PX.board.firePre(); }, pxKind() === 'run' ? 250 : 550);
 }
 function pxAuto(uci) { const bd = PX.board, f = bd.intercept; bd.intercept = null; bd.playUci(uci); bd.intercept = f; pxMovesDraw(); }
 function pxMove(m) {
@@ -3865,7 +3903,7 @@ function pxMove(m) {
   pxAuto(uci); PX.step++;
   if (PX.step >= p.moves.length || after.in_checkmate()) return pxFinish(true);
   PX.busy = true; PX.fb = { cls: 'ok', text: 'Best move! Keep going…' }; pxDraw();
-  pxLater(() => { pxAuto(p.moves[PX.step]); PX.step++; PX.busy = false; PX.fb = { cls: 'ok', text: 'Best move! Keep going…' }; pxDraw(); }, 420);
+  pxLater(() => { pxAuto(p.moves[PX.step]); PX.step++; PX.busy = false; PX.fb = { cls: 'ok', text: 'Best move! Keep going…' }; pxDraw(); bd.firePre(); }, 420);
 }
 // your own puzzles: Stockfish accepts another move that is about as good as the saved answer
 async function pxEngineCheck(m, uci) {
@@ -3979,7 +4017,7 @@ function pxHist(p) {
 function pxMovesDraw() {
   const box = $('#pxMoves'); if (!box) return;
   const kind = pxKind(), p = PX.p, bd = PX.board;
-  if (!PX.on || !p || !bd || kind === 'op' || kind === 'drill' || kind === 'run') { box.hidden = true; box.innerHTML = ''; return; }
+  if (!PX.on || !p || !bd || kind === 'op' || kind === 'drill' || kind === 'run' || kind === 'quiz') { box.hidden = true; box.innerHTML = ''; return; }
   const hist = PX.hist || [], mine = bd.main.slice(0, bd.ply), f = p.fen.split(' ');
   const start = PX.hist ? hist.length : (Math.max(1, +f[5] || 1) - 1) * 2 + (f[1] === 'b' ? 1 : 0);
   const all = (PX.hist ? hist : []).map(m => [m, 'pre']).concat(mine.map(m => [m, 'pz']));
@@ -4024,6 +4062,7 @@ function pxModeTitle() {
   if (m === 'survival') return 'Survival';
   if (m === 'drill') return PX.drill.d.name;
   if (m === 'op') return opTitle();
+  if (m === 'quiz') return 'What mate is it?';
   if (PX.retry && pxKind() === 'rated') return 'Retry · not rated';
   return ({ rated: 'Rated puzzle', daily: 'Daily puzzle', weak: 'Weak spots', review: 'Review misses', fav: 'Favourite', hist: 'From your history', mine: (PX.p && PX.p.name) || 'Your puzzle' })[m]
     || (m === 'theme' ? pxThemeName(PX.theme) : m === 'pat' ? mtCh(PX.pat).t : 'Puzzle');
@@ -4034,6 +4073,7 @@ function pxModeSub() {
   if (m === 'survival') return 'One mistake and it’s over';
   if (m === 'drill') return goalText(PX.drill.d);
   if (m === 'op') return opSub();
+  if (m === 'quiz') return mqSub();
   if (m === 'daily') return new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   if (m === 'pat') return `Practice · ${mtDone(mtCh(PX.pat))} of ${mtCh(PX.pat).p.length} solved`;
   if (m === 'weak') return (PX.themes || []).map(pxThemeName).join(' · ');
@@ -4046,12 +4086,13 @@ function pxDraw() {
   const x = pxS(), kind = pxKind(), run = kind === 'run';
   $('#pxTitle', el).textContent = pxModeTitle();
   $('#pxSub', el).textContent = pxModeSub();
-  $('#pxRate', el).innerHTML = run || kind === 'drill' || kind === 'op' ? '' : `<b>${x.r}</b><small>your rating</small>`;
-  const fav = $('#pxFav', el), canFav = p && !p.self && kind !== 'run' && kind !== 'drill';
+  $('#pxRate', el).innerHTML = run || kind === 'drill' || kind === 'op' || kind === 'quiz' ? '' : `<b>${x.r}</b><small>your rating</small>`;
+  const fav = $('#pxFav', el), canFav = p && !p.self && kind !== 'run' && kind !== 'drill' && kind !== 'quiz';
   fav.hidden = !canFav; if (canFav) { const on = !!x.fav[p.id]; fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', on); fav.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
   pxMovesDraw();
   if (kind === 'drill') return drillDraw(el);
   if (kind === 'op') return opDraw(el);
+  if (kind === 'quiz') return mqDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
   $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done && run ? (PX.rush.over ? 'Run over' : PX.rush.trail[PX.rush.trail.length - 1] ? 'Solved!' : 'Not the best move') : PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
   const fb = PX.fb, dl = PX.delta;
@@ -4261,7 +4302,7 @@ async function drillMove(m) {
   if (c2.in_draw() || c2.in_stalemate()) { drillEnd(g === 'draw', g === 'draw' ? 'Draw! You held it.' : 'It’s a draw', g === 'draw' ? '' : 'Restart and try again.'); return; }
   if (g === 'draw' && D.moves >= DRILL_HOLD) { drillEnd(true, `You held it for ${DRILL_HOLD} moves!`, 'Stockfish could not break through.'); return; }
   D.msg = { cls: 'ok', text: 'Your move', sub: g === 'draw' ? `${D.moves} of ${DRILL_HOLD} moves held.` : `${D.moves} move${D.moves === 1 ? '' : 's'} so far.` };
-  pxDraw();
+  pxDraw(); bd.firePre();
 }
 async function drillHint() {
   const D = PX.drill; if (!D || D.over || D.busy) return;
@@ -4331,7 +4372,8 @@ function mtSolved(id, pid) { const x = mtS(), r = x[id] || (x[id] = {}); if (!r.
 async function mateSheet(at) {
   try { await mtLoad(); } catch (e) { toast('The mates could not load. Open the app once while online to download them.'); return; }
   const x = mtS(), d = MT.d, n = d.ch.filter(mtFull).length;
-  const now = at || (d.ch.find(c => !(x[c.id] && x[c.id].done)) || d.ch.find(c => !mtFull(c)) || d.ch[0]).id; // the chapter you were in, or the next one to learn
+  const q = mqS(), pool = mqPool(), sec = n => { const L = MT.d.quiz[n], k = L.filter(x => q.ok.includes(x[0])).length, r = q.sec[n]; return `<button class="op-st" data-mq="${n}">${icon('target')}<span class="grow"><b>Mate in ${n}</b><small>${r ? `${k} of ${L.length} recognised · best round ${r.best}/${MQ_N}` : `${L.length} positions`}</small></span>${k === L.length ? `<span class="px-done" aria-label="Done">${icon('check')}</span>` : ''}</button>`; };
+  const now = (at !== 'pool' && at) || (d.ch.find(c => !(x[c.id] && x[c.id].done)) || d.ch.find(c => !mtFull(c)) || d.ch[0]).id; // the chapter you were in, or the next one to learn
   const sub = (attr, c, ic, t, small, ok) => `<button class="op-st" ${attr}="${esc(c.id)}">${icon(ic)}<span class="grow"><b>${t}</b><small>${small}</small></span>${ok ? `<span class="px-done" aria-label="Done">${icon('check')}</span>` : ''}</button>`;
   const chap = (c, i) => {
     const k = mtDone(c), dn = x[c.id] && x[c.id].done, mv = Math.ceil(c.n / 2);
@@ -4339,11 +4381,15 @@ async function mateSheet(at) {
       ${sub('data-mt', c, 'book', 'Learn the mate', `Mate in ${mv}, on the board`, dn)}${sub('data-mp', c, 'puzzle', 'Practise this mate', `${k} of ${c.p.length} puzzles solved`, k === c.p.length)}</details>`;
   };
   openSheet(`<h3>Mate trainer</h3><p class="mute small">${n ? `${n} of ${d.ch.length} chapters complete.` : `${d.ch.length} chapters, one for each mate.`} Learn the mate, then practise it on real puzzles.</p>
-    <div class="mt-chs">${d.ch.map(chap).join('')}</div>
+    <button class="px-row mt-pool" data-mq="pool" ${pool.length ? '' : 'disabled'}><span class="fa-ic" style="background:#f07a6a">${icon('repeat')}</span><span class="grow"><b>Mates you struggle with</b><small>${pool.length ? `${pool.length} position${pool.length > 1 ? 's' : ''} to practise` : 'Mates you miss in the last chapter land here'}</small></span>${pool.length ? `<span class="px-badge">${pool.length}</span>${icon('fwd')}` : ''}</button>
+    <div class="mt-chs">${d.ch.map(chap).join('')}
+    <details class="op-ch mt-ch" name="mt" data-mc="quiz" ${now === 'quiz' ? 'open' : ''}><summary><span class="fa-ic mt-qi" style="background:#e8b931">?</span><span class="grow"><small>Last chapter · test yourself</small><b>What mate is it?</b></span>${icon('chev')}</summary>
+      <p class="mute small mt-qp">See the position, then pick the mate from four answers.</p>${[1, 2, 3].map(sec).join('')}</details></div>
     <div class="op-info op-text mt-by"><small class="mute">From the author, ${esc(d.credit.by)}</small><div class="op-tx"><p>${opTextHTML(d.intro)}</p></div><div class="op-tx"><p>${opTextHTML(d.outro)}</p></div><small class="mute"><a href="${esc(d.credit.url)}" target="_blank" rel="noopener">Open the study on Lichess</a></small></div>`, s => {
     $$('[data-mt]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mt); });
+    $$('[data-mq]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('quiz', { sec: b.dataset.mq }); });
     $$('[data-mp]', s).forEach(b => b.onclick = () => { closeSheet(); mateOpen(b.dataset.mp); matePractise(); });
-    const cur = (at || Object.keys(x).length) && $(`[data-mc="${now}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 80; // back where you were
+    const cur = at !== 'pool' && (at || Object.keys(x).length) && $(`[data-mc="${now}"]`, s); if (cur) s.scrollTop = cur.offsetTop - s.clientHeight / 2 + 80; // back where you were
   });
 }
 function mateOpen(id) {
@@ -4359,6 +4405,73 @@ async function matePractise() {
   const x = mtS()[c.id], has = p => x && x.s && x.s.includes(p.id), todo = c.p.filter(p => !has(p)); // new ones first, easy to hard
   const list = (todo.length ? todo : c.p).map(p => p.id);
   await pxOpen('pat', { pat: c.id, list, p: pxGet(list[0]) });
+}
+/* The last chapter: name the mate. mates.json quiz: { 1|2|3: [[puzzle id, "chapters that could also be argued for it"]] };
+   those are never offered as wrong answers. S.settings.mq: ok = positions named right, miss = the ones to practise (id -> right answers since) */
+const MQ_N = 10, MQ_OUT = 2; // questions in a round; right answers in a row that take a mate out of the practice pool
+const MQ = {};
+function mqS() { const q = S.settings.mq || (S.settings.mq = {}); if (!q.sec) q.sec = {}; if (!q.ok) q.ok = []; if (!q.miss) q.miss = {}; return q; }
+const mqRow = id => { for (const n of [1, 2, 3]) { const r = MT.d.quiz[n].find(x => x[0] === id); if (r) return [n, r]; } return null; };
+const mqPool = () => Object.keys(mqS().miss).filter(mqRow);
+const shuffle = a => { const o = a.slice(); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } return o; };
+function mqStart(sec) {
+  const q = mqS();
+  let ids;
+  if (sec === 'pool') ids = shuffle(mqPool()).sort((a, b) => q.miss[a] - q.miss[b]);
+  else { const L = shuffle(MT.d.quiz[sec].map(x => x[0])), isNew = id => !q.ok.includes(id); ids = L.filter(isNew).concat(L.filter(id => !isNew(id))); } // new ones first
+  if (!ids.length) { pxClose(); toast('No mates to practise: well done'); return; }
+  Object.assign(MQ, { sec, q: ids.slice(0, MQ_N), i: -1, good: 0, ms: 0, res: [], over: false });
+  mqNext();
+}
+function mqNext() {
+  MQ.i++; pxClear();
+  if (MQ.i >= MQ.q.length) return mqEnd();
+  const id = MQ.q[MQ.i], p = MT.byId.get(id), [n, row] = mqRow(id), c = MT.d.ch.find(x => x.p.includes(p)), no = row[1].split(' ');
+  // three wrong answers: two given by the same piece as the real one where possible, so a glance at the piece is not enough
+  const can = shuffle(MT.d.ch.filter(x => x !== c && !no.includes(x.id))), like = can.filter(x => x.by === c.by).slice(0, 2);
+  Object.assign(MQ, { n, c, pick: null, opts: shuffle([c, ...like.concat(can.filter(x => !like.includes(x))).slice(0, 3)]) });
+  const bd = PX.board, g = new Chess(p.fen), m = g.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] || 'q' });
+  Object.assign(PX, { p, done: false, busy: false, fb: null, retry: false });
+  bd.intercept = null; bd.setArrows([]);
+  bd.restore({ startFen: p.fen, moves: [m.san], ply: 1, flipped: pxSolver(p) === 'b' });
+  bd.intercept = () => {}; // look, don't play
+  MQ.t0 = Date.now(); pxDraw();
+}
+function mqAnswer(id) {
+  if (MQ.pick || MQ.over) return;
+  const q = mqS(), p = PX.p, ok = id === MQ.c.id;
+  MQ.pick = id; MQ.secs = (Date.now() - MQ.t0) / 1000; MQ.ms += MQ.secs; MQ.res.push(ok); PX.done = true;
+  if (ok) {
+    MQ.good++; if (!q.ok.includes(p.id)) q.ok.push(p.id);
+    if (p.id in q.miss && ++q.miss[p.id] >= MQ_OUT) { delete q.miss[p.id]; MQ.out = true; } else MQ.out = false;
+  } else { q.miss[p.id] = 0; q.ok = q.ok.filter(x => x !== p.id); }
+  saveSettings(); Sound.play(ok ? 'correct' : 'wrong'); pxDraw();
+  let i = 1; const go = () => { if (!PX.on || PX.p !== p || i >= p.moves.length) return; pxAuto(p.moves[i++]); pxLater(go, 700); }; // now show the mate
+  pxLater(go, 500);
+}
+function mqEnd() {
+  const q = mqS(); MQ.over = true;
+  if (MQ.sec !== 'pool') { const r = q.sec[MQ.sec] || (q.sec[MQ.sec] = { best: 0, n: 0 }); r.n++; MQ.newBest = r.n > 1 && MQ.good > r.best; r.best = Math.max(r.best, MQ.good); saveSettings(); }
+  pxDraw();
+}
+const mqSub = () => `${MQ.sec === 'pool' ? 'Mates you struggle with' : `Mate in ${MQ.sec}`} · ${MQ.over ? 'round over' : `${MQ.i + 1} of ${MQ.q.length}`}`;
+function mqDraw(el) {
+  const acts = $('#pxActs', el), fb = $('#pxFb', el), sv = pxSolver(PX.p), c = MQ.c, ok = MQ.pick === c.id, pool = mqPool().length;
+  $('#pxRush', el).innerHTML = ''; $('#pxGoal', el).innerHTML = '';
+  if (MQ.over) {
+    const bad = MQ.res.length - MQ.good;
+    $('#pxTurn', el).innerHTML = '<span>Round over</span>';
+    acts.className = 'px-acts'; acts.innerHTML = `<button class="btn" id="mqDone">Done</button>${MQ.sec === 'pool' && !pool ? '' : `<button class="btn primary" id="mqMore">${MQ.sec === 'pool' ? 'Practise again' : 'Another round'}</button>`}`;
+    fb.innerHTML = `<div class="px-fb px-${bad ? 'miss' : 'ok'}"><b>${MQ.good} of ${MQ.res.length} right${MQ.newBest ? ' · new best' : ''}</b><div class="mute small">${(MQ.ms / MQ.res.length).toFixed(1)} seconds a position. ${MQ.sec === 'pool' ? (pool ? `${pool} still to practise.` : 'You cleared them all!') : bad ? `The ${bad === 1 ? 'one' : bad} you missed ${bad === 1 ? 'is' : 'are'} at the top of the Mate trainer to practise.` : 'All recognised!'}</div></div>`;
+    $('#mqDone', el).onclick = pxClose; const m = $('#mqMore', el); if (m) m.onclick = () => mqStart(MQ.sec);
+    return;
+  }
+  $('#pxTurn', el).innerHTML = `<i class="px-dot ${sv}"></i><span>${sv === 'w' ? 'White' : 'Black'} mates in ${MQ.n}${MQ.pick ? '' : ' · which mate is it?'}</span>`;
+  acts.className = 'px-acts mq-acts';
+  acts.innerHTML = MQ.opts.map((o, i) => `<button class="mq-o${MQ.pick ? o === c ? ' ok' : o.id === MQ.pick ? ' bad' : ' off' : ''}" data-mo="${esc(o.id)}" ${MQ.pick ? 'disabled' : ''}><i>${'ABCD'[i]}</i><span>${esc(o.t)}</span></button>`).join('') + (MQ.pick ? `<button class="btn primary" id="mqNx">${MQ.i + 1 < MQ.q.length ? 'Next' : 'See result'}</button>` : '');
+  fb.innerHTML = MQ.pick ? `<div class="px-fb px-${ok ? 'ok' : 'bad'}"><b>${ok ? `Correct! ${esc(c.t)}` : `It’s ${esc(c.t)}`}</b><div class="mute small">${esc(c.idea)}</div><div class="mute small">${ok ? `${MQ.secs.toFixed(1)} seconds.${MQ.out ? ' It leaves your practice list.' : PX.p.id in mqS().miss ? ' Name it right once more and it leaves your practice list.' : ''}` : 'Added to the mates you struggle with.'}</div></div>` : '';
+  $$('[data-mo]', acts).forEach(b => b.onclick = () => mqAnswer(b.dataset.mo));
+  const nx = $('#mqNx', el); if (nx) { nx.onclick = mqNext; }
 }
 async function themesSheet(group = 'all') {
   try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
@@ -4877,9 +4990,12 @@ function pastePgnSheet() {
 function tick() {
   if (document.hidden) return;
   const k = dayKey();
+  if (tick.day !== k) { if (tick.day && S.route === 'home' && $('#sheetWrap').hidden) rerenderQuiet(); tick.day = k; } // past midnight: today's tasks start again
   const d = S.activity[k] || (S.activity[k] = {});
   let changed = false;
-  if (PX.on || CO.on) { d.tactics = (d.tactics || 0) + 10; changed = true; }
+  const puz = PX.on ? !['op', 'drill'].includes(pxKind()) : PZ.on && !$('#boardView').hidden; // puzzles fill in the daily tactics task
+  if (puz) { const was = d.puz || 0; d.puz = was + 10; if (was < TAC_GOAL * 60 && d.puz >= TAC_GOAL * 60) toast('Daily tactics done: 30 minutes of puzzles'); }
+  if (PX.on || CO.on || puz) { d.tactics = (d.tactics || 0) + 10; changed = true; }
   else if (!$('#boardView').hidden) { d.games = (d.games || 0) + 10; changed = true; }
   else if (!$('#reader').hidden && R.book) {
     const c = R.book.category || 'other';
@@ -5071,8 +5187,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord'];
-const SYNC_DEF = { shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq'];
+const SYNC_DEF = { mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -5458,11 +5574,13 @@ function opResult(l, ok) {
 }
 function opLearned(l) { const r = opRec(l.id); if (!r) { opS().l[l.id] = { lv: 0, n: 0, ok: 0, ld: Date.now(), due: Date.now() + DAY, at: Date.now() }; saveSettings(); } }
 const opDue = C => C.lines.filter(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
-const opDone = l => !!opRec(l.id);
+const opSeen = l => !!opRec(l.id); // learned: played through once
+const opClean = r => !!r && r.n > 0 && r.miss !== r.at; // the last drill of this line had no slip
+const opDone = l => opClean(opRec(l.id)); // a line, and with it a study, chapter and course, is complete only once drilled perfectly
 function opDueCount(id) { const l = opS().l, now = Date.now(); return Object.keys(l).filter(k => k.startsWith(id + ':') && l[k].due <= now).length; }
 function opRowSub(o) {
-  const C = ODB[o.id], l = opS().l, n = Object.keys(l).filter(k => k.startsWith(o.id + ':')).length;
-  return C ? (n ? `${Math.min(n, C.lines.length)} of ${C.lines.length} lines learned · your games` : `${o.moves} · main lines, sidelines and your games`) : (n ? `${n} line${n > 1 ? 's' : ''} learned` : `${o.moves} · main lines, sidelines and your games`);
+  const C = ODB[o.id], l = opS().l, ks = Object.keys(l).filter(k => k.startsWith(o.id + ':')), n = ks.length, dn = C ? C.lines.filter(opDone).length : ks.filter(k => opClean(l[k])).length;
+  return C ? (n ? `${dn} of ${C.lines.length} lines complete · your games` : `${o.moves} · main lines, sidelines and your games`) : (n ? `${n} line${n > 1 ? 's' : ''} learned · ${dn} complete` : `${o.moves} · main lines, sidelines and your games`);
 }
 
 function opSideSheet(sd) {
@@ -5494,17 +5612,18 @@ async function opOpen(id = OPENINGS[0].id) {
 function opClose() { const el = $('#opScreen'); if (el) el.hidden = true; if (!PX.on) document.body.classList.remove('px-lock'); OP.id = null; if (S.route === 'train') rerenderQuiet(); }
 function opRender() {
   const el = $('#opScreen'), C = OP.C; if (!el || el.hidden || !C) return;
-  const b = opBand(C), due = opDue(C), done = C.lines.filter(opDone).length, gm = opGames(C), auto = opS().band == null;
+  const b = opBand(C), due = opDue(C), done = C.lines.filter(opDone).length, seen = C.lines.filter(opSeen).length, todo = C.lines.filter(l => !opDone(l)), gm = opGames(C), auto = opS().band == null;
   $('#opTitle', el).textContent = `${C.meta.name}`;
   $('#opSub', el).textContent = `You play ${C.meta.side === 'w' ? 'White' : 'Black'} · ${C.meta.moves}`;
   const left = gm.filter(x => x.dev || x.err).length;
-  const nx = C.chapters.flatMap(c => c.studies).find(st => st.lines.some(l => !opDone(l)));
+  const nx = C.chapters.flatMap(c => c.studies).find(st => st.lines.some(l => !opSeen(l)));
   $('#opBody', el).innerHTML = `
     <section class="op-hero">
-      <div class="op-prog"><b>${done}</b><span>of ${C.lines.length} lines learned</span></div>
+      <div class="op-prog"><b>${done}</b><span>of ${C.lines.length} lines complete</span></div>
       <div class="mk"><i style="width:${Math.round(done / Math.max(1, C.lines.length) * 100)}%"></i></div>
+      <div class="mute small op-how">${todo.length ? `${seen} learned. Drill a line without a slip to complete it.` : 'Every line drilled without a slip.'}</div>
       <div class="op-btns">
-        <button class="btn primary" id="opDueBtn" ${due.length || nx ? '' : 'disabled'}>${icon(due.length ? 'repeat' : 'book')} ${due.length ? `Review ${due.length} due` : nx ? 'Learn next lines' : 'All learned'}</button>
+        <button class="btn primary" id="opDueBtn" ${due.length || nx || todo.length ? '' : 'disabled'}>${icon(due.length ? 'repeat' : nx ? 'book' : 'target')} ${due.length ? `Review ${due.length} due` : nx ? 'Learn next lines' : todo.length ? `Drill the last ${todo.length}` : 'All complete'}</button>
         <button class="btn" id="opReal">${icon('target')} Play at my rating</button>
       </div>
       <div class="op-btns"><button class="btn" id="opAll">${icon('repeat')} Drill course</button><button class="btn ghost" id="opExplore">${icon('board')} Explore moves</button></div>
@@ -5516,7 +5635,7 @@ function opRender() {
     ${C.chapters.map(ch => opChapterHTML(C, ch)).join('')}
     <p class="mute small op-foot">${C.d.credits ? `${[['Moves and text, from Lichess: ', c => !c.moves], ['Moves only: ', c => c.moves]].map(([pre, f]) => [pre, C.d.credits.filter(f)]).filter(q => q[1].length).map(([pre, cs]) => `${pre}${cs.map(c => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> by ${esc(c.by)}${c.moves ? ` (${esc(c.moves)})` : ''}`).join('; ')}.${cs.map(c => c.note ? ' ' + esc(c.note) : '').join('')}`).join(' ')} Move stats come from Lichess games (CC0); ratings are converted to chess.com rapid, roughly.` : `Lines and move stats come from ${C.d.games.toLocaleString()} Lichess games (CC0); Lichess ratings are converted to chess.com rapid, roughly. More openings are on the way.`}</p>`;
   paintIcons(el);
-  $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) { opFocus(C, nx.id); opLearn(nx.lines.filter(l => !opDone(l)), nx.t); } };
+  $('#opDueBtn', el).onclick = () => { const d = opDue(C); if (d.length) opDrill(d, 'Due reviews'); else if (nx) { opFocus(C, nx.id); opLearn(nx.lines.filter(l => !opSeen(l)), nx.t); } else if (todo.length) opDrill(todo, 'Lines to complete'); };
   $('#opReal', el).onclick = () => pxOpen('op', { op: { kind: 'real' } });
   $('#opExplore', el).onclick = () => pxOpen('op', { op: { kind: 'explore', path: opHome(C) } });
   $('#opGames', el).onclick = () => opGamesSheet();
@@ -5547,10 +5666,10 @@ function opChapterHTML(C, ch) {
     const inner = A.filter(q => ext(p, q) && !A.some(r => ext(p, r) && ext(r, q)));
     return sum + Math.max(0, opLike(C, p) - inner.reduce((a, q) => a + opLike(C, q), 0));
   }, 0));
-  return `<details class="op-ch" data-ch="${ch.i}" ${OP.open.has(ch.i) ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${ch.own ? `${ch.studies.length} ${ch.studies.length === 1 ? 'study' : 'studies'}` : `${opPct(like)} of your games`}</small><b>${esc(ch.t)}</b></span><span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
+  return `<details class="op-ch" data-ch="${ch.i}" ${OP.open.has(ch.i) ? 'open' : ''}><summary><span class="grow"><small>Chapter ${C.chapters.indexOf(ch) + 1} · ${ch.own ? `${ch.studies.length} ${ch.studies.length === 1 ? 'study' : 'studies'}` : `${opPct(like)} of your games`}</small><b>${esc(ch.t)}</b></span>${dn === ls.length ? `<span class="op-ok" aria-label="Complete">${icon('check')}</span>` : ''}<span class="op-cnt">${dn}/${ls.length}</span>${icon('chev')}</summary>
     <div class="op-chd"><p class="mute small">${esc(ch.desc)}</p><button class="btn sm" data-chdrill="${ch.i}">${icon('target')} Drill chapter</button></div>
-    ${ch.studies.map((s, i) => { const d = s.lines.filter(opDone).length, all = d === s.lines.length, due = s.lines.some(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
-      return `<button class="op-st${all ? ' done' : ''}" data-st="${esc(s.id)}">${ch.own ? '' : `<span class="op-tag ${s.main ? 't-main' : 't-side'}">${s.main ? 'Main' : 'Side'}</span>`}<span class="grow"><b>${esc(s.t)}</b><small>${s.lines.length} line${s.lines.length > 1 ? 's' : ''}${opRate(C, s.lines) && ' · ' + opRate(C, s.lines)}${due ? ' · <span class="op-due">due</span>' : ''}</small></span>${all ? `<span class="op-ok" aria-label="Learned">${icon('check')}</span>` : d ? `<span class="op-cnt">${d}/${s.lines.length}</span>` : ''}</button>`; }).join('')}
+    ${ch.studies.map((s, i) => { const d = s.lines.filter(opDone).length, all = d === s.lines.length, sn = s.lines.filter(opSeen).length, due = s.lines.some(l => { const r = opRec(l.id); return r && r.due <= Date.now(); });
+      return `<button class="op-st${all ? ' done' : ''}" data-st="${esc(s.id)}">${ch.own ? '' : `<span class="op-tag ${s.main ? 't-main' : 't-side'}">${s.main ? 'Main' : 'Side'}</span>`}<span class="grow"><b>${esc(s.t)}</b><small>${s.lines.length} line${s.lines.length > 1 ? 's' : ''}${opRate(C, s.lines) && ' · ' + opRate(C, s.lines)}${!all && sn === s.lines.length ? ' · learned, now drill' : ''}${due ? ' · <span class="op-due">due</span>' : ''}</small></span>${all ? `<span class="op-ok" aria-label="Complete">${icon('check')}</span>` : sn ? `<span class="op-cnt">${d}/${s.lines.length}</span>` : ''}</button>`; }).join('')}
   </details>`;
 }
 // a theme or model game of a course, on the same screen as the famous games
@@ -5573,8 +5692,9 @@ function opStudySheet(id) {
   const { ch, s } = f;
   openSheet(`<h3>${esc(s.t)}</h3><p class="mute small${s.intro ? ' op-intro' : ''}">${s.kind === 'study' ? opTextHTML(s.intro) : `${esc(ch.t)} · ${s.kind === 'main' ? 'the moves most players choose' : s.kind === 'var' ? `the main line, then ${C.opp} branches off` : 'a sideline: Black leaves the main line here'}`}</p>
     <div class="acts op-acts"><button class="btn" id="stLearn">${icon('book')} Learn</button><button class="btn primary" id="stDrill">${icon('target')} Drill</button></div>
+    ${s.lines.every(opDone) ? '' : `<p class="mute small">Complete when every line is drilled without a slip: ${s.lines.filter(opDone).length} of ${s.lines.length} so far.</p>`}
     <div class="op-lines">${s.lines.map(l => { const r = opRec(l.id), f = Math.max(0, l.cp.length - 1), mv = l.path.slice(f);
-      return `<button class="op-line" data-ln="${esc(l.id)}"><span class="grow"><b>${esc(l.name)}</b><small class="op-mv">${esc(opMoves(mv, f))}</small><small>${[opRate(C, [l]), l.main ? '' : 'sideline'].filter(Boolean).join(' · ')}${r ? `${opRate(C, [l]) || !l.main ? ' · ' : ''}${r.n ? `${r.ok}/${r.n} drilled` : 'learned'}${r.due <= Date.now() ? ' · due' : ''}` : ''}</small></span>${r ? `<span class="op-ok">${icon('check')}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>`, sh => {
+      return `<button class="op-line" data-ln="${esc(l.id)}"><span class="grow"><b>${esc(l.name)}</b><small class="op-mv">${esc(opMoves(mv, f))}</small><small>${[opRate(C, [l]), l.main ? '' : 'sideline'].filter(Boolean).join(' · ')}${r ? `${opRate(C, [l]) || !l.main ? ' · ' : ''}${r.n ? `${r.ok}/${r.n} drilled` : 'learned'}${r.due <= Date.now() ? ' · due' : ''}` : ''}</small></span>${opDone(l) ? `<span class="op-ok" aria-label="Complete">${icon('check')}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>`, sh => {
     $('#stLearn', sh).onclick = () => { closeSheet(); opFocus(C, s.id); opLearn(s.lines, s.t); };
     $('#stDrill', sh).onclick = () => { closeSheet(); opFocus(C, s.id); opDrill(s.lines, s.t); };
     $$('[data-ln]', sh).forEach(b => b.onclick = () => { const l = C.byKey.get(b.dataset.ln); closeSheet(); opFocus(C, s.id); opRec(l.id) ? opDrill([l], l.name) : opLearn([l], l.name); });
@@ -5591,7 +5711,7 @@ const opHome = C => opAuto(C) ? C.pre.slice() : C.root.path.slice();
 function opStart(o) {
   const C = OP.C; if (!C) { pxClose(); return; }
   PX.mode = 'op'; PX.p = null; PX.retry = false; PX.drill = null;
-  PX.op = Object.assign({ tok: ((PX.op && PX.op.tok) || 0) + 1, n: 0, good: 0 }, o);
+  PX.op = Object.assign({ tok: ((PX.op && PX.op.tok) || 0) + 1, n: 0, good: 0, all: (o.q || []).slice() }, o);
   if (o.kind === 'explore') return opExploreAt(o.path);
   opNextLine();
 }
@@ -5617,7 +5737,7 @@ function opAdvance() {
     return;
   }
   const mineNext = O.i % 2 === (C.meta.side === 'w' ? 0 : 1);
-  if (mineNext) { opHintArrow(); pxDraw(); return; }
+  if (mineNext) { opHintArrow(); pxDraw(); bd.firePre(); return; }
   O.busy = true; bd.setArrows(opDrawn()); pxDraw();
   pxLater(() => {
     if (!PX.on || PX.op !== O || O.tok !== tok) return;
@@ -5675,7 +5795,7 @@ function opLineEnd() {
   let l = O.line;
   if (O.kind === 'real') { const p = bd.main.slice(0, O.i).join(' '); l = C.lines.filter(x => x.key === p || p.startsWith(x.key + ' ')).sort((a, b) => b.key.length - a.key.length)[0] || null; O.line = l; }
   O.n++;
-  if (O.kind === 'learn') { if (l) opLearned(l); O.msg = { cls: 'ok', text: 'Line learned', sub: O.q.length ? `${O.q.length} more in this study.` : 'Drill it to lock it in. It comes back for review tomorrow.' }; Sound.play('correct'); }
+  if (O.kind === 'learn') { if (l) opLearned(l); O.msg = { cls: 'ok', text: 'Line learned', sub: O.q.length ? `${O.q.length} more in this study.` : 'Drill it without a slip to complete it.' }; Sound.play('correct'); }
   else { if (l) opResult(l, !O.miss); if (!O.miss) O.good++; O.msg = O.miss ? { cls: 'miss', text: 'Line finished with a slip', sub: 'It comes back for review tomorrow.' } : { cls: 'ok', text: 'Perfect line!', sub: l ? `${l.name}` : '' }; if (!O.miss) Sound.play('correct'); }
   if (O.wasReal) { O.kind = 'real'; O.wasReal = false; }
   pxDraw();
@@ -5708,8 +5828,10 @@ function opDraw(el) {
   const kindT = { learn: 'Learn', drill: 'Drill', real: 'Play at my rating' }[O.kind];
   if (O.over) {
     $('#pxTurn', el).innerHTML = '';
-    $('#pxFb', el).innerHTML = `<div class="px-fb px-ok"><b>${O.kind === 'learn' ? 'Study learned' : 'Drill complete'}</b><div class="mute small">${O.kind === 'learn' ? `${O.n} line${O.n === 1 ? '' : 's'} played through. Drill them next to lock them in.` : `${O.good} of ${O.n} lines perfect.`}</div></div>`;
-    acts.className = 'px-acts'; acts.innerHTML = `<button class="btn primary" id="opFin">Done</button>`; on('opFin', pxClose); return;
+    const left = O.all.filter(x => !opDone(x)), lrn = O.kind === 'learn'; // skipped and missed lines are still to do
+    $('#pxFb', el).innerHTML = `<div class="px-fb px-${lrn || !left.length ? 'ok' : 'miss'}"><b>${lrn ? 'Study learned' : left.length ? 'Drill over' : '100%: complete!'}</b><div class="mute small">${lrn ? `${O.n} line${O.n === 1 ? '' : 's'} played through. Now drill ${O.n === 1 ? 'it' : 'them'} without a slip to complete ${O.n === 1 ? 'it' : 'them'}.` : `${O.good} of ${O.n} line${O.n === 1 ? '' : 's'} perfect.${left.length ? ` ${left.length} still to get right.` : ''}`}</div></div>`;
+    acts.className = 'px-acts'; acts.innerHTML = `<button class="btn${left.length ? '' : ' primary'}" id="opFin">Done</button>${left.length ? `<button class="btn primary" id="opLeft">${lrn ? 'Drill now' : `Drill ${left.length === 1 ? 'the last one' : `those ${left.length}`}`}</button>` : ''}`;
+    on('opFin', pxClose); on('opLeft', () => opDrill(left, O.title)); return;
   }
   const yourTurn = !O.done && !O.busy;
   $('#pxTurn', el).innerHTML = `<i class="px-dot ${mine}"></i><span>${O.done ? kindT + ' · line over' : yourTurn ? `Your move${O.kind === 'learn' ? ' · play the arrow' : ''}` : `${C.opp} is choosing…`}</span>`;
@@ -5838,6 +5960,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { MT, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

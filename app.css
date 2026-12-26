@@ -235,6 +235,7 @@ details.plan .tasks{padding:0 14px 6px}
 .cb-sq{position:absolute;width:12.5%;height:12.5%}
 .cb-sq.l{background:var(--light-sq)}.cb-sq.d{background:var(--dark-sq)}
 .cb-sq.last{box-shadow:inset 0 0 0 100vmax rgba(255,255,51,.42)}
+.cb-sq.pre{box-shadow:inset 0 0 0 100vmax rgba(235,97,80,.62)}
 .cb-sq.sel{box-shadow:inset 0 0 0 100vmax rgba(255,255,51,.55)}
 .cb-sq.chk{background:radial-gradient(circle,#ff2d2d 0,rgba(255,0,0,.6) 35%,transparent 75%),var(--dark-sq)}
 .cb-sq.l.chk{background:radial-gradient(circle,#ff2d2d 0,rgba(255,0,0,.6) 35%,transparent 75%),var(--light-sq)}
@@ -1039,3 +1040,11 @@ body.px-lock{overflow:hidden}
 .fg-alts .op-rep b{flex:none}.fg-snip{min-width:0;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fg-moves button{all:unset;cursor:pointer}.fg-moves button.pm{padding:3px 5px;border-radius:5px;font-weight:600}.px-moves.fg-moves button.cur{background:#5d8f36;color:#fff}
 .fg-moves button:focus-visible{outline:2px solid var(--blue)}
+/* what mate is it: four answers under the board */
+.px-acts.mq-acts{display:grid;grid-template-columns:1fr 1fr}.mq-acts #mqNx{grid-column:1/-1}
+.mq-o{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 10px;border-radius:12px;background:var(--card2);border:2px solid transparent;font-weight:700;font-size:15px;line-height:1.25;cursor:pointer}
+.mq-o i{font-style:normal;font-weight:800;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--track);font-size:14px}
+.mq-o:focus-visible{outline:3px solid var(--blue)}.mq-o:disabled{cursor:default}
+.mq-o.ok{border-color:var(--green)}.mq-o.ok i{background:var(--green);color:#16210f}.mq-o.bad{border-color:#fa412d}.mq-o.bad i{background:#fa412d;color:#fff}.mq-o.off{opacity:.55}
+.mt-qi{font-weight:900;font-size:22px;color:#262421}.mt-qp{margin:0 2px 8px}.mt-pool{margin:0 0 10px;width:100%;background:var(--card2)}.mt-pool:disabled{cursor:default;opacity:.75}
+.op-how{margin:6px 0 10px}

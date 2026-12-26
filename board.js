@@ -271,7 +271,7 @@
   class BoardUI {
     constructor(host, opts) {
       this.host = host; this.opts = opts || {};
-      this.flipped = false; this.sel = null; this.drag = null;
+      this.flipped = false; this.sel = null; this.drag = null; this.pre = null; // pre: a move chosen while the opponent is still to move
       this.startFen = START; this.main = []; this.line = this.main; this.branch = -1; this.ply = 0; this.meta = {}; this.marks = null; this.arrows = []; this.ann = null; this.vctx = null; this.maxPly = Infinity;
       this.build(); this.compute(); this.render();
     }
@@ -340,7 +340,7 @@
       return this.flipped ? FILES[7 - x] + (y + 1) : FILES[x] + (8 - y);
     }
     load(g) {
-      g = g || {};
+      g = g || {}; this.pre = null;
       this.startFen = g.startFen && validFen(g.startFen) ? g.startFen : START;
       this.main = (g.moves || []).slice();
       this.line = this.main; this.branch = -1; this.meta = g.meta || {}; this.ann = g.ann || null; this.vctx = null;
@@ -352,6 +352,7 @@
     }
     state() { return { startFen: this.startFen, moves: this.main.slice(), ply: Math.min(this.ply, this.main.length), meta: this.meta, flipped: this.flipped, line: this.line.slice(), linePly: this.ply, branch: this.branch, ann: this.ann }; }
     restore(s) {
+      this.pre = null; this.drag = null;
       this.startFen = s.startFen; this.main = s.moves.slice(); this.meta = s.meta || {}; this.ann = s.ann || null; this.vctx = null;
       this.flipped = !!s.flipped; this.placeSquares();
       if (s.branch >= 0 && s.line) { this.line = s.line.slice(); this.branch = s.branch; } else { this.line = this.main; this.branch = -1; }
@@ -384,17 +385,48 @@
       this.go(b); this.changed();
     }
     pos() { return new Chess(this.fens[this.ply]); }
-    targets(sq) { return this.pos().moves({ square: sq, verbose: true }); }
+    targets(sq) { return this.waiting() ? this.preTargets(sq) : this.pos().moves({ square: sq, verbose: true }); }
+    /* Pre-moves. A trainer sets this.premove = () => your colour ('w' / 'b'), or null when they are off.
+       While the opponent is to move you can pick your next move; firePre() plays it if it is legal by then. */
+    waiting() { const s = this.premove && this.premove(); return s && this.pos().turn() !== s ? s : null; }
+    // every square the piece could reach on an open board: what stands in the way may be gone after the opponent's move
+    preTargets(sq) {
+      const c = this.pos(), p = c.get(sq), f = FILES.indexOf(sq[0]), r = +sq[1], out = [];
+      if (!p) return out;
+      const up = p.color === 'w' ? 1 : -1, home = p.color === 'w' ? 1 : 8, rights = this.fens[this.ply].split(' ')[2];
+      for (let x = 0; x < 8; x++) for (let y = 1; y <= 8; y++) {
+        const dx = Math.abs(x - f), dy = Math.abs(y - r); if (!dx && !dy) continue;
+        const line = !dx || !dy, diag = dx === dy;
+        const ok = p.type === 'n' ? dx * dy === 2 : p.type === 'b' ? diag : p.type === 'r' ? line : p.type === 'q' ? line || diag
+          : p.type === 'k' ? Math.max(dx, dy) === 1 || (r === home && f === 4 && !dy && dx === 2 && rights.includes((x > f ? 'k' : 'q')[p.color === 'w' ? 'toUpperCase' : 'toLowerCase']()))
+          : (y - r === up && dx <= 1) || (!dx && y - r === 2 * up && r === home + up);
+        if (ok) out.push({ from: sq, to: FILES[x] + y });
+      }
+      return out;
+    }
+    setPre(from, to) { this.pre = { from, to }; this.sel = null; this.drag = null; this.render(); }
+    firePre() {
+      const p = this.pre; if (!p) return;
+      setTimeout(() => { // a moment to see the opponent's move
+        if (this.pre !== p) return; // cancelled, replaced or a new position
+        const s = this.premove && this.premove(); if (!s || this.pos().turn() !== s) return;
+        this.pre = null; this.sel = null; this.drag = null;
+        const t = this.targets(p.from).filter(m => m.to === p.to);
+        if (t.length) this.tryMove(p.from, p.to, t); else this.render();
+      }, 160);
+    }
     down(e) {
       if (this.promoEl) return;
       const sq = this.sqAt(e); if (!sq) return;
       e.preventDefault();
+      const wait = this.waiting();
+      this.pre = null; // any tap takes back the pre-move
       if (this.sel && this.sel !== sq) {
         const t = this.targets(this.sel).filter(m => m.to === sq);
         if (t.length) { this.tryMove(this.sel, sq, t); return; }
       }
       const c = this.pos(); const p = c.get(sq);
-      if (p && p.color === c.turn()) {
+      if (p && p.color === (wait || c.turn())) {
         const was = this.sel === sq;
         this.sel = sq; this.render();
         const el = this.cb.querySelector(`.pc[data-sq="${sq}"]`);
@@ -406,11 +438,14 @@
     }
     moveDrag(e) {
       const d = this.drag; if (!d) return;
+      d.mx = e.clientX; d.my = e.clientY;
       if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
-      d.moved = true;
+      d.moved = true; this.lift(d);
+    }
+    lift(d) { // the dragged piece follows the finger
       const b = this.cb.getBoundingClientRect(), s = b.width / 8;
       d.el.classList.add('drag');
-      d.el.style.transform = `translate(${e.clientX - b.left - s / 2}px,${e.clientY - b.top - s / 2}px) scale(1.12)`;
+      d.el.style.transform = `translate(${d.mx - b.left - s / 2}px,${d.my - b.top - s / 2}px) scale(1.12)`;
     }
     up(e) {
       const d = this.drag; this.drag = null;
@@ -423,6 +458,7 @@
       } else if (d.was) { this.sel = null; this.render(); }
     }
     tryMove(from, to, cands, dragged) {
+      if (this.waiting()) { this.setPre(from, to); return; }
       if (cands.some(m => m.promotion)) { this.askPromo(from, to); return; }
       this.apply(from, to, undefined, !dragged);
     }
@@ -443,9 +479,11 @@
       const c = this.pos();
       const m = c.move({ from, to, promotion: promo || 'q' });
       if (!m) return;
-      this.sel = null;
+      const s = this.premove && this.premove(), k = this.sel; // the opponent moves while you hold or picked a piece: keep it, unless it was taken
+      const keep = s && m.color !== s && k && c.get(k) && c.get(k).color === s;
+      if (!keep) { this.sel = null; this.drag = null; }
       if (this.intercept) { this.render(); this.intercept(m); return; } // e.g. guess-the-move checks the move first
-      if (this.line[this.ply] === m.san) { this.go(this.ply + 1, anim); return; }
+      if (this.line[this.ply] === m.san) { this.go(this.ply + 1, anim); if (keep) { this.sel = k; this.render(); } return; }
       if (this.ply === this.line.length && !this.exploring()) {
         this.main.push(m.san); this.line = this.main;
       } else {
@@ -537,7 +575,8 @@
       const fen = this.fens[this.ply];
       const c = new Chess(fen);
       const last = this.vm[this.ply];
-      for (const sq in this.sqs) this.sqs[sq].classList.remove('last', 'sel', 'chk');
+      for (const sq in this.sqs) this.sqs[sq].classList.remove('last', 'sel', 'chk', 'pre');
+      if (this.pre) { this.sqs[this.pre.from].classList.add('pre'); this.sqs[this.pre.to].classList.add('pre'); }
       this.cb.querySelectorAll('.dot,.ring2,.cb-badge,.cb-arrows').forEach(n => n.remove());
       this.cb.querySelectorAll('.pc').forEach(n => n.remove());
       if (last) {
@@ -547,7 +586,7 @@
       }
       if (this.sel) {
         this.sqs[this.sel].classList.add('sel');
-        for (const m of c.moves({ square: this.sel, verbose: true })) {
+        for (const m of this.targets(this.sel)) {
           const s = document.createElement('span');
           s.className = c.get(m.to) ? 'ring2' : 'dot';
           this.sqs[m.to].appendChild(s);
@@ -574,6 +613,7 @@
         frag.appendChild(el);
       }
       this.cb.appendChild(frag);
+      if (this.drag) { const d = this.drag; d.el = this.cb.querySelector(`.pc[data-sq="${d.sq}"]`); if (!d.el) this.drag = null; else if (d.moved) this.lift(d); }
       if (anim && window.ChessSound) window.ChessSound.move(anim, c);
       if (animEl) {
         const [el, x, y] = animEl;
