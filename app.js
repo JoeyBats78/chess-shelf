@@ -4436,7 +4436,7 @@ function savePuzzleSheet(bd) {
       if (!moves || !moves.length) { toast('No answer found for this position'); return; }
       const name = $('#psName', s).value.trim() || 'Your puzzle';
       pxMine().push({ id: 'u' + uid(), fen, moves, r: pxS().r, th: [], op: '', self: true, name, at: Date.now() });
-      saveSettings(); closeSheet(); toast('Saved to Train → Games from books');
+      saveSettings(); closeSheet(); toast('Saved to Train → Books');
     };
     const n = $('[data-ps=next]', s); if (n) n.onclick = () => save(next);
     $('[data-ps=sf]', s).onclick = async e => {
@@ -4572,7 +4572,7 @@ function renderTrain() {
     <div class="px-rows">
       ${row('review', 'repeat', '#5fa8a0', 'Review misses', due ? `${due} due today${wait ? ` · ${wait} later` : ''}` : wait ? `${wait} coming back over the next days` : 'Missed puzzles come back after 1, 3 and 7 days', due || '')}
       ${row('mistakes', 'puzzle', '#f07a6a', 'Your mistakes', mist.all.length ? `${mist.left} to solve · ${mist.solved} solved` : 'Review a game to make puzzles')}
-      ${row('books', 'book', '#c98b5a', 'Games from books', esc(BOOKG.map(b => b.name).join(' · ')))}
+      ${row('books', 'book', '#c98b5a', 'Books', esc(BOOKG.map(b => b.name).join(' · ')))}
       ${row('fav', 'star', '#e8b931', 'Favourites', favN ? `${favN} starred` : 'Star puzzles you love to replay them')}
       ${row('hist', 'hist', '#9a958d', 'History', x.log.length ? `Your last ${x.log.length} puzzles` : 'Your last 100 puzzles appear here')}
       ${row('stats', 'stats', '#7fb8f0', 'Puzzle stats', x.n ? `${Math.round(x.w / x.n * 100)}% first try · ${x.n} done` : 'No puzzles yet')}
@@ -4709,7 +4709,7 @@ async function bgLoad(b) {
 }
 function booksSheet() {
   const mine = pxMine().length;
-  openSheet(`<h3>Games from books</h3><p class="mute small">Play through the games and examples of a book, with the notes as you go.</p>${BOOKG.map(b => { const k = bgCount(b);
+  openSheet(`<h3>Books</h3><p class="mute small">Play through the games and examples of a book, with the notes as you go.</p>${BOOKG.map(b => { const k = bgCount(b);
     return `<button class="px-th" data-bg="${b.id}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(b.fen)}</span><span class="grow"><b>${esc(b.name)}</b><small>${esc(b.by)}</small><small>${k ? `${k} of ${b.n} ${b.what} done` : `${b.n} ${b.what}`}</small></span>${k >= b.n ? `<span class="px-done" aria-label="Finished">${icon('check')}</span>` : ''}</button>`; }).join('')}
     ${mine ? `<button class="px-th" id="bgMine"><span class="grow"><b>Positions you saved</b><small>${mine} puzzle${mine > 1 ? 's' : ''} from your own boards</small></span></button>` : ''}`, s => {
     $$('[data-bg]', s).forEach(b => b.onclick = () => bookGames(b.dataset.bg));
