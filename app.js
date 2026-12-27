@@ -2284,7 +2284,9 @@ function closeBoardView() {
   stopAnalysis();
   $('#boardView').hidden = true; BV.board = null; lockScroll();
   if (BV.opts.fromPx) { BV.opts = {}; PX.on = true; $('#pxScreen').hidden = false; if (FG.on) $('#fgScreen').hidden = false; document.body.classList.add('px-lock'); pxDraw(); return; } // back to the puzzle you were analysing
+  const back = BV.opts.onClose; BV.opts = {};
   if ($('#reader').hidden) rerender(); else rdEngSync();
+  if (back) back(); // the sheet this game was opened from
 }
 // leaving by hand: ask first when the board has moves that aren't saved
 const bvKey = () => BV.board.startFen + '|' + BV.board.main.join(' ');
@@ -2346,10 +2348,10 @@ function drawPlayers(bd) {
     bars[i].innerHTML = `<i class="px-dot ${c}" title="${c === 'w' ? 'White' : 'Black'}"></i><span class="pl-n"><b>${esc(p[c].n)}</b>${p[c].r ? ` <span>(${p[c].r})</span>` : ''}</span>${sc ? `<span class="pl-s">${sc}</span>` : ''}${t != null ? `<span class="pl-c${turn === c ? ' on' : ''}" aria-label="${c === 'w' ? 'White' : 'Black'} clock ${clkText(t)}">${icon('clock')}${clkText(t)}</span>` : ''}`;
   });
 }
-function openGame(id) {
+function openGame(id, opts) {
   const g = S.games.find(x => x.id === id); if (!g) return;
   g.openedAt = Date.now(); saveGame(g);
-  openBoardView({ startFen: g.startFen, moves: g.moves, ann: g.ann || null, ply: 0, flipped: mySide(g) === 'b', meta: { gameId: g.id, src: g.bookId ? { bookId: g.bookId, pos: g.pos } : null } });
+  openBoardView({ startFen: g.startFen, moves: g.moves, ann: g.ann || null, ply: 0, flipped: mySide(g) === 'b', meta: { gameId: g.id, src: g.bookId ? { bookId: g.bookId, pos: g.pos } : null } }, opts);
 }
 function gameMenu() {
   const g = BV.game;
@@ -3845,7 +3847,7 @@ async function pxOpen(mode, opts = {}) {
     try { await loadPuzzles(); } catch (e) { toast('Puzzles could not load. Open the app once while online to download them.'); return; }
     if (!PDB.list.length) { toast('No puzzles available'); return; }
   }
-  if (!$('#boardView').hidden) closeBoardView();
+  if (!$('#boardView').hidden) { delete BV.opts.onClose; closeBoardView(); }
   const el = pxScreen();
   pxStop();
   Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, op: null, list: opts.list || null, pat: opts.pat || null, count: 0 });
@@ -4491,13 +4493,154 @@ async function themesSheet(group = 'all') {
     $$('[data-th]', s).forEach(b => b.onclick = () => { closeSheet(); pxOpen('theme', { theme: b.dataset.th }); });
   });
 }
-function weakSheet() {
-  const ts = weakThemes(), x = pxS(), pct = k => { const a = x.th[k]; return a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% of ${a[1]}` : 'not tried yet'; };
-  openSheet(`<h3>Weak spots</h3><p class="mute small">A rated mix of your three weakest themes${Object.keys(x.th).some(k => x.th[k][1] >= 3) ? '' : '. Until you have tried a few themes, it mixes the main ones you have tried least'}.</p>
-    <div class="px-ths">${ts.map(t => `<div class="px-th"><span class="grow"><b>${esc(pxThemeName(t))}</b><small>${esc((PX_THEMES[t] || ['', ''])[1])}</small></span><span class="acc"><span>${pct(t)}</span></span></div>`).join('')}</div>
-    <div class="acts"><button class="btn primary" id="wkGo">${icon('puzzle')} Train my weak spots</button></div>`, s => {
-    $('#wkGo', s).onclick = () => { closeSheet(); pxOpen('weak', { themes: ts }); };
+/* ---- weak spots from your own rapid games: Stockfish finds the moments, tactics.js names the tactic ---- */
+const TC_V = 1, TC_MIN = 5; // a tactic is ranked once it has come up this often
+const TC = { run: false, busy: false, g: null, prog: 0, tab: 'games' };
+const TC_KEYS = { mate: ['Quick mates', 'Mate in 1, 2 or 3', 'mateIn2'] }; // the short mates count as one
+const tcKey = t => /^mateIn/.test(t) ? 'mate' : t;
+const tcName = k => TC_KEYS[k] ? TC_KEYS[k][0] : pxThemeName(k);
+const tcTip = k => TC_KEYS[k] ? TC_KEYS[k][1] : (PX_THEMES[k] || ['', ''])[1];
+const tcPx = k => TC_KEYS[k] ? TC_KEYS[k][2] : k; // the puzzle theme to practise
+const tcHash = g => hashN((g.startFen || '') + (g.moves || []).join(' '));
+const tcDone = g => !!g.tac && g.tac.v === TC_V && g.tac.k === tcHash(g);
+function tcGames() { // finished rapid games you played, newest first
+  return S.games.filter(g => (g.moves || []).length >= 10 && tcClass((g.headers || {}).TimeControl) === 'rapid' && mySide(g)
+    && (!g.startFen || /^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w/.test(g.startFen))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+function tcStats() {
+  const by = {}; let f = 0, n = 0, done = 0;
+  for (const g of tcGames()) {
+    if (!tcDone(g)) continue;
+    done++; const side = mySide(g);
+    for (const [i, c, t, ok, line] of g.tac.m) {
+      const k = tcKey(t); if (k === 'other') continue;
+      const e = by[k] || (by[k] = { k, f: 0, m: 0, a: 0, list: [] }), mine = c === side;
+      if (!mine) e.a++; else if (ok) { e.f++; f++; } else e.m++;
+      n++; e.list.push({ g, i, t, mine, ok: !!ok, line });
+    }
+  }
+  const avg = n ? f / n : 0, all = Object.values(by);
+  all.forEach(e => { e.n = e.f + e.m + e.a; e.s = (e.f + 4 * avg) / (e.n + 4); }); // few examples: lean towards your average
+  return { done, ranked: all.filter(e => e.n >= TC_MIN).sort((a, b) => a.s - b.s || b.n - a.n), few: all.filter(e => e.n < TC_MIN).sort((a, b) => b.n - a.n) };
+}
+const tcWeak = () => tcStats().ranked.slice(0, 3);
+/* The scan gives way to everything else: it only searches while Stockfish is idle, and repeats a search that was cut off */
+async function tcEval(fen) {
+  const E = EV(), nap = ms => new Promise(r => setTimeout(r, ms));
+  while (TC.run) {
+    if (E.state.job || E.state.queue || AN.running) { await nap(300); continue; }
+    const r = await E.analyse(fen, { depth: E.state.slow ? 8 : 12, maxtime: 2000 });
+    if (r.stopped || r.cancelled) { await nap(300); continue; }
+    const l = r.lines[0] || { cp: 0, mate: null, pv: [] };
+    return { cp: l.cp, mate: l.mate, mated: l.mated, pv: l.pv || [] };
+  }
+  return null;
+}
+async function tcGame(g) {
+  const c = new Chess(), fens = [c.fen()], key = tcHash(g);
+  for (const m of g.moves) { if (!(c.move(m) || c.move(m, { sloppy: true }))) break; fens.push(c.fen()); }
+  const rk = (g.startFen || K.START) + '|' + g.moves.join(' '), rv = g.review && g.review.key === rk && g.review.evals && g.review.evals.length === fens.length ? g.review.evals : null; // already reviewed: no need to search again
+  const ev = [];
+  for (let i = 0; i < fens.length; i++) {
+    const l = rv ? rv[i] : await tcEval(fens[i]); if (!l) return false;
+    ev.push({ wp: EV().winPct(l), mate: l.mate, mated: l.mated, pv: l.pv || [] });
+    TC.prog = (i + 1) / fens.length; if (i % 4 === 0) tcBar();
+  }
+  const m = window.Tactics.chances({ fen: fens[0], moves: g.moves.slice(0, fens.length - 1), evals: ev }).map(x => [x.i, x.by, x.t, x.ok ? 1 : 0, x.line.join(' ')]);
+  const now = S.games.find(x => x.id === g.id); if (!now || tcHash(now) !== key) return true; // deleted or replaced meanwhile
+  now.tac = { v: TC_V, k: key, m }; await saveGame(now); return true;
+}
+async function tcRun() {
+  if (TC.run || !EV() || !window.Tactics) return;
+  TC.run = true; tcDraw();
+  if (TC.busy) return; // paused a moment ago: that run carries on
+  TC.busy = true;
+  try {
+    if (!(await EV().start())) { TC.run = false; toast("Stockfish couldn't start on this device"); tcDraw(); return; }
+    const bad = new Set();
+    while (TC.run) {
+      const g = tcGames().find(x => !tcDone(x) && !bad.has(x.id)); if (!g) break;
+      TC.g = g; TC.prog = 0;
+      try { if (!(await tcGame(g))) break; if (!tcDone(g)) bad.add(g.id); } catch (e) { bad.add(g.id); if (!EV().state.ready) break; }
+      tcDraw();
+    }
+  } finally { TC.run = TC.busy = false; TC.g = null; tcDraw(); }
+}
+function tcStop() { TC.run = false; S.settings.tacOn = false; saveSettings(); tcDraw(); }
+function tcBar() {
+  const el = $('#tcBar'); if (!el) return;
+  const all = tcGames(), d = all.filter(tcDone).length;
+  $('i', el).style.width = ((d + (TC.run ? TC.prog : 0)) / Math.max(1, all.length) * 100).toFixed(1) + '%';
+  $('#tcN').textContent = `${d} of ${all.length} rapid game${all.length === 1 ? '' : 's'} checked`;
+}
+const tcDraw = () => { if ($('#tcBox')) { const s = $('#sheet'), y = s.scrollTop; $('#tcBox').innerHTML = tcHTML(); tcWire(); s.scrollTop = y; } };
+function tcRow(e, i) {
+  const v = Math.round(e.f / e.n * 100), sub = `${e.f + e.m ? `Found ${e.f} of ${e.f + e.m}` : 'No chances yet'} · allowed ${e.a}`;
+  return `<button class="px-th${i < 3 ? ' tc-top' : ''}" data-tc="${e.k}">${i < 3 ? `<span class="tc-no">${i + 1}</span>` : ''}<span class="grow"><b>${esc(tcName(e.k))}</b><small>${i < 3 ? esc(tcTip(e.k)) + '<br>' : ''}${sub}</small></span>${i < 3 ? icon('fwd') : `<span class="acc"><span class="bar"><i style="width:${v}%;background:${v >= 60 ? 'var(--green)' : v >= 40 ? '#f7c631' : '#f2a541'}"></i></span></span>`}</button>`;
+}
+function tcHTML() {
+  const all = tcGames(), left = all.filter(g => !tcDone(g)).length, st = tcStats(), top = st.ranked.slice(0, 3), rest = st.ranked.slice(3);
+  if (!all.length) return `<div class="empty"><b>No rapid games yet</b>${S.settings.ccUser ? 'They appear here as your chess.com games come in.' : 'Link chess.com in Settings, or import PGNs with your name and the time control in them.'}</div>`;
+  const bar = left || TC.run ? `<div class="tc-prog"><div class="row"><span class="mute small grow" id="tcN"></span><button class="btn sm${TC.run || st.done ? ' ghost' : ' primary'}" id="tcGo">${TC.run ? 'Pause' : st.done ? 'Continue' : 'Start'}</button></div><div class="tc-bar" id="tcBar"><i></i></div>
+    ${TC.run ? '<p class="mute small">Runs while the app is open. You can close this and do other things.</p>' : ''}</div>` : '';
+  if (!st.done) return `<p class="mute small">Stockfish goes through your rapid games, newest first, and finds the tactics you found, missed or allowed. Your three weakest then show up here.</p>${bar}`;
+  return `${top.length ? `<h4 class="op-h4">Your weakest tactics</h4>${top.map(tcRow).join('')}
+    <div class="acts"><button class="btn primary" id="tcTrain">${icon('puzzle')} Practise ${top.length > 1 ? `these ${top.length === 3 ? 'three' : 'two'}` : 'this'}</button></div>`
+    : `<div class="empty"><b>Not enough yet</b>A tactic is ranked once it has come up ${TC_MIN} times in your games.</div>`}
+    ${bar}
+    ${rest.length ? `<h4 class="op-h4">The rest, weakest to strongest</h4>${rest.map((e, i) => tcRow(e, i + 3)).join('')}` : ''}
+    ${st.few.length ? `<p class="mute small">Too few examples to rank: ${st.few.map(e => `${esc(tcName(e.k).toLowerCase())} (${e.n})`).join(', ')}.</p>` : ''}
+    <p class="mute small">${st.done} rapid game${st.done === 1 ? '' : 's'}. Allowed means your move gave the opponent that tactic. Ranked by how often you found it against how often you missed or allowed it.</p>`;
+}
+function tcWire() {
+  const s = $('#tcBox'); tcBar();
+  $$('[data-tc]', s).forEach(b => b.onclick = () => tcList(b.dataset.tc));
+  const go = $('#tcGo', s); if (go) go.onclick = () => { if (TC.run) tcStop(); else { S.settings.tacOn = true; saveSettings(); tcRun(); } };
+  const tr = $('#tcTrain', s); if (tr) tr.onclick = () => { const ts = tcWeak().map(e => tcPx(e.k)); closeSheet(); pxOpen('weak', { themes: ts }); };
+}
+const tcSan = (x, max) => EV().uciToSan(tcFen(x), x.line.split(' '), max);
+const tcFen = x => opFenAt(x.g.moves, x.i);
+const tcWhat = x => !x.mine ? 'Allowed' : x.ok ? 'Found' : 'Missed';
+/* every moment of one tactic in your games: the ones that went wrong first */
+function tcList(k, y = 0) {
+  const e = tcStats().ranked.concat(tcStats().few).find(z => z.k === k); if (!e) return;
+  const L = e.list.slice().sort((a, b) => (a.mine && a.ok) - (b.mine && b.ok)).slice(0, 60);
+  openSheet(`<button class="link" id="tcBack">${icon('back')} Weak spots</button><h3>${esc(tcName(k))}</h3><p class="mute small">Found ${e.f} · missed ${e.m} · allowed ${e.a}</p>
+    <div class="acts"><button class="btn primary" id="tcOne">${icon('puzzle')} Practise this tactic</button></div>
+    <div style="height:12px"></div>${L.map((x, i) => `<button class="op-g" data-m="${i}"><span class="px-th-mb" aria-hidden="true">${K.miniBoardHTML(tcFen(x))}</span><span class="grow"><b>${opMoveNo(x.i)}${esc(tcSan(x, 1)[0] || '')}</b><small>${esc(x.g.name)}</small><span class="op-v ${x.mine && x.ok ? 'ok' : 'bad'}">${tcWhat(x)}</span></span>${icon('fwd')}</button>`).join('')}`, s => {
+    $('#tcBack', s).onclick = () => weakSheet();
+    $('#tcOne', s).onclick = () => { closeSheet(); pxOpen('theme', { theme: tcPx(k) }); };
+    $$('[data-m]', s).forEach(b => b.onclick = () => tcMoment(k, L[+b.dataset.m], $('#sheet').scrollTop));
+    s.scrollTop = y;
   });
+}
+function tcMoment(k, x, y) {
+  const sans = tcSan(x, 5), best = sans[0] || '', no = opMoveNo(x.i), pl = `${opMoveNo(x.i)}${esc(x.g.moves[x.i])}`, bad = `${opMoveNo(x.i - 1)}${esc(x.g.moves[x.i - 1])}`;
+  const txt = x.mine ? (x.ok ? `Your opponent slipped with <b>${bad}</b>, and you found <b>${pl}</b>.` : `Your opponent slipped with <b>${bad}</b>. You played <b>${pl}</b>, but <b>${no}${esc(best)}</b> was there.`)
+    : `You played <b>${bad}</b>, which allowed <b>${no}${esc(best)}</b>. ${x.ok ? 'Your opponent found it.' : `Your opponent missed it and played <b>${pl}</b>.`}`;
+  openSheet(`<button class="link" id="tcBack">${icon('back')} ${esc(tcName(k))}</button><h3>${tcWhat(x)}: ${esc(pxThemeName(x.t).toLowerCase())}</h3><p class="mute small">${esc(x.g.name)} · ${gameDay(x.g)}</p>
+    <div class="mini-board op-mb" aria-hidden="true">${K.miniBoardHTML(tcFen(x))}</div><p>${txt}</p><p class="mute small">Stockfish’s line: ${no}${esc(sans.join(' '))}</p>
+    <div class="acts"><button class="btn primary" id="tcOpen">${icon('board')} Open game here</button></div>`, s => {
+    $('#tcBack', s).onclick = () => tcList(k, y);
+    $('#tcOpen', s).onclick = () => { closeSheet(); openGame(x.g.id, { onClose: () => tcMoment(k, x, y) }); if (BV.board) BV.board.go(x.i); };
+  });
+}
+/* Weak spots: from your games, or from the puzzles you have done */
+function weakSheet(tab) {
+  if (tab) TC.tab = tab;
+  const games = TC.tab === 'games';
+  openSheet(`<h3>Weak spots</h3><div class="px-seg" role="tablist">${[['games', 'Your rapid games'], ['px', 'Your puzzles']].map(([k, l]) => `<button role="tab" aria-selected="${k === TC.tab}" class="${k === TC.tab ? 'on' : ''}" data-wt="${k}">${l}</button>`).join('')}</div>
+    <div id="${games ? 'tcBox' : 'wkBox'}"></div>`, s => {
+    $$('[data-wt]', s).forEach(b => b.onclick = () => weakSheet(b.dataset.wt));
+    if (games) { tcDraw(); if (S.settings.tacOn) tcRun(); } else weakPuzzles($('#wkBox', s));
+  });
+}
+function weakPuzzles(s) {
+  const ts = weakThemes(), x = pxS(), pct = k => { const a = x.th[k]; return a && a[1] ? `${Math.round(a[0] / a[1] * 100)}% of ${a[1]}` : 'not tried yet'; };
+  s.innerHTML = `<p class="mute small">A rated mix of your three weakest themes${Object.keys(x.th).some(k => x.th[k][1] >= 3) ? '' : '. Until you have tried a few themes, it mixes the main ones you have tried least'}.</p>
+    <div class="px-ths">${ts.map(t => `<div class="px-th"><span class="grow"><b>${esc(pxThemeName(t))}</b><small>${esc((PX_THEMES[t] || ['', ''])[1])}</small></span><span class="acc"><span>${pct(t)}</span></span></div>`).join('')}</div>
+    <div class="acts"><button class="btn primary" id="wkGo">${icon('puzzle')} Train my weak spots</button></div>`;
+  $('#wkGo', s).onclick = () => { closeSheet(); pxOpen('weak', { themes: ts }); };
 }
 function reviewOpen() {
   const due = pxDue(), wait = pxWaiting(), x = pxS();
@@ -4649,6 +4792,7 @@ function renderTrain() {
   const coTop = Math.max(0, ...Object.values((S.settings.coord || {}).best || {}));
   const lg = lastGame(), v = $('#view'), x = pxS(), td = pxToday(), mist = pzStats();
   const card = (k, ic, c, l, sub) => `<button class="tr-card" data-tr="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><b>${l}</b><small>${sub}</small></button>`;
+  const tcw = tcWeak();
   const mode = (k, ic, c, l, sub, bar) => `<button class="px-mode" data-px="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><b>${l}</b><small>${sub}</small>${bar != null ? `<span class="px-mini"><i style="width:${bar}%"></i></span>` : ''}</button>`;
   const row = (k, ic, c, l, sub, badge) => `<button class="px-row" data-px="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow"><b>${l}</b><small>${sub}</small></span>${badge ? `<span class="px-badge">${badge}</span>` : ''}${icon('fwd')}</button>`;
   const rt = rushTask(), rb = pxRushBest(), dp = PDB.list ? pxDaily() : null, dDone = dayKey() in x.daily, sk = streakInfo();
@@ -4678,7 +4822,7 @@ function renderTrain() {
       ${mode('survival', 'heart', '#f07a6a', 'Survival', x.surv ? `Best ${x.surv} · one mistake ends it` : 'No clock, one life, harder each time')}
       ${mode('themes', 'list', '#d99bea', 'Themes', 'Forks, pins, endgames, openings…')}
       ${mode('mates', 'flag', '#e8b931', 'Mate trainer', mtSub())}
-      ${mode('weak', 'target', '#7fb8f0', 'Weak spots', esc(PDB.list ? weakThemes().map(pxThemeName).join(', ') : 'Your three weakest themes'))}
+      ${mode('weak', 'target', '#7fb8f0', 'Weak spots', esc(tcw.length ? tcw.map(e => tcName(e.k)).join(', ') : PDB.list ? weakThemes().map(pxThemeName).join(', ') : 'Your three weakest themes'))}
       ${mode('drills', 'knight', '#81b64c', 'Endgame drills', drillsDone ? `${drillsDone} of ${DRILLS.length} done · play Stockfish` : 'Win or hold key endgames against Stockfish')}
     </div>
     <h2 class="px-h">Your puzzles</h2>
@@ -5961,6 +6105,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

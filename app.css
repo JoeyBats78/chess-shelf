@@ -1048,3 +1048,11 @@ body.px-lock{overflow:hidden}
 .mq-o.ok{border-color:var(--green)}.mq-o.ok i{background:var(--green);color:#16210f}.mq-o.bad{border-color:#fa412d}.mq-o.bad i{background:#fa412d;color:#fff}.mq-o.off{opacity:.55}
 .mt-qi{font-weight:900;font-size:22px;color:#262421}.mt-qp{margin:0 2px 8px}.mt-pool{margin:0 0 10px;width:100%;background:var(--card2)}.mt-pool:disabled{cursor:default;opacity:.75}
 .op-how{margin:6px 0 10px}
+
+/* weak spots from your games */
+.tc-top{border:2px solid #f07a6a;padding:12px}
+.tc-top b{font-size:17px}.tc-top>svg{width:16px;height:16px;color:var(--dim);flex:none}
+.tc-no{flex:none;width:30px;height:30px;border-radius:50%;background:#f07a6a;color:#1a1917;font-weight:800;display:grid;place-items:center}
+.tc-prog{margin:12px 0}
+.tc-bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin:8px 0}.tc-bar i{display:block;height:100%;width:0;background:var(--green);transition:width .25s}
+#tcBack{display:inline-flex;align-items:center;gap:6px;min-height:36px;text-decoration:none}#tcBack svg{width:14px;height:14px}
