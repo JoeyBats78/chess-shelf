@@ -2468,21 +2468,40 @@ async function ccRecentGames(user, since, limit) {
   }
   return out.slice(0, limit);
 }
-async function ccImport(user, since, limit) {
-  const gs = await ccRecentGames(user, since, limit);
+async function ccImport(user, since, limit) { return ccStore(await ccRecentGames(user, since, limit), since); }
+function ccStore(gs, since) {
   let n = 0, newest = since;
   for (const g of gs.reverse()) {
     newest = Math.max(newest, g.end_time);
     const id = 'cc-' + (g.uuid || g.end_time + '-' + g.white.username);
     let p; try { p = K.parsePgn(g.pgn)[0]; } catch (e) { p = null; }
     if (!p || !p.moves.length) continue;
-    const had = S.games.find(x => x.id === id);
+    const had = S.games.find(x => x.id === id || (g.url && x.src !== 'chesscom' && (x.headers || {}).Link === g.url));
     if (had) { ccRepair(had, p); continue; }
     const rec = { id, name: ccName(g), headers: p.headers, startFen: p.startFen, moves: p.moves, finalFen: p.finalFen, ann: p.ann || null, clk: p.clk || null, createdAt: g.end_time * 1000, bookId: null, pos: null, src: 'chesscom', url: g.url || null };
     S.games.push(rec); saveGame(rec); n++;
   }
   S.games.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return { n, newest };
+}
+/* Weak spots: every rapid game of the last 90 days, once per account. Later checks only bring new games. Returns how many were added */
+async function ccHistory() {
+  const user = S.settings.ccUser; if (!user) return 0;
+  for (let i = 0; CC.busy && i < 100; i++) await new Promise(r => setTimeout(r, 200));
+  if (CC.busy) return 0;
+  const local = (await DB.get('kv', 'cc')) || {}; if (local.hist === user) return 0;
+  CC.busy = true;
+  try {
+    const from = Date.now() / 1000 - TC_DAYS * 86400, first = new Date(from * 1000), ym = first.getUTCFullYear() * 12 + first.getUTCMonth();
+    const arch = await ccGet('player/' + encodeURIComponent(user) + '/games/archives'), gs = [];
+    for (const m of (arch.archives || []).filter(u => { const q = u.match(/(\d{4})\/(\d\d)$/); return q && q[1] * 12 + (q[2] - 1) >= ym; }).reverse()) {
+      const d = await ccGet(m.replace(/^https:\/\/api\.chess\.com\/pub\//, ''));
+      gs.push(...(d.games || []).filter(g => g.rules === 'chess' && g.pgn && g.end_time >= from && tcClass(g.time_control) === 'rapid').sort((a, b) => b.end_time - a.end_time));
+    }
+    const { n } = ccStore(gs, 0);
+    await DB.put('kv', Object.assign((await DB.get('kv', 'cc')) || {}, { hist: user }), 'cc');
+    return n;
+  } finally { CC.busy = false; }
 }
 // games stored before a fix to move parsing could stop early (at moves like bxc3): put the full game back
 function ccRepair(had, p) {
@@ -4494,8 +4513,8 @@ async function themesSheet(group = 'all') {
   });
 }
 /* ---- weak spots from your own rapid games: Stockfish finds the moments, tactics.js names the tactic ---- */
-const TC_V = 1, TC_MIN = 5; // a tactic is ranked once it has come up this often
-const TC = { run: false, busy: false, g: null, prog: 0, tab: 'games' };
+const TC_V = 1, TC_MIN = 5, TC_DAYS = 90; // a tactic is ranked once it has come up this often
+const TC = { run: false, busy: false, load: false, g: null, prog: 0, tab: 'games' };
 const TC_KEYS = { mate: ['Quick mates', 'Mate in 1, 2 or 3', 'mateIn2'] }; // the short mates count as one
 const tcKey = t => /^mateIn/.test(t) ? 'mate' : t;
 const tcName = k => TC_KEYS[k] ? TC_KEYS[k][0] : pxThemeName(k);
@@ -4503,9 +4522,12 @@ const tcTip = k => TC_KEYS[k] ? TC_KEYS[k][1] : (PX_THEMES[k] || ['', ''])[1];
 const tcPx = k => TC_KEYS[k] ? TC_KEYS[k][2] : k; // the puzzle theme to practise
 const tcHash = g => hashN((g.startFen || '') + (g.moves || []).join(' '));
 const tcDone = g => !!g.tac && g.tac.v === TC_V && g.tac.k === tcHash(g);
-function tcGames() { // finished rapid games you played, newest first
-  return S.games.filter(g => (g.moves || []).length >= 10 && tcClass((g.headers || {}).TimeControl) === 'rapid' && mySide(g)
-    && (!g.startFen || /^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w/.test(g.startFen))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+// when a game was played: a PGN import only knows the day, from its Date tag
+function tcTime(g) { const m = g.src !== 'chesscom' && String((g.headers || {}).Date || '').match(/^(\d{4})\.(\d\d)\.(\d\d)$/); return m ? +new Date(+m[1], +m[2] - 1, +m[3], 23, 59) : g.createdAt || 0; }
+function tcGames(days = TC_DAYS) { // rapid games you played in the last 90 days, newest first; older ones stay in Games
+  const from = Date.now() - days * DAY;
+  return S.games.filter(g => tcTime(g) >= from && (g.moves || []).length >= 10 && tcClass((g.headers || {}).TimeControl) === 'rapid' && mySide(g)
+    && (!g.startFen || /^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR w/.test(g.startFen))).sort((a, b) => tcTime(b) - tcTime(a));
 }
 function tcStats() {
   const by = {}; let f = 0, n = 0, done = 0;
@@ -4566,8 +4588,18 @@ async function tcRun() {
     }
   } finally { TC.run = TC.busy = false; TC.g = null; tcDraw(); }
 }
+// fetch new games from chess.com, then check whatever is new
+async function tcRefresh() {
+  if (TC.load) return;
+  if (!S.settings.ccUser && !tcGames(1e5).length) { ccSheet(); return; }
+  S.settings.tacOn = true; saveSettings();
+  if (S.settings.ccUser) { TC.load = true; tcDraw(); try { await ccCheck({ games: true }); const n = await ccHistory(); if (n) { rerender(); toast(`${n} rapid game${n > 1 ? 's' : ''} added from the last 90 days`); } } catch (e) { toast(e.message); } finally { TC.load = false; } }
+  tcDraw();
+  if (tcGames().some(g => !tcDone(g))) tcRun();
+}
 function tcStop() { TC.run = false; S.settings.tacOn = false; saveSettings(); tcDraw(); }
 function tcBar() {
+  const rf = $('#tcRef'); if (rf) { rf.disabled = TC.load; $('span', rf).textContent = TC.load ? 'Checking…' : 'Refresh'; }
   const el = $('#tcBar'); if (!el) return;
   const all = tcGames(), d = all.filter(tcDone).length;
   $('i', el).style.width = ((d + (TC.run ? TC.prog : 0)) / Math.max(1, all.length) * 100).toFixed(1) + '%';
@@ -4580,22 +4612,22 @@ function tcRow(e, i) {
 }
 function tcHTML() {
   const all = tcGames(), left = all.filter(g => !tcDone(g)).length, st = tcStats(), top = st.ranked.slice(0, 3), rest = st.ranked.slice(3);
-  if (!all.length) return `<div class="empty"><b>No rapid games yet</b>${S.settings.ccUser ? 'They appear here as your chess.com games come in.' : 'Link chess.com in Settings, or import PGNs with your name and the time control in them.'}</div>`;
+  if (!all.length) return `<div class="empty"><b>No rapid games ${tcGames(1e5).length ? 'in the last 90 days' : 'yet'}</b>${S.settings.ccUser ? 'They appear here as your chess.com games come in.' : 'Link chess.com in Settings, or import PGNs with your name and the time control in them.'}</div>`;
   const bar = left || TC.run ? `<div class="tc-prog"><div class="row"><span class="mute small grow" id="tcN"></span><button class="btn sm${TC.run || st.done ? ' ghost' : ' primary'}" id="tcGo">${TC.run ? 'Pause' : st.done ? 'Continue' : 'Start'}</button></div><div class="tc-bar" id="tcBar"><i></i></div>
     ${TC.run ? '<p class="mute small">Runs while the app is open. You can close this and do other things.</p>' : ''}</div>` : '';
-  if (!st.done) return `<p class="mute small">Stockfish goes through your rapid games, newest first, and finds the tactics you found, missed or allowed. Your three weakest then show up here.</p>${bar}`;
+  if (!st.done) return `<p class="mute small">Stockfish goes through your rapid games from the last 90 days, newest first, and finds the tactics you found, missed or allowed. Your three weakest then show up here.</p>${bar}`;
   return `${top.length ? `<h4 class="op-h4">Your weakest tactics</h4>${top.map(tcRow).join('')}
     <div class="acts"><button class="btn primary" id="tcTrain">${icon('puzzle')} Practise ${top.length > 1 ? `these ${top.length === 3 ? 'three' : 'two'}` : 'this'}</button></div>`
     : `<div class="empty"><b>Not enough yet</b>A tactic is ranked once it has come up ${TC_MIN} times in your games.</div>`}
     ${bar}
     ${rest.length ? `<h4 class="op-h4">The rest, weakest to strongest</h4>${rest.map((e, i) => tcRow(e, i + 3)).join('')}` : ''}
     ${st.few.length ? `<p class="mute small">Too few examples to rank: ${st.few.map(e => `${esc(tcName(e.k).toLowerCase())} (${e.n})`).join(', ')}.</p>` : ''}
-    <p class="mute small">${st.done} rapid game${st.done === 1 ? '' : 's'}. Allowed means your move gave the opponent that tactic. Ranked by how often you found it against how often you missed or allowed it.</p>`;
+    <p class="mute small">${st.done} rapid game${st.done === 1 ? '' : 's'} from the last 90 days. Allowed means your move gave the opponent that tactic. Ranked by how often you found it against how often you missed or allowed it.</p>`;
 }
 function tcWire() {
   const s = $('#tcBox'); tcBar();
   $$('[data-tc]', s).forEach(b => b.onclick = () => tcList(b.dataset.tc));
-  const go = $('#tcGo', s); if (go) go.onclick = () => { if (TC.run) tcStop(); else { S.settings.tacOn = true; saveSettings(); tcRun(); } };
+  const go = $('#tcGo', s); if (go) go.onclick = () => { if (TC.run) tcStop(); else if (!tcStats().done) tcRefresh(); else { S.settings.tacOn = true; saveSettings(); tcRun(); } };
   const tr = $('#tcTrain', s); if (tr) tr.onclick = () => { const ts = tcWeak().map(e => tcPx(e.k)); closeSheet(); pxOpen('weak', { themes: ts }); };
 }
 const tcSan = (x, max) => EV().uciToSan(tcFen(x), x.line.split(' '), max);
@@ -4629,10 +4661,10 @@ function tcMoment(k, x, y) {
 function weakSheet(tab) {
   if (tab) TC.tab = tab;
   const games = TC.tab === 'games';
-  openSheet(`<h3>Weak spots</h3><div class="px-seg" role="tablist">${[['games', 'Your rapid games'], ['px', 'Your puzzles']].map(([k, l]) => `<button role="tab" aria-selected="${k === TC.tab}" class="${k === TC.tab ? 'on' : ''}" data-wt="${k}">${l}</button>`).join('')}</div>
+  openSheet(`<div class="row"><h3 class="grow">Weak spots</h3>${games ? `<button class="btn sm" id="tcRef">${icon('sync')} <span>Refresh</span></button>` : ''}</div><div class="px-seg" role="tablist">${[['games', 'Your rapid games'], ['px', 'Your puzzles']].map(([k, l]) => `<button role="tab" aria-selected="${k === TC.tab}" class="${k === TC.tab ? 'on' : ''}" data-wt="${k}">${l}</button>`).join('')}</div>
     <div id="${games ? 'tcBox' : 'wkBox'}"></div>`, s => {
     $$('[data-wt]', s).forEach(b => b.onclick = () => weakSheet(b.dataset.wt));
-    if (games) { tcDraw(); if (S.settings.tacOn) tcRun(); } else weakPuzzles($('#wkBox', s));
+    if (games) { $('#tcRef', s).onclick = tcRefresh; tcDraw(); if (S.settings.tacOn) tcRun(); } else weakPuzzles($('#wkBox', s));
   });
 }
 function weakPuzzles(s) {
@@ -6105,6 +6137,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
