@@ -5402,8 +5402,9 @@ const OPENINGS = [
   { id: 'caro', name: 'Caro-Kann Defense', side: 'b', moves: '1.e4 c6', file: 'openings/caro.json', color: '#d99bea' },
   { id: 'modern', name: 'Modern Defense', side: 'b', moves: '1…g6 against anything', file: 'openings/modern.json', color: '#81b64c' },
   { id: 'french', name: 'French Defense', side: 'b', moves: '1.e4 e6', file: 'openings/french.json', color: '#6f9be8' },
-  { id: 'dutch', name: 'Dutch Defense', side: 'b', moves: '1.d4 f5, also against 1.c4 and 1.Nf3', first: 'f5', file: 'openings/dutch.json', color: '#e8913a' },
-  { id: 'antilondon', name: 'Anti-London', side: 'b', moves: '1.d4 Nf6 2.Bf4 c5', file: 'openings/antilondon.json', color: '#b8a042' }
+  { id: 'dutch', name: 'Dutch Defense', side: 'b', moves: '1.d4 f5, also against 1.c4 and 1.Nf3', first: true, file: 'openings/dutch.json', color: '#e8913a' },
+  { id: 'antilondon', name: 'Anti-London', side: 'b', moves: '1.d4 Nf6 2.Bf4 c5', file: 'openings/antilondon.json', color: '#b8a042' },
+  { id: 'kid', name: 'King’s Indian Defense', side: 'b', moves: '1.d4 Nf6 2.c4 d6, also against 1.Nf3 and 1.c4', first: true, file: 'openings/kid.json', color: '#8f7be8' }
   // more openings: add an entry and a JSON file built with the same script
 ];
 const ODB = {}; // id -> course data, loaded on demand
@@ -5897,7 +5898,7 @@ function opGames(C) {
     if (mySide(g) !== C.meta.side) continue;
     const mv = g.moves.map(m => String(m).replace(/[?!]+$/, ''));
     if (!r.every((m, i) => mv[i] === m)) continue;
-    if (C.meta.first && (mv[1] !== C.meta.first || !C.root.c.some(c => c.m === mv[0]))) continue; // an answer to several first moves
+    if (C.meta.first && !C.root.c.some(c => c.m === mv[0] && c.c.some(x => x.m === mv[1]))) continue; // an answer to several first moves
     out.push(opCheckGame(C, g, mv));
   }
   return out.sort((a, b) => (b.g.createdAt || 0) - (a.g.createdAt || 0));
