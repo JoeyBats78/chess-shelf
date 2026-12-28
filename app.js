@@ -898,7 +898,7 @@ function renderMore() {
   const pill = (ic, h, c = '') => `<span class="mo-pill ${c}">${icon(ic)}<span>${h}</span></span>`;
   const big = (id, ic, l) => `<a class="card mo-big" href="#${id}"><span class="mo-ci">${icon(ic)}</span><b class="grow">${l}</b>${icon('fwd')}</a>`;
   v.innerHTML = `<section class="mo-me" aria-label="Your profile"><div class="mo-av">${avatarHTML(st.avatar)}${rankMedal()}</div>
-      <div class="mo-id"><h1>${esc(st.name || 'Player')}</h1><div class="mo-pills">${pill('cup', `<b>${rankName(st.band)}</b>`)}<button class="mo-pill gold" id="moXp">${icon('spark')}<span><b data-xpv>${xpNum(xpTotal())}</b> pts</span></button></div></div>
+      <div class="mo-id"><h1>${esc(st.name || 'Player')}</h1><div class="mo-pills">${pill('cup', `<b>${rankName(st.band)}</b>`)}<button class="mo-pill gold" id="moXp">${icon('spark')}<span><b data-xpv>${xpNum(xpTotal())}</b> points</span></button></div></div>
       <div class="mo-pills mo-wide">${pill('cal', `Member since: <b>${memberSince()}</b>`)}${pill(k.state === 'frozen' ? 'snow' : 'flame', `<b>${k.count} day${k.count === 1 ? '' : 's'}</b> streak`, 'blue')}</div></section>
     <div class="mo-bigs">${big('profile', 'pen', 'Edit profile')}${big('settings', 'gear', 'Account settings')}</div>
     ${moGroup('Add', moRow('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + moRow('moImport', 'upload', '#f2a541', 'Import games', 'chess.com, PGN file or paste') + moRow('moNote', 'note', '#7fb8f0', 'Quick notes', 'Jot down an idea'))}`;
@@ -2916,7 +2916,7 @@ function xpSweep(quiet) { // quiet: after a sync or a restored backup, when noth
 function xpPop(n) {
   let el = $('#xpPop'); if (!el) { el = document.createElement('div'); el.id = 'xpPop'; el.className = 'xp-pop'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   XP.sum = el.classList.contains('on') ? XP.sum + n : n;
-  el.textContent = `+${xpNum(XP.sum)} pts`; el.classList.add('on');
+  el.textContent = `+${xpNum(XP.sum)} points`; el.classList.add('on');
   clearTimeout(XP.pop); XP.pop = setTimeout(() => el.classList.remove('on'), 1700);
 }
 function xpCount(k) { const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}), a = d.xp || (d.xp = {}); if (k === 'd') a.d = 1; else a[k] = (a[k] || 0) + 1; saveActivity(); }
@@ -2948,7 +2948,7 @@ function xpSheet() {
   const n = xpTotal(), p = xpParts(), P = XP_PTS;
   const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks']].sort((x, y) => p[y[0]] - p[x[0]]);
   const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week]];
-  openSheet(`<h3>${xpNum(n)} pts</h3><p class="mute small xp-nx">Earned by reading, solving and learning.</p>
+  openSheet(`<h3>${xpNum(n)} points</h3><p class="mute small xp-nx">Earned by reading, solving and learning.</p>
     ${rows.map(([k, ic, c, l]) => `<div class="xp-r${p[k] ? '' : ' no'}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow">${l}</span><b>${xpNum(p[k])}</b></div>`).join('')}
     <details class="xp-how"><summary>How you earn points</summary>${earn.map(([l, v]) => `<div class="xp-e"><span class="grow">${l}</span><b>+${v}</b></div>`).join('')}
       <p class="mute small">Each thing pays once, and a solved puzzle pays again only when it comes back for review. Your rank still follows your chess.com rating.</p></details>
@@ -4967,7 +4967,7 @@ function pxMovesDraw() {
     const no = white || i === 0 ? `<span class="pm-no">${Math.floor(ply / 2) + 1}.${white ? '' : '..'}</span>` : '';
     h += `<span class="pmw">${no}<span class="pm ${cls}${i === all.length - 1 ? ' cur' : ''}">${esc(m)}</span></span> `;
   });
-  box.innerHTML = h; box.hidden = false; box.scrollTop = box.scrollHeight;
+  box.innerHTML = `<div class="pm-in">${h}</div>`; box.hidden = false; box.firstChild.scrollTop = box.firstChild.scrollHeight; // the latest moves, in whole rows
 }
 function pxTags(p) {
   if (p.self) return ['Your puzzle', p.name ? p.name : ''].filter(Boolean);
@@ -7107,6 +7107,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { XP, XP_PTS, xpS, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { pxMovesDraw, XP, XP_PTS, xpS, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

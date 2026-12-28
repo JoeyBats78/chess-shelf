@@ -1294,7 +1294,7 @@ span.pc-rank{cursor:default}
 :root[data-skin=night] .px-h{font-size:17px}
 @media (min-width:860px){.bv-board{display:flex;flex-direction:column}/* Stockfish's two lines side by side leave more room for the board */.bv-board .eng-lines{grid-template-columns:1fr 1fr}.bv-board,.bv-board:has(.pl-bar){max-width:calc(100vh - 352px)}}
 .bv-board{display:flex;flex-direction:column}#bvBoardHost{display:contents}.bv-notes .bv-actions{margin-top:12px}
-@media (max-width:859px){.bv-notes .moves,.fg-moves{max-height:none}}
+@media (max-width:859px){.bv-notes .moves{max-height:none}}.fg-moves{max-height:none}
 #bvSide{display:grid;gap:10px;align-content:start}
 
 /* ---------------- v54: the reader ---------------- */
@@ -1390,3 +1390,4 @@ button.pc-pts{all:unset;cursor:pointer;position:relative}button.pc-pts::after{co
 .xp-how{border-top:1px solid var(--line);padding:4px 0 0}.xp-how summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.xp-e{display:flex;gap:12px;padding:6px 0;font-size:15px}
 @media (prefers-reduced-motion:reduce){.xp-pop{transition:none}}
 .slim b{white-space:nowrap}
+#pxMoves{max-height:none;overflow:hidden}.pm-in{max-height:104px;overflow-y:auto;line-height:26px;scroll-snap-type:y proximity}.pm-in>*{line-height:26px;vertical-align:top;scroll-snap-align:start}.pm-in .pmw{height:26px}.pm-in .pm{padding:2px 4px}
