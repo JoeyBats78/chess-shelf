@@ -5,7 +5,7 @@ on a built-in board, track progress on a 3D bookshelf, browse recommended books 
 
 Run locally: `python3 -m http.server` in this folder and open http://localhost:8000 (on a phone: "Add to Home Screen").
 Libraries load from jsDelivr, with a fallback to `vendor/` when offline. Data stays in the browser (IndexedDB);
-use Settings → Download backup to move progress and games.
+use More → Download backup to move progress and games.
 
 Files: index.html (shell + loader), app.js (app), board.js (board, notation finder, PGN), data.js (book list),
 app.css, pieces.css (cburnett pieces, CC BY-SA 3.0).
@@ -18,10 +18,14 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 
 ## Look, notes and chess.com
 
-- **Customizations** (Settings): dark, light or match-your-device theme; 7 board colours; 7 piece styles; move sounds in 6 styles (Wood, Soft, Piano, Retro, Arcade, Futuristic) and 7 checkmate sounds (Chime, Fanfare, Piano, Retro, Arcade, Futuristic, Boom). Wood, Soft, Chime and Fanfare are synthesised; the others are the free Lichess sound sets by Enigmahack (AGPLv3+, see `sounds/README.txt`).
+- **More** tab: add books, games and notes, and every setting: name, picture, profile card, chess.com, look, tiles, puzzles, sync and backup.
+- **Profile card** (More → Profile card): any background colour with its opacity, and ten designs drawn in the app (rank shield, lightning, rain, chessboard, back rank, knight, night sky, crown, fire, score sheet) with their own strength. The green line along the bottom shows how close the next rank is; tap it to update your rating. Kept as `pcard` and synced.
+- **Tiles** (More → Tiles): colour, darkness and opacity of every tile in the app. Text switches between light and dark to stay readable. Kept as `tiles` and synced.
+- **Customizations** (More → Theme, board, pieces and sounds): dark, light or match-your-device theme; 7 board colours; 7 piece styles; move sounds in 6 styles (Wood, Soft, Piano, Retro, Arcade, Futuristic) and 7 checkmate sounds (Chime, Fanfare, Piano, Retro, Arcade, Futuristic, Boom). Wood, Soft, Chime and Fanfare are synthesised; the others are the free Lichess sound sets by Enigmahack (AGPLv3+, see `sounds/README.txt`).
 - **Notes and highlights**: select text in a PDF, EPUB, HTML, DOCX or text book to highlight it in one of four colours or attach a note. The Notes button in the reader lists every note and jumps to it; you can also add a note to a whole page (works for CBZ scans too). Notes are saved with the book, so they are included in backups and sync.
-- **chess.com**: link your username in Settings; refresh your rating or unlink there. Games come in with both players' names, ratings and clocks (`g.clk`, seconds left after each move, from the PGN's `[%clk]`), shown above and below the board, which is turned to your side. Your rating keeps the rank bar up to date (confetti when you move up a rank) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
-- **Guess the move**: open any game and tap *Guess the move*. Stockfish scores moves that differ from the game.
+- **chess.com**: link your username in More; refresh your rating or unlink there. Games come in with both players' names, ratings and clocks (`g.clk`, seconds left after each move, from the PGN's `[%clk]`), shown above and below the board, which is turned to your side. Your rating keeps the rank bar up to date (confetti when you move up a rank) and your latest games are imported into Games, ready for a Stockfish review. Only the public chess.com API is used; no password. It is checked when the app opens, at most every 3 hours.
+- **Guess the move**: open any game and tap *Guess the move*. Stockfish finds the critical moments (mistakes and blunders, up to the ten biggest) where White, Black or either side missed the best move, and you find it. A move that is just as good counts too. A game without a review is reviewed first.
+- **Game review**: tap Blunder, Mistake or any other name, or its White or Black count, to see that move on the board; tap again for the next one.
 - **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
 
 - **Daily tactics** (Training plan, every rank): 30 minutes of puzzles, starting again at midnight. Time on puzzles in the app fills it in (not openings or endgame drills); tap + to add minutes from another site or set the day's total. The seconds are kept in the day's activity as `puz`.
@@ -66,7 +70,7 @@ Your puzzles:
 - **Positions you saved** (inside Books): on the analysis board or the reader's board, tap Save as puzzle. The answer is the next moves played, or Stockfish's line; Stockfish also accepts other moves that are just as good.
 - **Favourites**, **History** (your last 100 puzzles with ✓/✕ and rating change; tap one to replay it, not rated) and **Puzzle stats** (rating graph with dates and a Week / Month / All switch, streaks, bests and theme strengths).
 
-About 10,600 puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) are built in (`puzzles.json`, 1.4 MB), so everything works offline. Settings → Puzzles can download 50,000 more (`puzzles-xl.json`, about 6.5 MB). They're kept in the browser's storage, work offline too, and can be removed again. Your puzzle profile and saved puzzles sync with your other settings.
+About 10,600 puzzles from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0) are built in (`puzzles.json`, 1.4 MB), so everything works offline. More → Puzzles can download 50,000 more (`puzzles-xl.json`, about 6.5 MB). They're kept in the browser's storage, work offline too, and can be removed again. Your puzzle profile and saved puzzles sync with your other settings.
 
 ### Your mistakes
 
@@ -107,7 +111,7 @@ Sort by recently used, title, progress or **Custom**: hold a book (or drag it wi
 
 ## Navigation
 
-The bottom bar holds Home, Shelf, a green **+**, Train and Games. The + opens Add a Book, Import a Game (chess.com, PGN file or paste) and Quick Note. Train collects Guess the move, Review your last game, the analysis board and your quick notes (kept in backups and sync). Recommended books are under Shelf → Recommended.
+The bottom bar holds Home, Shelf, Train and More. Games opens from the button at the top of Train and can show all games, rapid or bullet. The see-through Import book at the end of the shelf adds a book. Train collects Guess the move, Review your last game, the analysis board and your quick notes (kept in backups and sync). Recommended books are under Shelf → Recommended.
 
 ## Reading with the board
 

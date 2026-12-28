@@ -92,7 +92,7 @@ const DB = {
 const S = {
   books: [], games: [], activity: {}, tasks: [], notes: [], route: 'home',
   settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', boardTheme: 'green', pieces: 'cburnett', sound: true },
-  ui: { recBand: null, recQuery: '', gameQuery: '' }
+  ui: { recBand: null, recQuery: '' }
 };
 const saveBook = b => DB.put('books', b);
 const saveGame = g => DB.put('games', g);
@@ -214,15 +214,18 @@ async function copyText(t, msg) {
 function lockScroll() { document.body.style.overflow = (!$('#reader').hidden || !$('#boardView').hidden) ? 'hidden' : ''; }
 
 /* ---------------- router ---------------- */
-const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames };
-const TAB_OF = { books: 'shelf' };
+const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore };
+const TAB_OF = { books: 'shelf', games: 'train' };
+const tabY = {}; // each page keeps its place while you are on another one
 function route() {
   $('#toast').classList.remove('on');
   const r = (location.hash || '#home').slice(1);
+  const was = S.route; tabY[was] = scrollY;
   S.route = ROUTES[r] ? r : 'home';
   $$('#tabs a').forEach(a => { const on = a.dataset.route === (TAB_OF[S.route] || S.route); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   ROUTES[S.route]();
   paintIcons($('#view'));
+  if (S.route !== was) scrollTo(0, tabY[S.route] || 0);
 }
 /* the phone's Back button (or browser Back) closes what is on top: each open layer has its own history entry */
 const LAYERS = ['sheetWrap', 'coScreen', 'fgScreen', 'pxScreen', 'opScreen', 'boardView', 'reader'];
@@ -258,22 +261,16 @@ function renderHome() {
   let all = 0; for (const d in S.activity) all += totalSecs(S.activity[d]);
   const tab = st.homeTab === 'activity' ? 'activity' : 'plan';
   const v = $('#view');
-  v.innerHTML = `${gradHTML()}
-  <div class="profile">
-    <div class="av-btn" id="homeAv">${avatarHTML(st.avatar)}</div>
-    <div class="grow"><div class="name-row"><h1>${esc(st.name || 'Player')}</h1>${streakChip()}</div><div class="band">${rankName(st.band)} · <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span></div></div>
-    <button class="icon-btn" id="homeGear" aria-label="Profile and settings">${icon('gear')}</button>
-  </div>
+  v.innerHTML = `${pcardHTML(true)}
   <div class="stats">
     <div class="stat"><b>${S.books.length}</b><span>Books on shelf</span></div>
     <div class="stat"><b>${done}</b><span>Completed</span></div>
     <div class="stat"><b>${fmtMin(all)}</b><span>Time studied</span></div>
   </div>
-  <div class="pills" role="tablist">
+  <div class="pills gr" role="tablist">
     ${[['plan', 'Training plan'], ['activity', 'Activity']].map(([k, l]) => `<button class="pill${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-ht="${k}">${l}</button>`).join('')}
   </div>
   <div id="homeBody" style="margin-top:12px"></div>`;
-  $('#homeGear').onclick = openSettings;
   $('#gradBar').onclick = ratingSheet;
   $('#streakChip').onclick = streakSheet;
   $$('[data-ht]', v).forEach(b => b.onclick = () => { st.homeTab = b.dataset.ht; saveSettings(); renderHome(); });
@@ -535,43 +532,150 @@ function bookFromRec(k, cat) {
   return b;
 }
 
-/* ---------------- SETTINGS ---------------- */
-async function openSettings() {
+/* ---------------- your own colours: the profile card and the tiles ---------------- */
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t)); // t = how much of b
+const rgba = (c, o) => `rgba(${c.join(',')},${o})`;
+const relLum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const inkFor = c => 1.05 / (relLum(c) + .05) * .9 >= (relLum(c) + .05) / .062 ? 'light' : 'dark'; // the text colour that reads best on it
+const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
+const pct = (v, d) => v == null || !isFinite(v) ? d : clamp(+v, 0, 100);
+const lightNow = () => document.documentElement.dataset.theme === 'light';
+const appBg = () => hexRgb(lightNow() ? '#f2efe9' : '#302e2b');
+const SWATCH = [['#161514', 'Soft black'], ['#2b2f36', 'Slate'], ['#14213d', 'Navy'], ['#1d4f8f', 'Blue'], ['#11564f', 'Teal'], ['#2f5a1c', 'Forest'], ['#7a5310', 'Bronze'], ['#8a3d0e', 'Rust'], ['#7a1626', 'Crimson'], ['#7a2f5e', 'Plum'], ['#3b2a7a', 'Violet'], ['#ece6da', 'Ivory']];
+/* tiles: c = colour (none: the theme's own), d = how much darker, o = opacity. Untouched tiles are 35% darker than the theme's (10% in the light theme, where more would swallow the text). */
+const TILE_D = () => lightNow() ? 10 : 35;
+function applyTiles() {
+  const t = S.settings.tiles || {}, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, o = pct(t.o, 100) / 100;
+  const [a, b] = (own ? [t.c, t.c] : lightNow() ? ['#fffcf6', '#fffcf6'] : ['#3c3a37', '#262421']).map(x => mixRgb(hexRgb(x), [0, 0, 0], d));
+  const solid = mixRgb(appBg(), b, o);
+  root.style.setProperty('--tile', rgba(a, o)); root.style.setProperty('--tile2', rgba(b, o)); root.style.setProperty('--tile2s', rgba(solid, 1)); root.style.setProperty('--td', Math.round(d * 100) + '%');
+  if (own || t.d != null || o < 1) root.dataset.tileInk = inkFor(solid); else delete root.dataset.tileInk;
+  if (own || o < 1) root.dataset.tileC = '1'; else delete root.dataset.tileC;
+}
+/* card designs: pictures drawn once, 1100 x 120, held to the right edge of the card */
+const artRnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const artSvg = h => `<svg viewBox="0 0 1100 120" preserveAspectRatio="xMaxYMid slice">${h}</svg>`;
+const BOLT = 'M34 0L4 56h22L14 104 62 38H36L52 0z';
+const TIERS = [[5, 'Bronze', '#f0b98a', '#8a4d22'], [10, 'Silver', '#f1f4f7', '#7d8893'], [15, 'Gold', '#ffe48a', '#b07c12'], [20, 'Diamond', '#c9f3ff', '#2f7fb8'], [99, 'Master', '#ffb3a6', '#a81f2e']];
+const CARD_ART = [
+  ['none', 'Plain', '#161514', () => ''],
+  ['rank', 'Rank shield', '#141a26', () => {
+    const n = rankNo(S.settings.band), t = TIERS.find(x => n <= x[0]);
+    const leaf = [[0, 38, -62], [-9, 26, -38], [-14, 12, -14], [-14, -3, 10], [-10, -17, 34]].map(([x, y, a]) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0C-5-3-13-2-17 4C-10 7-4 6 0 0z"/>`).join('');
+    return artSvg(`<defs><linearGradient id="caR" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="${t[2]}"/><stop offset="1" stop-color="${t[3]}"/></linearGradient><radialGradient id="caRg"><stop stop-color="${t[2]}" stop-opacity=".35"/><stop offset="1" stop-color="${t[2]}" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="1042" cy="56" r="120" fill="url(#caRg)"/><g fill="none" stroke="${t[2]}" stroke-width="7" opacity=".09">${Array.from({ length: 17 }, (_, i) => `<path d="M${i * 56} 130l34-70-34-70"/>`).join('')}</g>
+      <g transform="translate(1040 60) scale(.88) translate(-1042 -62)"><g fill="${t[2]}" opacity=".85"><g transform="translate(1012 58)">${leaf}</g><g transform="translate(1072 58) scale(-1 1)">${leaf}</g></g>
+      <path d="M1042 16l27 9v28c0 20-12 33-27 41-15-8-27-21-27-41V25z" fill="url(#caR)" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/><path d="M1042 23l21 7v23c0 16-9 26-21 33-12-7-21-17-21-33V30z" fill="#12141a" fill-opacity=".72"/>
+      <text x="1042" y="66" text-anchor="middle" font-size="31" font-weight="800" fill="${t[2]}" font-family="Figtree,system-ui,sans-serif">${n}</text><text x="1042" y="110" text-anchor="middle" font-size="11" font-weight="800" letter-spacing="1.5" fill="${t[2]}" font-family="Figtree,system-ui,sans-serif">${t[1].toUpperCase()}</text></g>`);
+  }],
+  ['bolts', 'Lightning', '#15132e', () => { const r = artRnd(77); return artSvg(`<defs><linearGradient id="caB" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3a8"/><stop offset="1" stop-color="#f5a623"/></linearGradient><radialGradient id="caBg"><stop stop-color="#8f7bff" stop-opacity=".55"/><stop offset="1" stop-color="#8f7bff" stop-opacity="0"/></radialGradient></defs><ellipse cx="1035" cy="56" rx="130" ry="90" fill="url(#caBg)"/>${Array.from({ length: 13 }, (_, i) => `<path transform="translate(${20 + i * 77} ${(r() * 60 - 12).toFixed(0)}) rotate(${(r() * 24 - 8).toFixed(0)}) scale(${(.38 + r() * .4).toFixed(2)})" d="${BOLT}" fill="#b9a8ff" opacity="${(.14 + r() * .2).toFixed(2)}"/>`).join('')}<path transform="translate(1008 5) rotate(7)" d="${BOLT}" fill="url(#caB)"/>`); }],
+  ['rain', 'Rain', '#172430', () => { const r = artRnd(41); let h = ''; for (let i = 0; i < 230; i++) { const x = r() * 1130, y = r() * 116, l = 9 + r() * 17; h += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l${(-l * .28).toFixed(1)} ${l.toFixed(1)}" opacity="${(.2 + r() * .5).toFixed(2)}"/>`; } for (let i = 0; i < 26; i++) h += `<ellipse cx="${(r() * 1100).toFixed(0)}" cy="${(108 + r() * 9).toFixed(0)}" rx="${(4 + r() * 6).toFixed(1)}" ry="1.6" opacity=".45"/>`; return artSvg(`<g fill="none" stroke="#8fc6ee" stroke-width="1.5" stroke-linecap="round">${h}</g>`); }],
+  ['board', 'Chessboard', '#20301a', () => { let h = ''; for (let y = 0; y < 4; y++) for (let x = 0; x < 37; x++) if ((x + y) % 2) h += `M${1100 - x * 30 - 30} ${y * 30}h30v30h-30z`; return artSvg(`<path d="${h}" fill="#a8cf83" opacity=".3"/>`); }],
+  ['army', 'Back rank', '#2b1d14', () => `<div class="ca-army">${['wr', 'wn', 'wb', 'wq', 'wk', 'wb', 'wn', 'wr'].map(p => `<i class="pc-${p}"></i>`).join('')}</div>`],
+  ['knight', 'Knight', '#1e1730', () => '<i class="ca-kn pc-wn"></i>'],
+  ['night', 'Night sky', '#0d1330', () => { const r = artRnd(19); let h = ''; for (let i = 0; i < 150; i++) h += `<circle cx="${(r() * 1100).toFixed(0)}" cy="${(r() * 118).toFixed(0)}" r="${(.5 + r() * 1.2).toFixed(1)}" opacity="${(.35 + r() * .65).toFixed(2)}"/>`; return artSvg(`<defs><mask id="caM"><rect width="1100" height="120" fill="#fff"/><circle cx="1024" cy="40" r="27" fill="#000"/></mask><radialGradient id="caMg"><stop stop-color="#fdf3c4" stop-opacity=".3"/><stop offset="1" stop-color="#fdf3c4" stop-opacity="0"/></radialGradient></defs><g fill="#fff">${h}</g><circle cx="1040" cy="48" r="78" fill="url(#caMg)"/><circle cx="1040" cy="48" r="30" fill="#fdf3c4" mask="url(#caM)"/>`); }],
+  ['crown', 'Crown', '#2a1236', () => { const r = artRnd(5); return artSvg(`<defs><linearGradient id="caC" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff2b0"/><stop offset=".5" stop-color="#e8b931"/><stop offset="1" stop-color="#9a6a10"/></linearGradient><radialGradient id="caCg"><stop stop-color="#ffd76a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs><circle cx="1036" cy="60" r="110" fill="url(#caCg)"/><g fill="#ffe08a">${Array.from({ length: 60 }, () => `<path transform="translate(${(r() * 1090).toFixed(0)} ${(r() * 116).toFixed(0)}) scale(${(.3 + r() * .7).toFixed(2)})" d="M0-6L1.4-1.4 6 0 1.4 1.4 0 6-1.4 1.4-6 0-1.4-1.4z" opacity="${(.15 + r() * .4).toFixed(2)}"/>`).join('')}</g><g fill="url(#caC)"><path d="M1004 80l-9-44 24 18 17-31 17 31 24-18-9 44z"/><rect x="1003" y="84" width="66" height="10" rx="3"/><circle cx="1036" cy="19" r="5"/><circle cx="994" cy="33" r="4.4"/><circle cx="1078" cy="33" r="4.4"/></g><circle cx="1036" cy="68" r="5" fill="#d63c3c"/><circle cx="1018" cy="71" r="3.4" fill="#4c94f0"/><circle cx="1054" cy="71" r="3.4" fill="#4c94f0"/>`); }],
+  ['fire', 'On fire', '#210d08', () => { const r = artRnd(33), row = (h, f, o) => { let d = 'M0 120'; for (let x = 0; x < 1100; x += 44) { const t = h * (.55 + r() * .6); d += `C${x + 4} ${120 - t * .5} ${x + 20} ${120 - t * .55} ${x + 17 + r() * 8} ${(120 - t).toFixed(0)}C${x + 34} ${120 - t * .7} ${x + 42} ${120 - t * .4} ${x + 44} 112`; } return `<path d="${d}V120z" fill="${f}" opacity="${o}"/>`; }; let s = ''; for (let i = 0; i < 40; i++) s += `<circle cx="${(r() * 1100).toFixed(0)}" cy="${(8 + r() * 70).toFixed(0)}" r="${(.7 + r() * 1.5).toFixed(1)}" opacity="${(.3 + r() * .6).toFixed(2)}"/>`; return artSvg(`<defs><linearGradient id="caF" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff5a1f"/><stop offset="1" stop-color="#ffb02e"/></linearGradient></defs>${row(84, '#a3260f', .6)}${row(56, 'url(#caF)', .75)}${row(26, '#ffe08a', .8)}<g fill="#ffb35c">${s}</g>`); }],
+  ['moves', 'Score sheet', '#221d18', () => { const g = '1. e4 e5  2. Nf3 d6  3. d4 Bg4  4. dxe5 Bxf3  5. Qxf3 dxe5  6. Bc4 Nf6  7. Qb3 Qe7  8. Nc3 c6  9. Bg5 b5  10. Nxb5 cxb5  11. Bxb5+ Nbd7  12. O-O-O Rd8  13. Rxd7 Rxd7  14. Rd1 Qe6  15. Bxd7+ Nxd7  16. Qb8+ Nxb8  17. Rd8#'; const w = g.split(/ {2}/); return artSvg(`<g stroke="#e8d9b8" opacity=".14">${[24, 48, 72, 96].map(y => `<path d="M0 ${y}h1100"/>`).join('')}</g><g fill="#e8d9b8" opacity=".36" font-family="Georgia,serif" font-style="italic" font-size="16">${[0, 1, 2, 3, 4].map(k => `<text x="1094" y="${18 + k * 24}" text-anchor="end">${esc(w.slice(k * 4 % 17).concat(w).slice(0, 12).join('   '))}</text>`).join('')}</g>`); }]
+];
+const cardS = () => { const p = S.settings.pcard || {}; return { c: isHex(p.c) ? p.c : '#161514', o: pct(p.o, 100), a: CARD_ART.some(x => x[0] === p.a) ? p.a : 'none', s: pct(p.s, 100) }; };
+const cardArt = k => (CARD_ART.find(x => x[0] === k) || CARD_ART[0])[3]();
+const cardLook = p => { const c = hexRgb(p.c); return `data-ink="${inkFor(mixRgb(appBg(), c, p.o / 100))}" style="background:${rgba(c, p.o / 100)}"`; };
+function rankProgress() {
+  const st = S.settings, [lo, hi] = bandRange(st.band), next = BANDS[BANDS.indexOf(st.band) + 1], r = st.rating;
+  if (!next) return { pct: 100, txt: `${rankName(st.band)}, the top rank` };
+  if (r == null || r === '') return { pct: 0, txt: `Add your rating to see how close ${rankName(next)} is` };
+  return { pct: clamp((r - lo) / (hi - lo) * 100, 0, 100), txt: r >= hi ? `Ready for ${rankName(next)}` : `${hi - r} rating points to ${rankName(next)}` };
+}
+// live = on Home, where its parts can be tapped; otherwise a picture of it for Settings
+function pcardHTML(live) {
+  const st = S.settings, p = cardS(), g = rankProgress(), sub = `${rankName(st.band)} · <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span>`;
+  return `<div class="pwrap"><div class="profile pcard art-${p.a}" ${cardLook(p)}><div class="pc-art" aria-hidden="true" style="opacity:${p.s / 100}">${cardArt(p.a)}</div>
+    <div class="av-btn"${live ? ' id="homeAv"' : ''}>${avatarHTML(st.avatar)}</div>
+    <div class="grow"><div class="name-row">${live ? `<h1>${esc(st.name || 'Player')}</h1>${streakChip()}` : `<b class="pc-nm">${esc(st.name || 'Player')}</b>`}</div><div class="band">${sub}</div></div></div>
+    ${live ? `<button class="pc-rank" id="gradBar" title="${esc(g.txt)}" aria-label="${esc(g.txt)}. Tap to update your rating."><b style="width:${g.pct}%"></b></button>` : `<span class="pc-rank"><b style="width:${g.pct}%"></b></span>`}</div>`;
+}
+/* the controls both sheets share */
+const swatchHTML = (cur, first) => `<div class="field"><span>Colour</span><div class="sw-grid" role="radiogroup" aria-label="Colour">${first || ''}${SWATCH.map(([c, l]) => `<button type="button" role="radio" class="sw-c" data-sw="${c}" aria-label="${l}" title="${l}" style="--c:${c}"></button>`).join('')}<label class="sw-c sw-any" title="Any colour"><input type="color" id="swAny" value="${isHex(cur) ? cur : '#81b64c'}" aria-label="Pick any colour"></label></div></div>`;
+const rangeHTML = (id, l) => `<label class="field rg"><span>${l}<output id="${id}V"></output></span><input type="range" id="${id}" min="0" max="100" step="5"></label>`;
+function paintControls(s, cur, ranges) {
+  const known = SWATCH.some(x => x[0] === cur);
+  $$('[data-sw]', s).forEach(b => { const on = b.dataset.sw === (cur || ''); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  $('.sw-any', s).classList.toggle('on', !!cur && !known); if (cur) $('#swAny', s).value = cur;
+  for (const [id, v] of ranges) { $('#' + id, s).value = v; $('#' + id + 'V', s).textContent = v + '%'; }
+}
+function cardSheet() {
   const st = S.settings;
-  let est = '', named = false;
-  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); est = `${fmtSize(e.usage || 0)} used of about ${fmtSize(e.quota || 0)}`; } } catch (e) { /* ignore */ }
-  openSheet(`<h3>Profile and settings</h3>
-    <div class="set-av">${avatarHTML(st.avatar)}<div class="grow"><b>Profile picture</b><div class="mute small">A chess avatar or your own photo</div></div><button class="btn sm" id="setAv">Change</button></div>
-    <label class="field"><span>Your name</span><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>
-    <h3 class="set-h">chess.com account</h3>
-    <div id="setCcBox">${ccBoxHTML()}</div>
-    <h3 class="set-h">Customizations</h3>
-    <div class="set-av"><span class="lk-mini" aria-hidden="true">${K.miniBoardHTML('4k3/8/8/8/8/8/8/4K2N w - - 0 1')}</span><div class="grow small">${esc((S.settings.theme || 'dark') === 'auto' ? 'Matches your device' : (S.settings.theme === 'light' ? 'Light' : 'Dark') + ' theme')} · ${esc((BOARDS.find(b => b[0] === (S.settings.boardTheme || 'green')) || BOARDS[0])[1])} board · ${esc((PIECE_SETS.find(p => p[0] === (S.settings.pieces || 'cburnett')) || PIECE_SETS[0])[1])} pieces · sounds ${S.settings.sound === false ? 'off' : 'on'}</div><button class="btn sm" id="setLook">Change</button></div>
-    <h3 class="set-h">Puzzles</h3>
-    <button class="btn set-wide" id="setPzXl">${pxXlLabel()}</button>
-    <label class="check-row sw-row"><span class="grow">Auto-next puzzle after correct solve</span><input type="checkbox" role="switch" id="setPzAuto" ${st.pzAuto ? 'checked' : ''}></label>
-    <h3 class="set-h">Sync across devices</h3>
-    <div class="set-av"><span class="sync-ic">${icon('sync')}</span><div class="grow small" id="setSyncSt">${syncStatusHTML()}</div><button class="btn sm" id="setSync">${syncOn() ? 'Manage' : 'Set up'}</button></div>
-    <h3 class="set-h">Your data</h3>
-    <p class="mute small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'}${est ? ' ' + esc(est) + '.' : ''}</p>
-    <div class="acts">
-      <button class="btn ghost" id="setPgn">${icon('copy')} Copy games (PGN)</button>
-      <button class="btn ghost" id="setExport">${icon('save')} Download backup</button>
-      <button class="btn ghost" id="setImport">${icon('upload')} Restore backup</button>
-    </div>
-    <p class="mute small" style="margin-top:12px">Backups hold your shelf, progress, games and activity. Book files stay on this device; re-attach them after restoring elsewhere.</p>
-    <p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Book list grouped by rank (chess.com rapid rating) as you provided it.</p>`, s => {
-    $('#setName', s).oninput = e => { st.name = e.target.value.trim() || 'Player'; named = true; saveSettings(); };
-    bindCcBox($('#setCcBox', s));
-    $('#setLook', s).onclick = () => { closeSheet(); lookSheet(true); };
-    $('#setSync', s).onclick = () => { closeSheet(); syncSheet(); };
-    $('#setPzXl', s).onclick = e => pxXlToggle(e.currentTarget);
-    $('#setPzAuto', s).onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
-    $('#setAv', s).onclick = () => { closeSheet(); avatarSheet(true); };
-    $('#setPgn', s).onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
-    $('#setExport', s).onclick = exportBackup;
-    $('#setImport', s).onclick = () => $('#fileBackup').click();
-  }, () => { if (named) rerender(); });
+  openSheet(`<h3>Profile card</h3><div class="cz-prev" id="czPrev"></div>
+    <div class="field"><span>Design</span><div class="ca-grid" role="radiogroup" aria-label="Design">${CARD_ART.map(([k, l, c]) => `<button type="button" role="radio" class="ca-opt" data-ca="${k}"><span class="ca-th" style="background:${c}">${cardArt(k)}</span>${l}</button>`).join('')}</div></div>
+    ${swatchHTML(cardS().c)}${rangeHTML('czO', 'Background opacity')}${rangeHTML('czS', 'Design strength')}
+    <div class="acts"><button class="btn ghost" id="czReset">Reset</button><button class="btn primary" id="czDone">Done</button></div>`, s => {
+    const draw = () => { const p = cardS(); $('#czPrev', s).innerHTML = pcardHTML(false); paintControls(s, p.c, [['czO', p.o], ['czS', p.s]]); $('#czS', s).disabled = p.a === 'none'; $$('[data-ca]', s).forEach(b => { const on = b.dataset.ca === p.a; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
+    const set = o => { st.pcard = Object.assign(cardS(), o); saveSettings(); draw(); };
+    $$('[data-ca]', s).forEach(b => b.onclick = () => set({ a: b.dataset.ca, c: CARD_ART.find(x => x[0] === b.dataset.ca)[2] }));
+    $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw }));
+    $('#swAny', s).oninput = e => set({ c: e.target.value });
+    $('#czO', s).oninput = e => set({ o: +e.target.value }); $('#czS', s).oninput = e => set({ s: +e.target.value });
+    $('#czReset', s).onclick = () => { st.pcard = null; saveSettings(); draw(); };
+    $('#czDone', s).onclick = closeSheet;
+    draw();
+  }, () => rerender());
+}
+function tileSheet() {
+  const st = S.settings;
+  openSheet(`<h3>Tiles</h3><p class="mute small">Changes every tile in the app. The page behind them stays the same.</p>
+    <div class="cz-prev"><div class="stats"><div class="stat"><b>12</b><span>Books</span></div><div class="stat"><b>4</b><span>Completed</span></div><div class="stat"><b>9h</b><span>Studied</span></div></div><div class="px-row"><span class="fa-ic" style="background:#f2a541">${icon('clock')}</span><span class="grow"><b>Puzzle Rush</b><small>3 or 5 minutes, 3 strikes</small></span></div></div>
+    ${swatchHTML((st.tiles || {}).c, '<button type="button" role="radio" class="sw-c sw-th" data-sw="" aria-label="Theme colour" title="Theme colour"></button>')}${rangeHTML('tzD', 'Darkness')}${rangeHTML('tzO', 'Opacity')}
+    <div class="acts"><button class="btn ghost" id="tzReset">Reset</button><button class="btn primary" id="tzDone">Done</button></div>`, s => {
+    const draw = () => { const t = st.tiles || {}; applyTiles(); paintControls(s, t.c || '', [['tzD', pct(t.d, t.c ? 0 : TILE_D())], ['tzO', pct(t.o, 100)]]); };
+    const set = o => { st.tiles = Object.assign({}, st.tiles, o); saveSettings(); draw(); };
+    $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw || null, d: null }));
+    $('#swAny', s).oninput = e => set({ c: e.target.value, d: null });
+    $('#tzD', s).oninput = e => set({ d: +e.target.value }); $('#tzO', s).oninput = e => set({ o: +e.target.value });
+    $('#tzReset', s).onclick = () => { st.tiles = null; saveSettings(); draw(); };
+    $('#tzDone', s).onclick = closeSheet;
+    draw();
+  }, () => rerender());
+}
+/* ---------------- MORE: add things, and every setting ---------------- */
+function openSettings() { if (S.route === 'more') rerender(); else location.hash = '#more'; }
+function renderMore() {
+  if (document.activeElement && document.activeElement.id === 'setName') return; // never redraw under your typing
+  const st = S.settings, v = $('#view');
+  const row = (id, ic, c, l, sub, o = {}) => `<button class="mo-r" id="${id}">${o.lead || `<span class="fa-ic" style="background:${c}">${icon(ic)}</span>`}<span class="grow"><b>${l}</b><small${o.subId ? ` id="${o.subId}"` : ''}>${sub}</small></span>${o.end || icon('fwd')}</button>`;
+  const group = (t, h) => `<section class="mo-g"><h2>${t}</h2><div class="card mo-c">${h}</div></section>`;
+  const look = `${(st.theme || 'dark') === 'auto' ? 'Matches your device' : (st.theme === 'light' ? 'Light' : 'Dark') + ' theme'} · ${(BOARDS.find(b => b[0] === (st.boardTheme || 'green')) || BOARDS[0])[1]} board · ${(PIECE_SETS.find(p => p[0] === (st.pieces || 'cburnett')) || PIECE_SETS[0])[1]} pieces · sounds ${st.sound === false ? 'off' : 'on'}`;
+  const p = cardS();
+  v.innerHTML = `<h1>More</h1><p class="sub">Add to your library and set up the app.</p><div class="mo">
+    ${group('Add', row('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + row('moImport', 'upload', '#f2a541', 'Import a game', 'chess.com, PGN file or paste') + row('moNote', 'note', '#7fb8f0', 'Quick note', 'Jot down an idea'))}
+    ${group('Profile', `<label class="mo-r mo-in"><span class="fa-ic" style="background:#9a958d">${icon('note')}</span><b>Name</b><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>`
+      + row('setAv', '', '', 'Profile picture', 'A chess avatar or your own photo', { lead: avatarHTML(st.avatar) })
+      + row('setCard', '', '', 'Profile card', `${esc(CARD_ART.find(x => x[0] === p.a)[1])} design · colour and opacity`, { lead: `<span class="mo-card" style="background:${rgba(hexRgb(p.c), p.o / 100)}" aria-hidden="true">${p.a === 'none' ? '' : cardArt(p.a)}</span>` })
+      + `<div class="mo-cc"><small class="mute">chess.com account</small><div id="setCcBox">${ccBoxHTML()}</div></div>`)}
+    ${group('Appearance', row('setLook', '', '', 'Theme, board, pieces and sounds', esc(look), { lead: `<span class="lk-mini" aria-hidden="true">${K.miniBoardHTML('4k3/8/8/8/8/8/8/4K2N w - - 0 1')}</span>` })
+      + row('setTiles', '', '', 'Tiles', 'Colour, darkness and opacity', { lead: '<span class="mo-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' }))}
+    ${group('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
+      <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
+    ${group('Sync and backup', row('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync across devices' : 'Set up sync', syncStatusHTML(), { subId: 'setSyncSt' }) + row('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + row('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + row('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
+    ${group('About', `<p class="small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'} <span id="moEst"></span></p>
+      <details><summary>Credits</summary><p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Book list grouped by rank (chess.com rapid rating) as you provided it.</p></details>`)}</div>`;
+  $('#moBook').onclick = () => $('#fileBooks').click();
+  $('#moImport').onclick = importSheet;
+  $('#moNote').onclick = () => quickNoteSheet();
+  $('#setName').oninput = e => { st.name = e.target.value.trim() || 'Player'; saveSettings(); };
+  $('#setAv').onclick = () => avatarSheet(true);
+  $('#setCard').onclick = cardSheet;
+  bindCcBox($('#setCcBox'));
+  $('#setLook').onclick = () => lookSheet(true);
+  $('#setTiles').onclick = tileSheet;
+  $('#setPzAuto').onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
+  $('#setPzXl').onclick = e => pxXlToggle(e.currentTarget);
+  $('#setSync').onclick = syncSheet;
+  $('#setExport').onclick = exportBackup;
+  $('#setImport').onclick = () => $('#fileBackup').click();
+  $('#setPgn').onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const x = $('#moEst'); if (x) x.textContent = `${fmtSize(e.usage || 0)} used of about ${fmtSize(e.quota || 0)}.`; }, () => { /* not told */ });
 }
 // your username with the capitals chess.com shows, once a game of yours is here
 function ccShown() {
@@ -649,7 +753,7 @@ function renderShelf() {
   const so = shelfSort(), gold = shelfView() === 'gold', done = S.books.filter(b => b.done).length, left = S.books.length - done;
   const list = sortBooks(S.books.filter(b => !!b.done === gold), so, gold);
   const v = $('#view'), nb = n => `${n} book${n === 1 ? '' : 's'}`;
-  const sub = !S.books.length ? 'Tap the green + to add your chess books.' : so === 'custom' && list.length > 1 ? 'Hold a book, then drag it where you want it.'
+  const sub = !S.books.length ? 'Add your first chess book to get started.' : so === 'custom' && list.length > 1 ? 'Hold a book, then drag it where you want it.'
     : gold ? 'Every book you have finished, in one place.' : `${nb(left)} · tap one to read it or set your bookmark.`;
   v.innerHTML = `${shelfSwitch('shelf')}<h1>My bookshelf</h1><p class="sub">${sub}</p>
     <button class="shelf-search" id="bookSearch">${icon('search')}<span>Search inside your books</span></button>
@@ -702,6 +806,7 @@ function goldCaseHTML(list, bc) {
   }
   return `<div class="rc-head">${RC_CREST}<div class="rc-plaque"><b>Completed</b><small>${list.length ? `${list.length} completed` : 'Completed books'}</small></div></div>${rows}<span class="rc-sheen" aria-hidden="true"></span>`;
 }
+const ADD_BOOK = `<button class="book bk-add" id="bkAdd" aria-label="Import a book"><span class="face spine"></span><span class="face pages"></span><span class="face top"></span><span class="face front">${icon('plus')}<b>Import</b></span></button>`;
 function layoutShelf(list) {
   if (list) shelfList = list;
   const bc = $('#bookcase'); if (!bc) return;
@@ -713,8 +818,9 @@ function layoutShelf(list) {
   } else {
     const per = shelfPer(bc);
     let h = '';
-    for (let i = 0; i < shelfList.length; i += per) h += `<div class="shelf"><div class="shelf-books">${shelfList.slice(i, i + per).map(b => book3d(b)).join('')}</div><div class="plank"></div></div>`;
-    bc.innerHTML = h;
+    const items = shelfList.map(b => book3d(b)).concat(ADD_BOOK); // the see-through book at the end adds a new one
+    for (let i = 0; i < items.length; i += per) h += `<div class="shelf"><div class="shelf-books">${items.slice(i, i + per).join('')}</div><div class="plank"></div></div>`;
+    bc.innerHTML = h; $('#bkAdd').onclick = () => $('#fileBooks').click();
   }
   $$('[data-book]', bc).forEach(b => b.onclick = () => openBookSheet(b.dataset.book));
 }
@@ -2080,18 +2186,6 @@ const rankCC = band => { const [lo, hi] = rankRange(band); return hi === Infinit
 const rankFull = band => `${rankName(band)} · ${rankCC(band)}`;
 const bandRange = rankRange;
 const bandOfRating = r => BANDS.find(b => { const [lo, hi] = rankRange(b); return r >= lo && r < hi; }) || (r < 0 ? BANDS[0] : BANDS[BANDS.length - 1]);
-const CAP = '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>';
-function gradHTML() {
-  const st = S.settings, [lo, hi] = bandRange(st.band), i = BANDS.indexOf(st.band), next = BANDS[i + 1];
-  const r = st.rating;
-  let pct = 0, left = '', right = '';
-  if (!next) { pct = 100; left = `${rankName(st.band)} · top rank`; right = r ? `Rating ${r}` : 'Add rating'; }
-  else if (r == null || r === '') { left = `${rankName(st.band)} → ${rankName(next)}`; right = 'Add your rating'; }
-  else { pct = clamp((r - lo) / (hi - lo) * 100, 0, 100); left = `${rankName(st.band)} → ${rankName(next)}`; right = r >= hi ? 'Ready to rank up!' : `${r} · ${hi - r} to go`; }
-  return `<button class="grad" id="gradBar" aria-label="Rank progress: ${left.replace(/<[^>]*>/g, '')}. ${right}. Tap to update your rating.">
-    <span class="grad-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${CAP}</svg><span class="grow">${left}</span><span class="grad-r">${right}</span></span>
-    <span class="grad-track"><b style="width:${pct}%"></b></span></button>`;
-}
 function ratingSheet() {
   const st = S.settings;
   openSheet(`<h3>Your chess.com rating</h3><p class="mute small">Enter your current rating. Your rank and training plan follow it, and you rank up when you reach the next rank's chess.com rapid range.</p>
@@ -2391,6 +2485,7 @@ function applyLook() {
     if (ok) { if ((S.settings.pieces || 'cburnett') === set) root.dataset.pieces = set; }
     else if ((S.settings.pieces || 'cburnett') === set) { delete root.dataset.pieces; toast("That piece style isn't available here, so the classic pieces are shown"); }
   });
+  applyTiles();
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = th === 'light' ? '#ffffff' : '#262421';
 }
 if (mqLight) { try { mqLight.addEventListener('change', () => { if (S.settings.theme === 'auto') applyLook(); }); } catch (e) { /* old browsers */ } }
@@ -2687,144 +2782,144 @@ window.ChessSound = {
   }
 };
 
-/* ---------------- guess the move ---------------- */
-const GM = { on: false };
+/* ---------------- guess the move: the best moves the game missed ---------------- */
+const GM = { on: false, prep: null };
+const GM_MAX = 10;
+// how much a tried move gives away (in winning chances) compared with the best one; null when Stockfish can't say
+async function tryLoss(fen, ev, m) {
+  try {
+    const E = EV(); if (!E || !(await E.start())) return null;
+    const w = fen.split(' ')[1] === 'w', c = new Chess(fen); c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
+    const r = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 14, multipv: 1 });
+    if (r.cancelled || !r.lines[0]) return null;
+    const pov = x => w ? x : 100 - x; return pov(E.winPct(ev)) - pov(E.winPct(r.lines[0]));
+  } catch (e) { return null; }
+}
+const isBest = (uci, best) => uci === best || (uci === best.slice(0, 4) && (!best[4] || best[4] === 'q'));
+// the critical moments: mistakes and blunders, or the inaccuracies of a clean game; the ten biggest, in game order
+function gmMoments(rv, main, side) {
+  const all = rv.marks.map((m, i) => ({ m, i, turn: rv.fens[i].split(' ')[1] })).filter(x => x.m && x.m.cls !== 'best' && x.m.best && x.m.bestSan && (side === 'both' || x.turn === side));
+  let l = all.filter(x => x.m.loss >= 10); if (!l.length) l = all.filter(x => x.m.loss >= 5);
+  return l.sort((a, b) => b.m.loss - a.m.loss).slice(0, GM_MAX).sort((a, b) => a.i - b.i).map(({ m, i, turn }) => ({ ply: i, turn, fen: rv.fens[i], best: m.best, bestSan: m.bestSan, cls: m.cls, ev: rv.evals[i], played: main[i] }));
+}
 function guessSheet() {
   const bd = BV.board; if (!bd) return;
   if (bd.main.length < 2) { toast('Load a game with some moves first'); return; }
-  const h = (BV.game && BV.game.headers) || {};
-  const me = (S.settings.name || '').toLowerCase(), cc = (S.settings.ccUser || '').toLowerCase();
-  const isMe = n => n && n !== '?' && (n.toLowerCase() === me || (cc && n.toLowerCase() === cc));
-  const def = isMe(h.Black) && !isMe(h.White) ? 'b' : h.Result === '0-1' ? 'b' : 'w';
-  const ply = bd.exploring() ? bd.branch : bd.ply;
+  if (AN.running) { toast('Stockfish is still reviewing this game'); return; }
+  const h = (BV.game && BV.game.headers) || {}, rv = AN.review;
+  const def = (BV.game && mySide(BV.game)) || 'both', best = gmBest(BV.game);
   openSheet(`<h3>Guess the move</h3>
-    <p class="mute small">Play through the game as one side. At each move, find what was actually played before it's revealed. Stockfish scores moves that differ, so a strong alternative still earns points.</p>
-    <div class="field"><span>You play</span><div class="seg" role="radiogroup" aria-label="Side">${[['w', h.White && h.White !== '?' ? 'White · ' + h.White : 'White'], ['b', h.Black && h.Black !== '?' ? 'Black · ' + h.Black : 'Black'], ['both', 'Both sides']].map(([k, l]) => `<button type="button" role="radio" data-side="${k}" aria-checked="${k === def}" class="${k === def ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>
-    ${ply > 0 && ply < bd.main.length ? `<label class="check-row"><input type="checkbox" id="gmHere" checked> Start from the current move (${esc(K.sanText(bd.startFen, bd.main, ply - 1, 1) || '')})</label>` : ''}
-    ${BV.game && BV.game.guess ? `<p class="small">Your best on this game: <b>${BV.game.guess.best}%</b></p>` : ''}
+    <p class="mute small">Stockfish finds the critical moments where a better move was missed. Your job is to find the best move.${rv ? '' : ' It checks the game first, which takes a little while.'}</p>
+    <div class="field"><span>Missed chances of</span><div class="seg" role="radiogroup" aria-label="Side">${[['w', h.White && h.White !== '?' ? h.White : 'White'], ['b', h.Black && h.Black !== '?' ? h.Black : 'Black'], ['both', 'Both']].map(([k, l]) => `<button type="button" role="radio" data-side="${k}" class="${k === def ? 'on' : ''}" aria-checked="${k === def}">${esc(l)}${rv ? ` (${gmMoments(rv, bd.main, k).length})` : ''}</button>`).join('')}</div></div>
+    ${best != null ? `<p class="small">Your best on this game: <b>${best}%</b></p>` : ''}
     <div class="acts"><button class="btn ghost" id="gmCancel">Cancel</button><button class="btn primary" id="gmGo">${icon('target')} Start</button></div>`, s => {
     let side = def;
     $$('[data-side]', s).forEach(b => b.onclick = () => { side = b.dataset.side; $$('[data-side]', s).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); }); });
     $('#gmCancel', s).onclick = closeSheet;
-    $('#gmGo', s).onclick = () => { const here = $('#gmHere', s); closeSheet(); startGuess(side, here && here.checked ? ply : 0); };
+    $('#gmGo', s).onclick = () => { closeSheet(); startGuess(side); };
   });
 }
-function startGuess(side, from) {
-  const bd = BV.board; if (!bd) return;
+const gmBest = g => g && g.guess && g.guess.v === 2 ? g.guess.best : null; // scores from before v50 counted another game
+async function startGuess(side) {
+  const bd = BV.board; if (!bd || AN.running) return;
+  bd.backToMain(); boardInView();
+  if (!AN.review) {
+    GM.prep = bd; drawGMPrep();
+    await runReview(S.settings.revDepth || 14, true);
+    if (GM.prep === bd) GM.prep = null;
+    if (BV.board !== bd) return;
+    if (!AN.review) { $('#bvEng').dataset.mode = ''; anPos(bd); return; }
+  }
+  const list = gmMoments(AN.review, bd.main, side);
+  if (!list.length) { toast(side === 'both' ? 'No missed chances in this game' : `No missed chances for ${side === 'w' ? 'White' : 'Black'} here. Well played!`); anPos(bd); return; }
   stopAnalysis(); AN.cancel = false;
-  bd.backToMain();
-  Object.assign(GM, { on: true, side, from, results: [], busy: false, hint: false, fb: null, done: false, marks: bd.marks, t: 0 });
-  bd.marks = null; bd.opts.noAnn = true; bd.maxPly = from; bd.intercept = m => guessMove(m);
-  bd.setArrows([]); bd.go(from);
-  gmNext();
+  Object.assign(GM, { on: true, side, list, i: 0, res: [], over: false, back: bd.ply, marks: bd.marks });
+  bd.marks = null; bd.opts.noAnn = true;
+  if (side !== 'both' && (side === 'b') !== !!bd.flipped) bd.flip();
+  gmGo(0);
 }
-const gmTurnIsMine = (bd, p) => GM.side === 'both' || bd.fens[p].split(' ')[1] === GM.side;
-function gmReveal(p) { const bd = BV.board; if (!bd) return; bd.maxPly = p + 1; bd.go(p + 1, true); }
-function gmNext() {
-  const bd = BV.board; if (!bd || !GM.on) return;
-  clearTimeout(GM.t);
-  const p = bd.maxPly;
-  if (p >= bd.main.length) { finishGuess(); return; }
-  GM.hint = false;
-  if (!gmTurnIsMine(bd, p)) { drawGM(); GM.t = setTimeout(() => { if (GM.on && BV.board === bd && bd.maxPly === p) { gmReveal(p); gmNext(); } }, 650); return; }
-  if (bd.ply !== p) bd.go(p);
+function gmGo(k) {
+  const bd = BV.board, q = GM.list[k]; if (!bd || !q) return;
+  Object.assign(GM, { i: k, tries: 0, hint: false, busy: false, done: false, fb: null });
+  bd.intercept = null; bd.backToMain(); bd.maxPly = q.ply; bd.go(q.ply); bd.setArrows([]);
+  bd.intercept = guessMove;
   drawGM();
 }
+const gmPlayed = q => `The game went ${q.played}, ${q.cls === 'inaccuracy' ? 'an' : 'a'} ${q.cls}.`;
 async function guessMove(m) {
-  const bd = BV.board; if (!bd || !GM.on || GM.done) return;
-  const p = bd.maxPly;
-  if (bd.ply !== p) { toast('Go to the latest move to make your guess'); bd.go(p); return; }
-  if (GM.busy || !gmTurnIsMine(bd, p)) return;
-  const game = bd.main[p], fenBefore = bd.fens[p], n = K.sanText(bd.startFen, bd.main, p, 1);
-  const res = { ply: p, san: m.san, game, hint: GM.hint };
-  if (m.san === game) {
-    res.score = GM.hint ? 50 : 100; res.cls = 'best';
-    GM.fb = { cls: 'best', text: `Correct! ${n} is the move that was played.` };
+  const bd = BV.board, q = GM.list && GM.list[GM.i]; if (!bd || !GM.on || GM.busy || GM.done || GM.over) return;
+  if (bd.ply !== q.ply) { bd.go(q.ply); toast('Back at the moment to solve'); return; }
+  GM.tries++;
+  const uci = m.from + m.to + (m.promotion && m.promotion !== 'q' ? m.promotion : '');
+  let good = isBest(uci, q.best), alt = false, loss = null;
+  if (!good) {
+    GM.busy = true; GM.fb = { cls: 'wait', text: `${m.san}? Checking it with Stockfish…` };
+    bd.setArrows([{ from: m.from, to: m.to, color: '#e06c5a', opacity: .8 }]); drawGM();
+    loss = await tryLoss(q.fen, q.ev, m);
+    if (!GM.on || BV.board !== bd || GM.list[GM.i] !== q) return;
+    GM.busy = false; bd.setArrows([]);
+    if (loss != null && loss < 3) good = alt = true;
+  }
+  if (good) {
+    gmDone(uci, GM.tries === 1 && !GM.hint ? 100 : 50);
+    if (alt) bd.setArrows([{ from: q.best.slice(0, 2), to: q.best.slice(2, 4), color: '#81b64c', opacity: .55, w: .12 }]);
+    GM.fb = { cls: 'best', text: `${alt ? `${m.san} is just as good as Stockfish's ${q.bestSan}.` : `Correct! ${q.bestSan} is the best move.`} ${gmPlayed(q)}` };
     Sound.play('correct');
   } else {
-    GM.busy = true;
-    GM.fb = { cls: 'wait', text: `You played ${m.san}. Checking it with Stockfish…` };
-    bd.setArrows([{ from: m.from, to: m.to, color: '#e06c5a', opacity: .85 }]);
-    drawGM();
-    let diff = null;
-    try {
-      const E = EV(), d = E && E.state.slow ? 9 : 13;
-      if (E) {
-        const c = new Chess(fenBefore); c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
-        const ru = await E.analyse(c.fen(), { depth: d, multipv: 1 });
-        const rg = await E.analyse(bd.fens[p + 1], { depth: d, multipv: 1 });
-        if (!ru.cancelled && !rg.cancelled) {
-          const pov = x => fenBefore.split(' ')[1] === 'w' ? x : 100 - x;
-          diff = pov(E.winPct(rg.lines[0])) - pov(E.winPct(ru.lines[0]));
-        }
-      }
-    } catch (e) { diff = null; }
-    if (!GM.on || BV.board !== bd) return;
-    GM.busy = false;
-    let sc = diff == null ? 0 : diff <= 1.5 ? 100 : Math.max(0, Math.round(100 - diff * 4));
-    if (GM.hint) sc = Math.round(sc / 2);
-    res.score = sc; res.diff = diff;
-    res.cls = diff == null ? 'miss' : sc >= 90 ? 'excellent' : sc >= 60 ? 'good' : sc >= 30 ? 'inaccuracy' : 'blunder';
-    const verdict = diff == null ? "Stockfish isn't available, so only exact matches score." : sc >= 90 ? 'Just as good as the game move!' : sc >= 60 ? 'A good alternative.' : sc >= 30 ? 'Playable, but weaker.' : 'That one loses ground.';
-    GM.fb = { cls: res.cls, text: `You played ${m.san}. ${verdict} The game went ${n}.`, pts: sc };
-    Sound.play(sc >= 60 ? 'correct' : 'wrong');
+    GM.fb = { cls: 'blunder', text: m.san === q.played ? `${m.san} is what was played, and there is something better. Try again.` : loss == null ? `${m.san} isn't the best move. Try again.` : `${m.san} gives away ground. Try again.` };
+    Sound.play('wrong');
   }
-  GM.results.push(res);
-  const userMove = m.san !== game ? { from: m.from, to: m.to } : null;
-  gmReveal(p);
-  if (userMove) bd.setArrows([{ from: userMove.from, to: userMove.to, color: '#e06c5a', opacity: .45, w: .12 }]);
-  gmNext();
-}
-function gmHint() {
-  const bd = BV.board; if (!bd || !GM.on || GM.busy) return;
-  const p = bd.maxPly, c = new Chess(bd.fens[p]), mv = (c.move(bd.main[p]) || c.move(bd.main[p], { sloppy: true })); if (!mv) return;
-  GM.hint = true; bd.sel = mv.from; bd.render();
-  GM.fb = { cls: 'wait', text: `Hint: move the piece on ${mv.from}. A correct guess now earns half points.` };
   drawGM();
+}
+function gmDone(uci, score) { const bd = BV.board; GM.done = true; GM.res.push(score); bd.intercept = null; bd.playUci(uci); }
+function gmHint() {
+  const bd = BV.board, q = GM.list[GM.i]; if (!bd || !GM.on || GM.busy || GM.done) return;
+  if (bd.ply !== q.ply) bd.go(q.ply);
+  GM.hint = true; bd.sel = q.best.slice(0, 2); bd.render();
+  GM.fb = { cls: 'wait', text: `Hint: move the piece on ${q.best.slice(0, 2)}.` }; drawGM();
 }
 function gmShow() {
-  const bd = BV.board; if (!bd || !GM.on || GM.busy) return;
-  const p = bd.maxPly;
-  GM.results.push({ ply: p, san: '', game: bd.main[p], score: 0, cls: 'miss', shown: true });
-  GM.fb = { cls: 'miss', text: `The game move was ${K.sanText(bd.startFen, bd.main, p, 1)}.` };
-  gmReveal(p); gmNext();
+  const q = GM.list[GM.i]; if (!BV.board || !GM.on || GM.busy || GM.done) return;
+  if (BV.board.ply !== q.ply) BV.board.go(q.ply);
+  gmDone(q.best, 0); GM.fb = { cls: 'miss', text: `The best move was ${q.bestSan}. ${gmPlayed(q)}` }; drawGM();
 }
-const gmPct = () => GM.results.length ? Math.round(GM.results.reduce((a, r) => a + r.score, 0) / GM.results.length) : 0;
 function finishGuess() {
-  const bd = BV.board; GM.done = true; clearTimeout(GM.t);
-  const pct = gmPct(), got = GM.results.filter(r => r.san && r.san === r.game).length;
-  const g = BV.game;
-  if (g && GM.results.length) { const prev = g.guess || {}; g.guess = { best: Math.max(prev.best || 0, pct), last: pct, side: GM.side, at: Date.now() }; saveGame(g); }
-  GM.fb = { cls: 'done', text: `Finished! You scored ${pct}% and found ${got} of ${GM.results.length} moves exactly.` };
-  Sound.play('end');
-  drawGM();
-  if (bd) bd.setArrows([]);
+  const bd = BV.board, n = GM.res.length, got = GM.res.filter(x => x).length, score = Math.round(GM.res.reduce((a, b) => a + b, 0) / n), g = BV.game;
+  GM.over = true; bd.intercept = null; bd.backToMain(); bd.setArrows([]);
+  if (g) { g.guess = { v: 2, best: Math.max(gmBest(g) || 0, score), last: score, side: GM.side, at: Date.now() }; saveGame(g); }
+  const first = GM.res.filter(x => x === 100).length;
+  GM.fb = { cls: 'done', text: `You found ${got} of ${n} best move${n > 1 ? 's' : ''}, ${first} at the first try. Score: ${score}%.` };
+  Sound.play('end'); drawGM();
 }
 function exitGuess() {
-  const bd = BV.board; clearTimeout(GM.t);
-  const marks = GM.marks;
-  Object.assign(GM, { on: false, done: false, busy: false });
-  if (bd) { bd.intercept = null; bd.maxPly = Infinity; bd.opts.noAnn = false; bd.marks = marks || null; bd.setArrows([]); bd.render(); renderBVSide(); anPos(bd); }
+  const bd = BV.board, { marks, back } = GM;
+  Object.assign(GM, { on: false, over: false, done: false, busy: false, list: null });
+  if (bd) { bd.intercept = null; bd.backToMain(); bd.maxPly = Infinity; bd.opts.noAnn = false; bd.marks = marks || null; bd.setArrows([]); bd.go(Math.min(back || 0, bd.main.length)); bd.render(); renderBVSide(); anPos(bd); }
+}
+function drawGMPrep() {
+  const el = $('#bvEng'); if (!el) return;
+  if (el.dataset.mode !== 'prep') {
+    el.dataset.mode = 'prep';
+    el.innerHTML = `<div class="gm"><div class="gm-top"><span class="gm-ic">${icon('target')}</span><b class="grow">Finding the critical moments…</b><button class="btn sm ghost" id="gmStop">Cancel</button></div><div class="rv-bar"><div id="gmProg" style="width:0"></div></div></div>`;
+    $('#gmStop', el).onclick = () => { AN.cancel = true; EV().stop(); };
+  }
+  $('#gmProg', el).style.width = (AN.prog * 100).toFixed(1) + '%';
 }
 function drawGM() {
   const el = $('#bvEng'), bd = BV.board; if (!el || !bd || !GM.on) return;
   el.dataset.mode = 'gm';
-  const p = bd.maxPly, n = GM.results.length, pct = gmPct();
-  const mine = !GM.done && p < bd.main.length && gmTurnIsMine(bd, p);
-  const label = p < bd.main.length ? K.moveLabel(bd.startFen, p) : null;
-  const who = label ? (label.black ? 'Black' : 'White') : '';
-  const fb = GM.fb;
+  const q = GM.list[GM.i], n = GM.list.length, fb = GM.fb, lab = K.moveLabel(bd.startFen, q.ply), who = q.turn === 'w' ? 'White' : 'Black', last = GM.i === n - 1;
   el.innerHTML = `<div class="gm">
-    <div class="gm-top"><span class="gm-ic">${icon('target')}</span><b class="grow">${n ? 'Score' : 'Guess the move'}</b><span class="gm-score" aria-label="Score">${n ? pct + '%' : '–'}<small>${n ? ` · ${n} move${n > 1 ? 's' : ''}` : ''}</small></span><button class="btn sm ghost" id="gmExit">${GM.done ? 'Done' : 'Stop'}</button></div>
-    <div class="gm-fb gm-${fb ? fb.cls : 'idle'}">${fb && fb.pts != null ? `<b class="gm-pts">+${fb.pts}</b>` : ''}${esc(fb ? fb.text : 'Play the move you think was played in the game.')}</div>
-    <div class="gm-prompt${mine ? '' : ' mute'}">${GM.done ? 'Want another go?' : mine ? (GM.busy ? 'Thinking…' : `Your move: what did <b>${who}</b> play on move ${label.n}?`) : `${who} replies…`}</div>
-    <div class="gm-acts">${GM.done ? `<button class="btn sm primary" id="gmAgain">${icon('target')} Try again</button>`
-      : `<button class="btn sm" id="gmHint" ${!mine || GM.busy || GM.hint ? 'disabled' : ''}>Hint</button><button class="btn sm ghost" id="gmShow" ${!mine || GM.busy ? 'disabled' : ''}>Show the move</button>`}</div>
-  </div>`;
-  $('#gmExit', el).onclick = exitGuess;
-  const a = $('#gmAgain', el); if (a) a.onclick = () => { const s = GM.side, f = GM.from; exitGuess(); startGuess(s, f); };
-  const hb = $('#gmHint', el); if (hb) hb.onclick = gmHint;
-  const sb = $('#gmShow', el); if (sb) sb.onclick = gmShow;
+    <div class="gm-top"><span class="gm-ic">${icon('target')}</span><b class="grow">Find the best move</b><span class="gm-score">${GM.i + 1}<small> of ${n}</small></span><button class="btn sm ghost" id="gmExit">${GM.over ? 'Done' : 'Stop'}</button></div>
+    <div class="gm-fb gm-${fb ? fb.cls : 'idle'}">${esc(fb ? fb.text : `Critical moment: ${who} missed the best move here. What would you play?`)}</div>
+    <div class="gm-prompt">${GM.over ? 'Want another go?' : GM.busy ? 'Thinking…' : `Move ${lab.n} · <b>${who}</b>${GM.done ? '' : ' to play'}`}</div>
+    <div class="gm-acts">${GM.over ? `<button class="btn sm primary" id="gmAgain">${icon('target')} Try again</button>`
+      : GM.done ? `<button class="btn sm primary" id="gmNext">${last ? 'See your score' : 'Next moment'}</button>`
+      : `<button class="btn sm" id="gmHint" ${GM.busy || GM.hint ? 'disabled' : ''}>Hint</button><button class="btn sm ghost" id="gmShow" ${GM.busy ? 'disabled' : ''}>Show the move</button>`}</div></div>`;
+  const on = (id, f) => { const b = $('#' + id, el); if (b) b.onclick = f; };
+  on('gmExit', exitGuess); on('gmHint', gmHint); on('gmShow', gmShow);
+  on('gmNext', () => last ? finishGuess() : gmGo(GM.i + 1));
+  on('gmAgain', () => { const s = GM.side; exitGuess(); startGuess(s); });
 }
 
 /* ---------------- Stockfish: live analysis + game review ---------------- */
@@ -2842,6 +2937,7 @@ const EV = () => window.Engine;
 function anPos(bd) {
   if (bd !== BV.board) return;
   clearTimeout(AN.t);
+  if (GM.prep === bd) return;
   if (GM.on) { drawGM(); return; }
   if (PZ.on) { drawPZ(); return; }
   drawEval(bd);
@@ -2869,6 +2965,7 @@ function pvText(fen, pv, n) {
 }
 function drawEval(bd) {
   const el = $('#bvEng'); if (!el || bd !== BV.board) return;
+  if (GM.prep === bd) { drawGMPrep(); return; }
   if (GM.on) { drawGM(); return; }
   if (PZ.on) { drawPZ(); return; }
   const E = EV();
@@ -2963,7 +3060,7 @@ function applyReview(rv) {
   AN.review = Object.assign({}, rv, cl, { fens });
   bd.setMarks(cl.marks);
 }
-async function runReview(depth) {
+async function runReview(depth, quiet) {
   const bd = BV.board; if (!bd || AN.running) return;
   if (GM.on) { toast('Finish or stop Guess the move first'); return; }
   if (PZ.on) { toast('Finish or stop the puzzle first'); return; }
@@ -2981,7 +3078,7 @@ async function runReview(depth) {
     if (r.cancelled) break;
     const l = r.lines[0] || { cp: 0, mate: null, pv: [] };
     evals.push({ cp: l.cp, mate: l.mate, mated: l.mated, best: r.best || (l.pv && l.pv[0]) || '', pv: (l.pv || []).slice(0, 8) });
-    AN.prog = (i + 1) / fens.length;
+    AN.prog = (i + 1) / fens.length; if (GM.prep === bd) drawGMPrep();
     const pb = $('#rvProg'); if (pb) { pb.style.width = (AN.prog * 100).toFixed(1) + '%'; const pt = $('#rvProgT'); if (pt) pt.textContent = `Move ${Math.ceil(i / 2) || 1} of ${Math.ceil(bd.main.length / 2)}`; }
   }
   const done = evals.length === fens.length && BV.board === bd && reviewKey(bd) === key;
@@ -2993,7 +3090,7 @@ async function runReview(depth) {
     rv.acc = AN.review.acc;
     if (BV.game) { BV.game.review = rv; saveGame(BV.game); }
     const np = BV.game ? gamePuzzles(BV.game).length : 0;
-    toast(np ? `Review ready · ${np} puzzle${np > 1 ? 's' : ''} added to Train` : 'Review ready');
+    if (!quiet) toast(np ? `Review ready · ${np} puzzle${np > 1 ? 's' : ''} added to Train` : 'Review ready');
   } else if (!AN.cancel) toast('Review stopped');
   renderReviewCard(); anPos(bd);
 }
@@ -3027,8 +3124,9 @@ function renderReviewCard() {
       <div class="rv-acc"><div><span class="mute small">White accuracy</span><b class="acc-w">${a(rv.acc.w)}</b></div><div><span class="mute small">Black accuracy</span><b class="acc-b">${a(rv.acc.b)}</b></div></div>
       ${graphSVG(rv, bd.exploring() ? bd.branch : bd.ply)}
       <div id="rvVerdict" class="rv-verdict"></div>
-      <table class="rv-tab"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody>${order.map(k => `<tr><td><span class="qdot q-${k}">${esc(QUAL[k].sym)}</span>${QUAL[k].name}</td><td>${rv.cnt.w[k] || 0}</td><td>${rv.cnt.b[k] || 0}</td></tr>`).join('')}</tbody></table>
+      <table class="rv-tab"><thead><tr><th></th><th>White</th><th>Black</th></tr></thead><tbody>${order.map(k => { const w = rv.cnt.w[k] || 0, b = rv.cnt.b[k] || 0, bt = (sd, n, h, l) => `<button data-qk="${k}" data-qs="${sd}" ${n ? '' : 'disabled'} aria-label="${l}: ${n}. Show on the board">${h}</button>`; return `<tr><td>${bt('', w + b, `<span class="qdot q-${k}">${esc(QUAL[k].sym)}</span>${QUAL[k].name}`, QUAL[k].name)}</td><td>${bt('w', w, w, 'White ' + QUAL[k].name)}</td><td>${bt('b', b, b, 'Black ' + QUAL[k].name)}</td></tr>`; }).join('')}</tbody></table>
       <div class="rv-go">${depthSel}<button class="btn ghost" id="rvStart">Review again</button></div>`;
+    $$('[data-qk]', el).forEach(b => b.onclick = () => showClass(b.dataset.qk, b.dataset.qs));
     const g = $('#rvGraph', el);
     g.onclick = e => { const r = g.getBoundingClientRect(); const n = rv.evals.length - 1; bd.backToMain(); bd.go(Math.round((e.clientX - r.left) / r.width * n)); };
   }
@@ -3036,12 +3134,23 @@ function renderReviewCard() {
   const st = $('#rvStart', el); if (st) st.onclick = () => runReview(+$('#rvDepth', el).value);
   renderVerdict();
 }
+const boardInView = () => $('#bvEng').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+// put the next move of this kind on the board; tapping again goes on to the one after it, then round to the first
+function showClass(cls, side) {
+  const bd = BV.board, rv = AN.review; if (!bd || !rv) return;
+  if (GM.on || PZ.on) { toast('Finish or stop the puzzle first'); return; }
+  const at = rv.marks.map((m, i) => m && m.cls === cls && (!side || rv.fens[i].split(' ')[1] === side) ? i + 1 : 0).filter(Boolean); if (!at.length) return;
+  const cur = bd.exploring() ? bd.branch : bd.ply, k = Math.max(0, at.findIndex(p => p > cur)), p = at[k];
+  bd.backToMain(); bd.go(p);
+  boardInView();
+  toast(`${QUAL[cls].name} ${k + 1} of ${at.length}: ${K.sanText(bd.startFen, bd.main, p - 1, 1)}`);
+}
 function renderVerdict() {
   const bd = BV.board, rv = AN.review, el = $('#rvVerdict'); if (!bd || !el || !rv) return;
   const cur = $('#rvCur'); if (cur) { const n = rv.evals.length - 1, x = ((bd.exploring() ? bd.branch : bd.ply) / n * 300).toFixed(1); cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
   if (bd.exploring()) { el.innerHTML = `<p class="mute small" style="margin:0">You're exploring your own line. <button class="link" id="rvBack">Back to the game</button></p>`; $('#rvBack', el).onclick = () => bd.backToMain(); return; }
   const i = bd.ply - 1, m = rv.marks[i];
-  if (i < 0 || !m) { el.innerHTML = `<p class="mute small" style="margin:0">Step through the moves to see Stockfish's verdict on each one, or tap the graph.</p>`; return; }
+  if (i < 0 || !m) { el.innerHTML = `<p class="mute small" style="margin:0">Step through the moves to see Stockfish's verdict on each one, tap the graph, or tap Blunder or any other name below.</p>`; return; }
   const l = K.moveLabel(bd.startFen, i), san = bd.main[i], E = EV();
   const name = `${l.n}${l.black ? '…' : '.'} ${san}`;
   const better = m.cls !== 'best' && m.bestSan;
@@ -3124,7 +3233,7 @@ function renderRecs() {
   const v = $('#view');
   v.innerHTML = `${shelfSwitch('books')}<h1>Recommended books</h1><p class="sub">Chosen by rank (chess.com rapid rating). Add a book to your shelf, then attach the file or track your paper copy.</p>
     <div class="search"><i data-icon="search"></i><input class="input" id="recQ" type="search" placeholder="Search all ranks by title or author" value="${esc(q)}" aria-label="Search recommended books"></div>
-    <div class="pills" id="bandPills" role="tablist" aria-label="Rank">${BANDS.map(b => `<button class="pill${b === S.settings.band ? ' mine' : ''}${b === band && !q ? ' on' : ''}" data-band="${esc(b)}" role="tab" aria-selected="${b === band && !q}" title="chess.com rapid ${rankCC(b)}${b === S.settings.band ? ' (your rank)' : ''}"${b === S.settings.band ? ` aria-label="${rankName(b)}, your rank"` : ''}>${rankName(b)}</button>`).join('')}</div>
+    <div class="pills gr" id="bandPills" role="tablist" aria-label="Rank">${BANDS.map(b => `<button class="pill${b === S.settings.band ? ' mine' : ''}${b === band && !q ? ' on' : ''}" data-band="${esc(b)}" role="tab" aria-selected="${b === band && !q}" title="chess.com rapid ${rankCC(b)}${b === S.settings.band ? ' (your rank)' : ''}"${b === S.settings.band ? ` aria-label="${rankName(b)}, your rank"` : ''}>${rankName(b)}</button>`).join('')}</div>
     <div id="recBody"></div>`;
   const body = $('#recBody');
   if (q) {
@@ -3266,20 +3375,9 @@ function seekText(q, tries = 0) {
   if (tries < 25) setTimeout(() => seekText(q, tries + 1), 200);
 }
 
-/* ---------------- NEW (+) AND TRAIN ---------------- */
+/* ---------------- ADDING THINGS, AND TRAIN ---------------- */
 const saveNotes = () => DB.put('kv', S.notes, 'qnotes');
 const newBoard = () => openBoardView({ startFen: K.START, moves: [], ply: 0, meta: {} });
-function fabSheet() {
-  const acts = [['book', 'Add a Book', 'PDF, EPUB and more', '#7b8cf6', 'book'], ['upload', 'Import a Game', 'chess.com, PGN file or paste', '#f2a541', 'import'], ['note', 'Quick Note', 'Jot down an idea', '#7fb8f0', 'note']];
-  openSheet(`<h3>New</h3><div class="fab-list">${acts.map(([ic, l, sub, c, k]) => `<button class="fab-act" data-fa="${k}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow"><b>${l}</b><small>${sub}</small></span>${icon('fwd')}</button>`).join('')}</div>`, s => {
-    $$('[data-fa]', s).forEach(b => b.onclick = () => {
-      const k = b.dataset.fa; closeSheet();
-      if (k === 'book') $('#fileBooks').click();
-      else if (k === 'import') importSheet();
-      else quickNoteSheet();
-    });
-  });
-}
 function importSheet() {
   openSheet(`<h3>Import a game</h3><div class="fab-list">
     <button class="fab-act" data-im="file"><span class="fa-ic" style="background:#f2a541">${icon('upload')}</span><span class="grow"><b>PGN file</b><small>One file with one game or many</small></span>${icon('fwd')}</button>
@@ -3295,7 +3393,7 @@ function pickGuessGame() {
   const gs = playable();
   if (!gs.length) { toast('Import or save a game first'); importSheet(); return; }
   const list = gs.slice().sort((a, b) => Math.max(b.openedAt || 0, b.createdAt || 0) - Math.max(a.openedAt || 0, a.createdAt || 0)).slice(0, 12);
-  openSheet(`<h3>Guess the move</h3><p class="mute small">Pick a game to play through.</p><div class="fab-list">${list.map(g => `<button class="fab-act" data-pg="${esc(g.id)}"><span class="mini-board" aria-hidden="true">${K.miniBoardHTML(g.finalFen)}</span><span class="grow"><b>${esc(g.name)}</b><small>${Math.ceil(g.moves.length / 2)} moves${g.guess ? ` · best ${g.guess.best}%` : ''}</small></span>${icon('fwd')}</button>`).join('')}</div>`, s => {
+  openSheet(`<h3>Guess the move</h3><p class="mute small">Pick a game and find the best moves it missed.</p><div class="fab-list">${list.map(g => `<button class="fab-act" data-pg="${esc(g.id)}"><span class="mini-board" aria-hidden="true">${K.miniBoardHTML(g.finalFen)}</span><span class="grow"><b>${esc(g.name)}</b><small>${Math.ceil(g.moves.length / 2)} moves${gmBest(g) != null ? ` · best ${gmBest(g)}%` : ''}</small></span>${icon('fwd')}</button>`).join('')}</div>`, s => {
     $$('[data-pg]', s).forEach(b => b.onclick = () => { closeSheet(); openGame(b.dataset.pg); guessSheet(); });
   });
 }
@@ -3397,17 +3495,10 @@ async function pzMove(m) {
   const bd = BV.board, p = PZ.p; if (!bd || !PZ.on || PZ.busy || PZ.done) return;
   PZ.tries++;
   const uci = m.from + m.to + (m.promotion && m.promotion !== 'q' ? m.promotion : '');
-  let good = uci === p.best || (uci === p.best.slice(0, 4) && (!p.best[4] || p.best[4] === 'q')), alt = false, loss = null;
+  let good = isBest(uci, p.best), alt = false, loss = null;
   if (!good) {
     PZ.busy = true; PZ.fb = { cls: 'wait', text: `${m.san}? Checking it with Stockfish…` }; bd.setArrows([{ from: m.from, to: m.to, color: '#e06c5a', opacity: .8 }]); drawPZ();
-    try {
-      const E = EV();
-      if (E && await E.start()) {
-        const c = new Chess(p.fen); c.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
-        const r = await E.analyse(c.fen(), { depth: E.state.slow ? 10 : 14, multipv: 1 });
-        if (!r.cancelled && r.lines[0]) { const pov = x => p.turn === 'w' ? x : 100 - x; loss = pov(E.winPct(p.ev)) - pov(E.winPct(r.lines[0])); }
-      }
-    } catch (e) { loss = null; }
+    loss = await tryLoss(p.fen, p.ev, m);
     PZ.busy = false;
     if (!PZ.on || BV.board !== bd) return;
     if (loss != null && loss < 3) { good = true; alt = true; }
@@ -4801,7 +4892,7 @@ function pxStatsSheet(range = 'm') {
   });
 }
 /* the optional extra puzzle pack: downloaded on request and kept in this browser's storage */
-const pxXlLabel = () => S.settings.pzxl ? `${icon('trash')} Remove ${Number(S.settings.pzxl).toLocaleString()} extra puzzles` : `${icon('puzzle')} Download more puzzles`;
+const pxXlLabel = () => { const n = S.settings.pzxl; return `<span class="fa-ic" style="background:#d99bea">${icon(n ? 'trash' : 'puzzle')}</span><span class="grow"><b>${n ? 'Remove extra puzzles' : 'Download more puzzles'}</b><small>${n ? `${Number(n).toLocaleString()} on this device` : '50,000 more, about 6.5 MB'}</small></span>${icon('fwd')}`; };
 async function pxXlToggle(btn) {
   const st = S.settings;
   if (st.pzxl) {
@@ -4830,7 +4921,7 @@ function renderTrain() {
   const rt = rushTask(), rb = pxRushBest(), dp = PDB.list ? pxDaily() : null, dDone = dayKey() in x.daily, sk = streakInfo();
   const dl = td.delta, due = PDB.list ? pxDue().length : 0, wait = pxWaiting().length, bh = PDB.list ? bookHint() : null;
   const favN = Object.keys(x.fav).length, drillsDone = DRILLS.filter(d => x.drills[d.id]).length;
-  v.innerHTML = `<h1>Train</h1><p class="sub">Puzzles, your own games and your notes.</p>
+  v.innerHTML = `<div class="tr-head"><div class="grow"><h1>Train</h1><p class="sub">Puzzles, your own games and your notes.</p></div><a class="btn" id="trGames" href="#games">${icon('knight')} Games</a></div>
     <section class="px-hero" aria-label="Puzzle rating">
       <div class="lbl">Puzzle rating</div>
       <div class="num"><b id="pxHeroR">${x.r}</b>${td.n && dl ? `<span class="${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '▲ +' : '▼ −'}${Math.abs(dl)} today</span>` : ''}</div>
@@ -4870,13 +4961,13 @@ function renderTrain() {
     <div class="tr-grid">
       ${card('coords', 'grid', '#5fa8a0', 'Coordinates', coTop ? `Best ${coTop}` : 'Learn the board by heart')}
       ${card('famous', 'crown', '#e8b931', 'Famous games', FAMOUS.length === 1 ? esc(FAMOUS[0].name) : `${FAMOUS.length} games, move by move`)}
-      ${card('guess', 'target', '#d99bea', 'Guess the move', playable().length ? 'Play through a saved game' : 'Import a game to start')}
+      ${card('guess', 'target', '#d99bea', 'Guess the move', playable().length ? 'Find the best moves a game missed' : 'Import a game to start')}
       ${card('review', 'spark', '#f2a541', 'Review your last game', lg ? esc(lg.name) : 'No games yet')}
       ${card('board', 'board', '#81b64c', 'Analysis board', 'Set up any position')}
       ${card('note', 'note', '#7fb8f0', 'Quick note', 'Write a new note')}
     </div>
     <div class="sect-h"><h2>Quick notes</h2><span class="mute small">${S.notes.length}</span></div>
-    <div id="qnList">${S.notes.map(n => `<button class="qn" data-qn="${esc(n.id)}"><span class="qn-t">${esc(n.text)}</span><small class="mute">${esc(new Date(n.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</small></button>`).join('') || '<div class="empty">No notes yet. Tap the green + and choose Quick note.</div>'}</div>`;
+    <div id="qnList">${S.notes.map(n => `<button class="qn" data-qn="${esc(n.id)}"><span class="qn-t">${esc(n.text)}</span><small class="mute">${esc(new Date(n.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</small></button>`).join('') || '<div class="empty">No notes yet. Write one with Quick note above.</div>'}</div>`;
   $('#pxGo').onclick = () => pxOpen('rated');
   $('#pxDailyBtn').onclick = () => pxOpen('daily');
   const rv = $('#pxReview'); if (rv) rv.onclick = reviewOpen;
@@ -5108,22 +5199,23 @@ function fgDraw() {
 }
 
 /* ---------------- GAMES ---------------- */
+const GAME_TC = [['all', 'All'], ['rapid', 'Rapid'], ['bullet', 'Bullet']];
 function renderGames() {
-  const q = norm(S.ui.gameQuery);
-  const list = S.games.filter(g => !q || norm(g.name + ' ' + JSON.stringify(g.headers || {})).includes(q));
+  const f = GAME_TC.some(x => x[0] === S.settings.gamesTc) ? S.settings.gamesTc : 'all', tc = g => tcClass((g.headers || {}).TimeControl);
+  const list = S.games.filter(g => f === 'all' || tc(g) === f);
   const v = $('#view');
-  v.innerHTML = `<div class="shelf-head"><div><h1>Games</h1><p class="sub">Games you imported or saved from your books.</p></div></div>
+  v.innerHTML = `<a class="link gm-back" href="#train">${icon('back')} Train</a><div class="shelf-head"><div><h1>Games</h1><p class="sub">Games you imported or saved from your books.</p></div></div>
     <div class="row wrap" style="margin-bottom:12px">
       <button class="btn primary" id="gImport">${icon('upload')} Import PGN file</button>
       <button class="btn" id="gPaste">${icon('keys')} Paste PGN</button>
       <button class="btn" id="gNew">${icon('board')} Analysis board</button>
     </div>
-    ${S.games.length ? `<div class="search"><i data-icon="search"></i><input class="input" id="gQ" type="search" placeholder="Search games" value="${esc(S.ui.gameQuery)}" aria-label="Search games"></div>` : ''}
-    <div id="gList">${list.map(gameCard).join('') || (S.games.length ? '<div class="empty">No games match.</div>' : `<div class="empty"><b>No games yet</b>Import a PGN file, or open a book and save a game from the board.</div>`)}</div>`;
+    ${S.games.length ? `<div class="seg gm-tc" role="radiogroup" aria-label="Time control">${GAME_TC.map(([k, l]) => `<button type="button" role="radio" data-tcf="${k}" aria-checked="${f === k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+    <div id="gList">${list.map(gameCard).join('') || (S.games.length ? `<div class="empty">No ${f} games here yet.</div>` : `<div class="empty"><b>No games yet</b>Import a PGN file, or open a book and save a game from the board.</div>`)}</div>`;
   $('#gImport').onclick = () => $('#filePgn').click();
   $('#gPaste').onclick = pastePgnSheet;
   $('#gNew').onclick = newBoard;
-  const gq = $('#gQ'); if (gq) gq.oninput = () => { S.ui.gameQuery = gq.value; const p = gq.selectionStart; renderGames(); paintIcons(v); const n = $('#gQ'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) { /* ignore */ } };
+  $$('[data-tcf]', v).forEach(b => b.onclick = () => { S.settings.gamesTc = b.dataset.tcf; saveSettings(); renderGames(); paintIcons(v); });
   $$('[data-og]', v).forEach(b => b.onclick = () => openGame(b.dataset.og));
   $$('[data-bk]', v).forEach(b => b.onclick = e => { e.stopPropagation(); const g = S.games.find(x => x.id === b.dataset.bk); if (g) openReader(g.bookId, { pos: g.pos, game: { startFen: g.startFen, moves: g.moves, meta: { gameId: g.id, src: { bookId: g.bookId, pos: g.pos } } } }); });
   $$('[data-dg]', v).forEach(b => b.onclick = async () => { const g = S.games.find(x => x.id === b.dataset.dg); if (g && await confirmSheet('Delete this game?', g.name, 'Delete', true)) { await deleteGame(g.id); renderGames(); paintIcons(v); toast('Game deleted'); } });
@@ -5135,7 +5227,7 @@ function gameCard(g) {
   const line = c => `<span class="gp${scoreOf(r, c) === '1' ? ' won' : ''}"><i class="px-dot ${c}"></i><b>${esc(p[c].n)}</b>${p[c].r ? `<span class="gp-r">(${p[c].r})</span>` : ''}<span class="gp-s">${scoreOf(r, c)}</span></span>`;
   const own = p && !g.name.startsWith(`${h.White} vs ${h.Black}`); // a name you gave it
   return `<div class="game-card"><div class="mini-board" aria-hidden="true">${K.miniBoardHTML(g.finalFen)}</div>
-    <button class="gi task-btn" style="display:block" data-og="${esc(g.id)}">${!p || own ? `<h4>${esc(g.name)}</h4>` : ''}${p ? line('w') + line('b') : ''}<p>${esc(sub)}${g.src === 'chesscom' ? '<span class="gc-cc">chess.com</span>' : ''}${g.ann ? '<span class="gc-ann">Annotated</span>' : ''}${g.guess ? `<span class="gc-gm" title="Best Guess the move score">${icon('target')}${g.guess.best}%</span>` : ''}${g.review && g.review.acc ? `<span class="gc-acc" title="Stockfish accuracy, White / Black">${g.review.acc.w ?? '–'} / ${g.review.acc.b ?? '–'}</span>` : ''}</p></button>
+    <button class="gi task-btn" style="display:block" data-og="${esc(g.id)}">${!p || own ? `<h4>${esc(g.name)}</h4>` : ''}${p ? line('w') + line('b') : ''}<p>${esc(sub)}${g.src === 'chesscom' ? '<span class="gc-cc">chess.com</span>' : ''}${g.ann ? '<span class="gc-ann">Annotated</span>' : ''}${gmBest(g) != null ? `<span class="gc-gm" title="Best Guess the move score">${icon('target')}${gmBest(g)}%</span>` : ''}${g.review && g.review.acc ? `<span class="gc-acc" title="Stockfish accuracy, White / Black">${g.review.acc.w ?? '–'} / ${g.review.acc.b ?? '–'}</span>` : ''}</p></button>
     ${book && book.fileId ? `<button class="icon-btn" data-bk="${esc(g.id)}" aria-label="Open in book ${esc(book.title)}">${icon('book')}</button>` : ''}
     <button class="icon-btn" data-dg="${esc(g.id)}" aria-label="Delete game">${icon('trash')}</button></div>`;
 }
@@ -5186,7 +5278,6 @@ function tick() {
 function bind() {
   window.addEventListener('hashchange', route);
   $('#sheetBg').onclick = closeSheet;
-  $('#fab').onclick = fabSheet;
   $('#fileBooks').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) importFiles(f); };
   $('#fileAttach').onchange = e => { const f = [...e.target.files]; e.target.value = ''; const t = attachTarget; attachTarget = null; if (f.length && t) importFiles([f[0]], t).then(() => { if (!$('#sheetWrap').hidden) openBookSheet(t); }); };
   $('#filePgn').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; let n = 0; for (const f of fs) n += await importPgnText(await f.text(), f.name, true); if (n) toast(`${n} game${n > 1 ? 's' : ''} imported`); };
@@ -5363,8 +5454,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq'];
-const SYNC_DEF = { mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'pcard', 'tiles'];
+const SYNC_DEF = { pcard: null, tiles: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -6137,6 +6228,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, fabSheet, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
