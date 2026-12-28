@@ -603,11 +603,11 @@ const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
 const pct = (v, d) => v == null || !isFinite(v) ? d : clamp(+v, 0, 100);
 const lightNow = () => document.documentElement.dataset.theme === 'light';
 /* ---------------- themes: a whole look in one tap ----------------
-   bg = page colour (app.css has the rest of each theme's colours), art = its usual background, tile = [colour, opacity], card = [colour, how it is drawn], board = its board.
+   bg = page colour (app.css has the rest of each theme's colours), art = its usual background, tile = [colour, opacity], tiles = its own starting point for the tile settings (like S.settings.tiles), card = [colour, how it is drawn], board = its board.
    Your own background and tiles are kept for each theme: leave a theme and they are there when you come back.
    A board or profile card you picked yourself stays the same in every theme; nothing else changes it (boardTheme null: the theme's board). */
 const SKINS = [
-  { k: 'study', l: 'The Study', bg: '#211711', art: { a: 'study' }, tile: ['#30231a', 100], card: ['#1f382a', 'linear-gradient(135deg,#24402f,#182c21)'], board: 'walnut' },
+  { k: 'study', l: 'The Study', bg: '#211711', art: { a: 'study' }, tile: ['#30231a', 100], tiles: { d: 100, o: 75, g: true }, card: ['#1f382a', 'linear-gradient(135deg,#24402f,#182c21)'], board: 'green' },
   { k: 'night', l: 'Night', bg: '#08090b', art: { a: 'none' }, tile: ['#08090b', 0], card: ['#08090b', 'none'], board: 'slate' },
   { k: 'vice', l: 'Vice City', bg: '#2a0f45', art: { a: 'vsun', m: false }, tile: ['#1c0a33', 88], card: ['#1c0a33', '#1c0a33e0'], board: 'vice' },
   { k: 'classic', l: 'Classic', board: 'green' },
@@ -615,7 +615,7 @@ const SKINS = [
   { k: 'light', l: 'Light', light: true, board: 'green' }
 ];
 const skin = () => SKINS.find(x => x.k === S.settings.skin) || SKINS[0];
-const LOOK_KEYS = ['bg', 'tiles'];
+const LOOK_KEYS = ['bg', 'tiles', 'btns'];
 const lookNow = () => Object.fromEntries(LOOK_KEYS.map(k => [k, S.settings[k] ?? null]));
 function setSkin(k) {
   const st = S.settings, cur = skin().k; if (k === cur) return;
@@ -641,7 +641,10 @@ const SWATCH = [['#161514', 'Soft black'], ['#2b2f36', 'Slate'], ['#14213d', 'Na
 const LOOK_TABS = [['', 'All'], ['home', 'Home'], ['shelf', 'Shelf'], ['train', 'Train'], ['more', 'More']];
 let lookTab = null; // the tab being edited in a sheet ('' = all), shown live while the sheet is open
 const tabNow = () => lookTab != null ? lookTab : TAB_OF[S.route] || S.route;
-const lookOf = (key, tab = tabNow()) => { const v = S.settings[key] || {}; return tab && v.t && v.t[tab] || v; };
+const lookOf = (key, tab = tabNow()) => {
+  const v = S.settings[key] || {}; if (tab && v.t && v.t[tab]) return v.t[tab];
+  return key === 'tiles' && skin().tiles && !Object.keys(v).some(k => k !== 't') ? Object.assign({ def: true }, skin().tiles) : v; // def: nothing chosen yet, the theme's own tiles
+};
 const ownTabs = key => Object.keys((S.settings[key] || {}).t || {});
 function setLook(key, tab, val) { // val null: back to the shared look (a tab) or the theme's (all). A choice for all tabs replaces the separate ones.
   if (!tab) { S.settings[key] = val; return; }
@@ -665,13 +668,26 @@ const lookDone = () => { lookTab = null; applyLook(); rerender(); };
 const TILE_D = () => lightNow() ? 10 : skin().tile ? 0 : 35;
 const GLASS_O = 30; // how solid liquid glass is until you change it
 function applyTiles() {
-  const mt = bgMatch(), tl = lookOf('tiles'), mine = !!(tl.c || tl.d != null || tl.o != null), t = mine || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, glass = !!tl.g, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, sk = !lightNow() && skin().tile, plain = !!sk && !mine && !mt, o = glass ? pct(tl.o, GLASS_O) / 100 : pct(t.o, sk && !own && t.d == null ? sk[1] : 100) / 100;
+  const mt = bgMatch(), tl = lookOf('tiles'), mine = !tl.def && !!(tl.c || tl.d != null || tl.o != null), t = mine || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, glass = !!tl.g, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, sk = !lightNow() && skin().tile, plain = !!sk && !mine && !mt, o = glass ? pct(tl.o, GLASS_O) / 100 : pct(t.o, sk && !own && t.d == null ? sk[1] : 100) / 100;
   const [a, b] = (own ? [t.c, t.c] : lightNow() ? ['#fffcf6', '#fffcf6'] : sk ? [sk[0], sk[0]] : ['#3c3a37', '#262421']).map(x => mixRgb(hexRgb(x), [0, 0, 0], d));
   const solid = mixRgb(appBg(), b, o);
   root.style.setProperty('--tile', rgba(a, o)); root.style.setProperty('--tile2', rgba(b, o)); root.style.setProperty('--tile2s', rgba(solid, 1)); root.style.setProperty('--td', Math.round(d * 100) + '%');
   if ((!plain || glass) && (own || t.d != null || o < 1)) root.dataset.tileInk = inkFor(solid); else delete root.dataset.tileInk;
   if ((!plain || glass) && (own || o < 1)) root.dataset.tileC = '1'; else delete root.dataset.tileC;
   root.classList.toggle('flat-tiles', plain && o === 0 && !glass); root.classList.toggle('glass', glass);
+}
+/* buttons: p = colour of the round tab buttons (Training plan, Library...), b = colour of the main buttons. None: the theme's. The text on and next to them is picked so it can be read. */
+const BTN_SWATCH = [['#81b64c', 'Green'], ['#35b5a6', 'Teal'], ['#4fc3dc', 'Sky'], ['#4f8ff0', 'Blue'], ['#8b7cf6', 'Violet'], ['#c77ddb', 'Purple'], ['#ff66b3', 'Pink'], ['#d63c3c', 'Red'], ['#ff6a3d', 'Orange'], ['#e8b931', 'Gold'], ['#a9754b', 'Brown'], ['#8a94a0', 'Grey'], ['#f4f2ef', 'White']];
+const conRatio = (a, b) => { const x = relLum(a) + .05, y = relLum(b) + .05; return x > y ? x / y : y / x; };
+const onColour = c => conRatio(c, [26, 20, 16]) >= conRatio(c, [255, 255, 255]) ? '#1a1410' : '#ffffff';
+function applyBtns() {
+  const root = document.documentElement, t = lookOf('btns'), set = (k, v) => v ? root.style.setProperty(k, v) : root.style.removeProperty(k), p = isHex(t.p) && hexRgb(t.p), b = isHex(t.b) && hexRgb(t.b);
+  if (p) {
+    const under = root.dataset.bgC ? (root.style.getPropertyValue('--tile2s').match(/[\d.]+/g) || []).slice(0, 3).map(Number) : appBg(), to = relLum(under) < .2 ? [255, 255, 255] : [0, 0, 0];
+    let x = p; for (let i = 1; i <= 20 && conRatio(x, under) < 4.6; i++) x = mixRgb(p, to, i / 20);
+    root.dataset.pill = '1'; set('--pill', t.p); set('--pill-i', onColour(p)); set('--pill-t', rgba(x, 1));
+  } else { delete root.dataset.pill; ['--pill', '--pill-i', '--pill-t'].forEach(k => set(k)); }
+  set('--btn', b && t.b); set('--btn-i', b && onColour(b)); set('--btn-s', b && (skin().k === 'night' ? 'none' : `0 3px 0 ${rgba(mixRgb(b, [0, 0, 0], .38), 1)}`));
 }
 /* card designs: pictures drawn once, 1100 x 120, held to the right edge of the card */
 const artRnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -771,12 +787,34 @@ function tileSheet() {
     const draw = () => { const t = lookOf('tiles'); applyLook(); tabs(); paintControls(s, t.c || '', [['tzD', pct(t.d, t.c ? 0 : TILE_D())], ['tzO', pct(t.o, t.g ? GLASS_O : 100)]]); $$('[data-tg]', s).forEach(b => { const on = !!b.dataset.tg === !!t.g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
     const tabs = bindLookTabs(s, 'tiles', () => draw());
     const set = o => { const { c, d, o: op, g } = lookOf('tiles'); setLook('tiles', lookTab, Object.assign({ c, d, o: op, g }, o)); saveSettings(); draw(); };
-    $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw || null, d: null }));
+    $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw || null, d: b.dataset.sw ? null : (skin().tiles || {}).d }));
     $('#swAny', s).oninput = e => set({ c: e.target.value, d: null });
     $$('[data-tg]', s).forEach(b => b.onclick = () => set({ g: !!b.dataset.tg, o: null }));
     $('#tzD', s).oninput = e => set({ d: +e.target.value }); $('#tzO', s).oninput = e => set({ o: +e.target.value });
     $('#tzReset', s).onclick = () => { setLook('tiles', lookTab, null); saveSettings(); draw(); };
     $('#tzDone', s).onclick = closeSheet;
+    draw();
+  }, lookDone);
+}
+function btnSheet() {
+  lookTab = ''; let part = 'p';
+  openSheet(`<h3>Buttons</h3>${lookTabsHTML()}
+    <div class="cz-prev bt-prev" aria-hidden="true"><div class="pills gr"><span class="pill on">Training plan</span><span class="pill">Activity</span></div><span class="btn primary">Keep reading</span></div>
+    <div class="field"><span>Which buttons</span><div class="seg" role="radiogroup" aria-label="Which buttons"><button type="button" role="radio" data-bp="p">Tab buttons</button><button type="button" role="radio" data-bp="b">Main buttons</button></div><p class="mute small" id="btNote" style="margin:8px 0 0"></p></div>
+    ${swatchHTML('', '<button type="button" role="radio" class="sw-c sw-th" data-sw="" aria-label="Theme colour" title="Theme colour"></button>', BTN_SWATCH)}
+    <div class="acts"><button class="btn ghost" id="btReset">Reset</button><button class="btn primary" id="btDone">Done</button></div>`, s => {
+    const draw = () => {
+      applyLook(); tabs(); paintControls(s, lookOf('btns')[part] || '', []);
+      $$('[data-bp]', s).forEach(b => { const on = b.dataset.bp === part; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      $('#btNote', s).textContent = part === 'p' ? 'Training plan, Activity, Library, Completed and the like. Your own rank stays gold.' : 'Keep reading, Start rated puzzles, Done and the like.';
+    };
+    const tabs = bindLookTabs(s, 'btns', () => draw());
+    const set = c => { const { p, b } = lookOf('btns'); setLook('btns', lookTab, Object.assign({ p, b }, { [part]: c })); saveSettings(); draw(); };
+    $$('[data-bp]', s).forEach(b => b.onclick = () => { part = b.dataset.bp; draw(); });
+    $$('[data-sw]', s).forEach(b => b.onclick = () => set(b.dataset.sw || null));
+    $('#swAny', s).oninput = e => set(e.target.value);
+    $('#btReset', s).onclick = () => { setLook('btns', lookTab, null); saveSettings(); draw(); };
+    $('#btDone', s).onclick = closeSheet;
     draw();
   }, lookDone);
 }
@@ -906,7 +944,7 @@ function renderProfile() {
 function renderSettings() {
   const st = S.settings, v = $('#view');
   v.innerHTML = `${backHead('more', 'More', 'Account settings')}<div class="mo">
-    ${moGroup('Look', moRow('setLook', 'palette', '#d99bea', 'Themes and colours', `${esc(skin().l)} · background, tiles, board, pieces and sounds`))}
+    ${moGroup('Look', moRow('setLook', 'palette', '#d99bea', 'Themes and colours', `${esc(skin().l)} · background, tiles, buttons, board, pieces and sounds`))}
     ${moGroup('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
       <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
     ${moGroup('Sync and backup', moRow('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync across devices' : 'Set up sync', syncStatusHTML(), { subId: 'setSyncSt' }) + moRow('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + moRow('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + moRow('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
@@ -928,7 +966,7 @@ function skinThumb(k) {
   return `<span class="sk-th" style="background-color:${w};background-image:${a}"><i class="sk-bar sk-${k.k}"></i><i class="sk-bd" style="background:conic-gradient(${b[3]} 0 25%,${b[2]} 0 50%,${b[3]} 0 75%,${b[2]} 0) 0 0/50% 50%"></i></span>`;
 }
 function renderLook() {
-  const st = S.settings, v = $('#view'), cur = skin(), bg = bgS(''), tl = lookOf('tiles', ''), nm = (L, k) => esc((L.find(x => x[0] === k) || L[0])[1]);
+  const st = S.settings, v = $('#view'), cur = skin(), bg = bgS(''), tl = lookOf('tiles', ''), bt = lookOf('btns', ''), nm = (L, k) => esc((L.find(x => x[0] === k) || L[0])[1]);
   const row = (id, l, val) => `<button class="lo-r" id="${id}"><b class="grow">${l}</b><span class="mute">${val}</span>${icon('fwd')}</button>`;
   v.innerHTML = `${backHead('settings', 'Account settings', 'Look', 'Changes show right away')}
     <div class="card lo-prev" aria-hidden="true"><div class="row"><div class="grow lo-me">${avatarHTML(st.avatar)}<div><b class="pc-nm">${esc(st.name || 'Player')}</b><div class="band"><span class="plq">${rankName(st.band)}</span></div></div></div><div class="lo-mb">${K.miniBoardHTML(PREV_FEN)}</div></div>
@@ -936,12 +974,13 @@ function renderLook() {
     <h2>Themes</h2><div class="sk-grid" role="radiogroup" aria-label="Theme">${SKINS.map(k => `<button type="button" role="radio" class="sk-o${k === cur ? ' on' : ''}" aria-checked="${k === cur}" data-skin-k="${k.k}">${skinThumb(k)}<span>${k.l}</span></button>`).join('')}</div>
     <h2>Make it yours</h2><div class="lo-rows">
       ${row('setBg', 'Background', ownTabs('bg').length ? 'Different on each tab' : esc(bgArt(bg.a)[1]))}
-      ${row('setTiles', 'Tiles', tl.c ? 'Your colour' : tl.d != null || tl.o != null ? 'Adjusted' : ownTabs('tiles').length ? 'Different on each tab' : 'Theme colour')}
+      ${row('setTiles', 'Tiles', tl.def ? 'Liquid glass' : tl.c ? 'Your colour' : tl.d != null || tl.o != null ? 'Adjusted' : ownTabs('tiles').length ? 'Different on each tab' : 'Theme colour')}
+      ${row('setBtns', 'Buttons', ownTabs('btns').length ? 'Different on each tab' : bt.p || bt.b ? 'Your colour' : 'Theme colour')}
       ${row('setBoard', 'Board, pieces and sounds', st.boardTheme ? nm(BOARDS, st.boardTheme) : 'Match theme')}
       ${row('setWood', 'Shelf wood', esc(woodOf()[1]))}</div>
-    <p class="mute small lo-n">Each theme remembers your own background and tiles. A board or profile card you pick yourself stays the same in every theme. The background and tiles you had before are under Classic.</p>`;
+    <p class="mute small lo-n">Each theme remembers your own background, tiles and buttons. A board or profile card you pick yourself stays the same in every theme. The background and tiles you had before are under Classic.</p>`;
   $$('[data-skin-k]', v).forEach(b => b.onclick = () => { const k = b.dataset.skinK, y = scrollY; if (k === skin().k) return; setSkin(k); rerender(); scrollTo(0, y); const f = $(`[data-skin-k="${k}"]`); if (f) f.focus({ preventScroll: true }); });
-  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet;
+  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setBtns').onclick = btnSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet;
 }
 // your username with the capitals chess.com shows, once a game of yours is here
 function ccShown() {
@@ -1063,7 +1102,8 @@ function renderShelf() {
 let shelfList = [];
 const hashN = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const WOODS = [['walnut', 'Walnut', 'linear-gradient(#b07a48,#6b4322)'], ['oak', 'Oak', 'linear-gradient(#e0b57a,#a87a45)'], ['cherry', 'Cherry', 'linear-gradient(#c0603e,#7a2e1a)'], ['ebony', 'Ebony', 'linear-gradient(#5a5450,#1f1c1a)'], ['birch', 'White birch', 'linear-gradient(#f3ece0,#c9bda8)']];
-const woodOf = () => WOODS.find(w => w[0] === S.settings.shelfWood) || WOODS[0];
+// ebony until you choose; Night and Vice City paint the walnut shelf in their own colours
+const woodOf = () => { const k = S.settings.shelfWood || (['night', 'vice'].includes(skin().k) ? 'walnut' : 'ebony'); return WOODS.find(w => w[0] === k) || WOODS[0]; };
 const woodGrid = cur => `<div class="wood-grid">${WOODS.map(([k, l, g]) => `<button class="wood-opt${k === cur ? ' on' : ''}" data-wd="${k}" aria-pressed="${k === cur}"><span class="wood-big wood-${k}" style="background:${g}"><i></i></span>${l}</button>`).join('')}</div>`;
 function woodSheet() {
   const cur = woodOf()[0];
@@ -3107,7 +3147,7 @@ function applyLook() {
     if (ok) { if ((S.settings.pieces || 'cburnett') === set) root.dataset.pieces = set; }
     else if ((S.settings.pieces || 'cburnett') === set) { delete root.dataset.pieces; toast("That piece style isn't available here, so the classic pieces are shown"); }
   });
-  applyBg(); applyTiles();
+  applyBg(); applyTiles(); applyBtns();
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(root).getPropertyValue('--bg').trim();
 }
 if (mqLight) { try { mqLight.addEventListener('change', () => { if (S.settings.theme === 'auto') applyLook(); }); } catch (e) { /* old browsers */ } }
@@ -3337,7 +3377,7 @@ const SYNTH_PIECES = new Set(['wood', 'soft']), SYNTH_MATES = new Set(['chime', 
 const Sound = {
   ctx: null, buf: {}, wait: {},
   on() { return S.settings.sound !== false; },
-  set() { const v = S.settings.soundSet; return PIECE_SOUNDS.some(x => x[0] === v) ? v : 'wood'; },
+  set() { const v = S.settings.soundSet; return PIECE_SOUNDS.some(x => x[0] === v) ? v : 'soft'; },
   mate() { const v = S.settings.mateSound; return MATE_SOUNDS.some(x => x[0] === v) ? v : 'chime'; },
   // decoded audio files, fetched once (the service worker keeps them offline)
   load(url) {
@@ -6130,8 +6170,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'skin', 'looks'];
-const SYNC_DEF = { skin: 'study', looks: null, bg: null, pcard: null, tiles: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'skin', 'looks'];
+const SYNC_DEF = { skin: 'study', looks: null, bg: null, pcard: null, tiles: null, btns: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
