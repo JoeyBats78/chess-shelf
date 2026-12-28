@@ -223,6 +223,7 @@ function route() {
   const was = S.route; tabY[was] = scrollY;
   S.route = ROUTES[r] ? r : 'home';
   $$('#tabs a').forEach(a => { const on = a.dataset.route === (TAB_OF[S.route] || S.route); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  applyLook(); // each tab can have its own background and tiles
   ROUTES[S.route]();
   paintIcons($('#view'));
   if (S.route !== was) scrollTo(0, tabY[S.route] || 0);
@@ -541,12 +542,36 @@ const inkFor = c => 1.05 / (relLum(c) + .05) * .9 >= (relLum(c) + .05) / .062 ? 
 const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
 const pct = (v, d) => v == null || !isFinite(v) ? d : clamp(+v, 0, 100);
 const lightNow = () => document.documentElement.dataset.theme === 'light';
-const appBg = () => hexRgb(lightNow() ? '#f2efe9' : '#302e2b');
+const appBg = () => hexRgb(bgS().c || (lightNow() ? '#f2efe9' : '#302e2b'));
 const SWATCH = [['#161514', 'Soft black'], ['#2b2f36', 'Slate'], ['#14213d', 'Navy'], ['#1d4f8f', 'Blue'], ['#11564f', 'Teal'], ['#2f5a1c', 'Forest'], ['#7a5310', 'Bronze'], ['#8a3d0e', 'Rust'], ['#7a1626', 'Crimson'], ['#7a2f5e', 'Plum'], ['#3b2a7a', 'Violet'], ['#ece6da', 'Ivory']];
+/* Background and tiles are kept once for every tab, plus t = { home, shelf, train, more } for tabs that differ. */
+const LOOK_TABS = [['', 'All'], ['home', 'Home'], ['shelf', 'Shelf'], ['train', 'Train'], ['more', 'More']];
+let lookTab = null; // the tab being edited in a sheet ('' = all), shown live while the sheet is open
+const tabNow = () => lookTab != null ? lookTab : TAB_OF[S.route] || S.route;
+const lookOf = (key, tab = tabNow()) => { const v = S.settings[key] || {}; return tab && v.t && v.t[tab] || v; };
+const ownTabs = key => Object.keys((S.settings[key] || {}).t || {});
+function setLook(key, tab, val) { // val null: back to the shared look (a tab) or the theme's (all). A choice for all tabs replaces the separate ones.
+  if (!tab) { S.settings[key] = val; return; }
+  const v = Object.assign({}, S.settings[key]), t = Object.assign({}, v.t);
+  if (val) t[tab] = val; else delete t[tab];
+  if (Object.keys(t).length) v.t = t; else delete v.t;
+  S.settings[key] = Object.keys(v).length ? v : null;
+}
+const lookTabsHTML = () => `<div class="seg lk-tabs" role="group" aria-label="Which tab to change">${LOOK_TABS.map(([k, l]) => `<button type="button" data-lt="${k}">${l}</button>`).join('')}</div><p class="mute small lk-note" id="ltNote"></p>`;
+function bindLookTabs(s, key, draw) {
+  $$('[data-lt]', s).forEach(b => b.onclick = () => { lookTab = b.dataset.lt; draw(); });
+  return () => {
+    const own = ownTabs(key), name = k => LOOK_TABS.find(x => x[0] === k)[1];
+    $$('[data-lt]', s).forEach(b => { const on = b.dataset.lt === lookTab; b.classList.toggle('on', on); b.classList.toggle('own', own.includes(b.dataset.lt)); b.setAttribute('aria-pressed', String(on)); });
+    $('#ltNote', s).textContent = lookTab ? (own.includes(lookTab) ? `${name(lookTab)} has its own look. Reset makes it match the other tabs.` : `${name(lookTab)} matches All. Pick something to change only this tab.`)
+      : own.length ? `${own.map(name).join(', ')} ${own.length > 1 ? 'have their' : 'has its'} own look. A choice here replaces ${own.length > 1 ? 'them' : 'it'}.` : 'Changes every tab. Pick a tab to give it its own look.';
+  };
+}
+const lookDone = () => { lookTab = null; applyLook(); rerender(); };
 /* tiles: c = colour (none: the theme's own), d = how much darker, o = opacity. Untouched tiles are 35% darker than the theme's (10% in the light theme, where more would swallow the text). */
 const TILE_D = () => lightNow() ? 10 : 35;
 function applyTiles() {
-  const t = S.settings.tiles || {}, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, o = pct(t.o, 100) / 100;
+  const mt = bgMatch(), tl = lookOf('tiles'), t = tl.c || tl.d != null || tl.o != null || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, o = pct(t.o, 100) / 100;
   const [a, b] = (own ? [t.c, t.c] : lightNow() ? ['#fffcf6', '#fffcf6'] : ['#3c3a37', '#262421']).map(x => mixRgb(hexRgb(x), [0, 0, 0], d));
   const solid = mixRgb(appBg(), b, o);
   root.style.setProperty('--tile', rgba(a, o)); root.style.setProperty('--tile2', rgba(b, o)); root.style.setProperty('--tile2s', rgba(solid, 1)); root.style.setProperty('--td', Math.round(d * 100) + '%');
@@ -555,11 +580,29 @@ function applyTiles() {
 }
 /* card designs: pictures drawn once, 1100 x 120, held to the right edge of the card */
 const artRnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const artMany = (n, seed, f) => { const r = artRnd(seed); let h = ''; for (let i = 0; i < n; i++) h += f(r, i); return h; };
 const artSvg = h => `<svg viewBox="0 0 1100 120" preserveAspectRatio="xMaxYMid slice">${h}</svg>`;
 const BOLT = 'M34 0L4 56h22L14 104 62 38H36L52 0z';
 const TIERS = [[5, 'Bronze', '#f0b98a', '#8a4d22'], [10, 'Silver', '#f1f4f7', '#7d8893'], [15, 'Gold', '#ffe48a', '#b07c12'], [20, 'Diamond', '#c9f3ff', '#2f7fb8'], [99, 'Master', '#ffb3a6', '#a81f2e']];
+/* Vice City pieces, shared by the cards and the page backgrounds. id keeps each drawing's gradients apart. */
+const VC = {
+  stops: a => a.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join(''),
+  sky: (id, w, h, a) => `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1">${VC.stops(a)}</linearGradient></defs><rect width="${w}" height="${h}" fill="url(#${id}s)"/>`,
+  sun: (id, x, y, r) => `<defs><linearGradient id="${id}u" x1="0" y1="0" x2="0" y2="1">${VC.stops([[0, '#ffe066'], [.5, '#ff8a5c'], [1, '#ff2e93']])}</linearGradient><mask id="${id}m"><rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" fill="#fff"/>${[.08, .26, .44, .62, .8].map((t, i) => `<rect x="${x - r}" y="${y + r * t}" width="${2 * r}" height="${r * (.035 + i * .022)}"/>`).join('')}</mask></defs><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}u)" mask="url(#${id}m)"/>`,
+  palm: (x, y, k, c, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -k : k} ${k})" fill="${c}"><path d="M-5 0Q14 150-14 420L8 420Q30 150 6 0z"/>${[[-172, 92], [-150, 104], [-122, 92], [-92, 70], [-62, 88], [-32, 104], [-8, 94], [14, 70], [166, 70]].map(([a, l]) => { const t = a * Math.PI / 180, cx = Math.cos(t) * l * .55, cy = Math.sin(t) * l * .75 - 16; return `<path d="M0 0Q${cx.toFixed(0)} ${cy.toFixed(0)} ${(Math.cos(t) * l).toFixed(0)} ${(Math.sin(t) * l + 44).toFixed(0)}Q${(cx * .95).toFixed(0)} ${(cy + 24).toFixed(0)} 0 7z"/>`; }).join('')}<circle cx="-4" cy="8" r="6"/><circle cx="6" cy="9" r="6"/></g>`,
+  city(w, y, c, seed, top) {
+    const r = artRnd(seed), win = ['#ff4fa3', '#35e0e6', '#ffd36b']; let b = '', l = '';
+    for (let x = -6; x < w;) { const bw = 20 + r() * 26, t = top * (.27 + r() * .73); b += `<rect x="${x.toFixed(0)}" y="${(y - t).toFixed(0)}" width="${bw.toFixed(0)}" height="${(t + 2).toFixed(0)}"/>`; for (let a = x + 4; a < x + bw - 5; a += 7) for (let q = y - t + 7; q < y - 6; q += 10) if (r() < .42) l += `<rect x="${a.toFixed(0)}" y="${q.toFixed(0)}" width="3" height="4" fill="${win[Math.floor(r() * 3)]}"/>`; x += bw + 1; }
+    return `<g fill="${c}">${b}</g><g opacity=".75">${l}</g>`;
+  }
+};
+const VSUN = [[0, '#3b1466'], [.55, '#d62f8a'], [1, '#ff9a5c']];
 const CARD_ART = [
   ['none', 'Plain', '#161514', () => ''],
+  ['vsun', 'Sunset Strip', '#1c0a33', () => artSvg(VC.sky('cv1', 1100, 120, VSUN) + VC.sun('cv1', 1036, 66, 42) + `<rect y="104" width="1100" height="16" fill="#1a0730"/>` + [150, 330, 520, 700].map((x, i) => VC.palm(x, 34 + i % 2 * 14, .4, '#1a0730', i % 2)).join('') + VC.palm(1078, 32, .42, '#1a0730') + VC.palm(984, 66, .26, '#1a0730', true)), '#8f2480'],
+  ['vneon', 'Neon Nights', '#0d0628', () => artSvg(VC.sky('cv2', 1100, 120, [[0, '#0d0628'], [1, '#5a1a86']]) + VC.city(1104, 120, '#0a0420', 5, 108) + VC.palm(1072, 36, .42, '#05020f')), '#220c48'],
+  ['vgrid', 'Retro Grid', '#16082f', () => artSvg(VC.sky('cv3', 1100, 120, VSUN) + VC.sun('cv3', 1036, 60, 44) + `<rect y="92" width="1100" height="28" fill="#12052a"/><path d="M0 92h1100" stroke="#ff4fa3" stroke-width="2"/><g stroke="#35e0e6" opacity=".7">${Array.from({ length: 81 }, (_, i) => `<path d="M${1036 + (i - 70) * 14} 92L${1036 + (i - 70) * 40} 120"/>`).join('')}<path d="M0 99h1100M0 108h1100"/></g>`), '#8f2480'],
+  ['vocean', 'Ocean Drive', '#0b3a4a', () => artSvg(VC.sky('cv4', 1100, 120, [[0, '#0f6d7a'], [.6, '#c9508f'], [1, '#ffb38a']]) + VC.sun('cv4', 1034, 66, 40) + [160, 380, 620].map((x, i) => VC.palm(x, 36, .4, '#06222d', i % 2)).join('') + VC.palm(1078, 34, .42, '#06222d')), '#7a4a7c'],
   ['rank', 'Rank shield', '#141a26', () => {
     const n = rankNo(S.settings.band), t = TIERS.find(x => n <= x[0]);
     const leaf = [[0, 38, -62], [-9, 26, -38], [-14, 12, -14], [-14, -3, 10], [-10, -17, 34]].map(([x, y, a]) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0C-5-3-13-2-17 4C-10 7-4 6 0 0z"/>`).join('');
@@ -581,7 +624,8 @@ const CARD_ART = [
 ];
 const cardS = () => { const p = S.settings.pcard || {}; return { c: isHex(p.c) ? p.c : '#161514', o: pct(p.o, 100), a: CARD_ART.some(x => x[0] === p.a) ? p.a : 'none', s: pct(p.s, 100) }; };
 const cardArt = k => (CARD_ART.find(x => x[0] === k) || CARD_ART[0])[3]();
-const cardLook = p => { const c = hexRgb(p.c); return `data-ink="${inkFor(mixRgb(appBg(), c, p.o / 100))}" style="background:${rgba(c, p.o / 100)}"`; };
+// a design that fills the card (5th item: its usual colour) counts when choosing the text colour
+const cardLook = p => { const c = hexRgb(p.c), sky = CARD_ART.find(x => x[0] === p.a)[4], under = mixRgb(appBg(), c, p.o / 100); return `data-ink="${inkFor(sky ? mixRgb(under, hexRgb(sky), .7 * p.s / 100) : under)}" style="background:${rgba(c, p.o / 100)}"`; };
 function rankProgress() {
   const st = S.settings, [lo, hi] = bandRange(st.band), next = BANDS[BANDS.indexOf(st.band) + 1], r = st.rating;
   if (!next) return { pct: 100, txt: `${rankName(st.band)}, the top rank` };
@@ -597,10 +641,10 @@ function pcardHTML(live) {
     ${live ? `<button class="pc-rank" id="gradBar" title="${esc(g.txt)}" aria-label="${esc(g.txt)}. Tap to update your rating."><b style="width:${g.pct}%"></b></button>` : `<span class="pc-rank"><b style="width:${g.pct}%"></b></span>`}</div>`;
 }
 /* the controls both sheets share */
-const swatchHTML = (cur, first) => `<div class="field"><span>Colour</span><div class="sw-grid" role="radiogroup" aria-label="Colour">${first || ''}${SWATCH.map(([c, l]) => `<button type="button" role="radio" class="sw-c" data-sw="${c}" aria-label="${l}" title="${l}" style="--c:${c}"></button>`).join('')}<label class="sw-c sw-any" title="Any colour"><input type="color" id="swAny" value="${isHex(cur) ? cur : '#81b64c'}" aria-label="Pick any colour"></label></div></div>`;
+const swatchHTML = (cur, first, list = SWATCH) => `<div class="field"><span>Colour</span><div class="sw-grid" role="radiogroup" aria-label="Colour">${first || ''}${list.map(([c, l]) => `<button type="button" role="radio" class="sw-c" data-sw="${c}" aria-label="${l}" title="${l}" style="--c:${c}"></button>`).join('')}<label class="sw-c sw-any" title="Any colour"><input type="color" id="swAny" value="${isHex(cur) ? cur : '#81b64c'}" aria-label="Pick any colour"></label></div></div>`;
 const rangeHTML = (id, l) => `<label class="field rg"><span>${l}<output id="${id}V"></output></span><input type="range" id="${id}" min="0" max="100" step="5"></label>`;
 function paintControls(s, cur, ranges) {
-  const known = SWATCH.some(x => x[0] === cur);
+  const known = $$('[data-sw]', s).some(b => b.dataset.sw === cur);
   $$('[data-sw]', s).forEach(b => { const on = b.dataset.sw === (cur || ''); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   $('.sw-any', s).classList.toggle('on', !!cur && !known); if (cur) $('#swAny', s).value = cur;
   for (const [id, v] of ranges) { $('#' + id, s).value = v; $('#' + id + 'V', s).textContent = v + '%'; }
@@ -623,20 +667,101 @@ function cardSheet() {
   }, () => rerender());
 }
 function tileSheet() {
-  const st = S.settings;
-  openSheet(`<h3>Tiles</h3><p class="mute small">Changes every tile in the app. The page behind them stays the same.</p>
+  lookTab = '';
+  openSheet(`<h3>Tiles</h3>${lookTabsHTML()}
     <div class="cz-prev"><div class="stats"><div class="stat"><b>12</b><span>Books</span></div><div class="stat"><b>4</b><span>Completed</span></div><div class="stat"><b>9h</b><span>Studied</span></div></div><div class="px-row"><span class="fa-ic" style="background:#f2a541">${icon('clock')}</span><span class="grow"><b>Puzzle Rush</b><small>3 or 5 minutes, 3 strikes</small></span></div></div>
-    ${swatchHTML((st.tiles || {}).c, '<button type="button" role="radio" class="sw-c sw-th" data-sw="" aria-label="Theme colour" title="Theme colour"></button>')}${rangeHTML('tzD', 'Darkness')}${rangeHTML('tzO', 'Opacity')}
+    ${swatchHTML(lookOf('tiles').c, '<button type="button" role="radio" class="sw-c sw-th" data-sw="" aria-label="Theme colour" title="Theme colour"></button>')}${rangeHTML('tzD', 'Darkness')}${rangeHTML('tzO', 'Opacity')}
     <div class="acts"><button class="btn ghost" id="tzReset">Reset</button><button class="btn primary" id="tzDone">Done</button></div>`, s => {
-    const draw = () => { const t = st.tiles || {}; applyTiles(); paintControls(s, t.c || '', [['tzD', pct(t.d, t.c ? 0 : TILE_D())], ['tzO', pct(t.o, 100)]]); };
-    const set = o => { st.tiles = Object.assign({}, st.tiles, o); saveSettings(); draw(); };
+    const draw = () => { const t = lookOf('tiles'); applyLook(); tabs(); paintControls(s, t.c || '', [['tzD', pct(t.d, t.c ? 0 : TILE_D())], ['tzO', pct(t.o, 100)]]); };
+    const tabs = bindLookTabs(s, 'tiles', () => draw());
+    const set = o => { const { c, d, o: op } = lookOf('tiles'); setLook('tiles', lookTab, Object.assign({ c, d, o: op }, o)); saveSettings(); draw(); };
     $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw || null, d: null }));
     $('#swAny', s).oninput = e => set({ c: e.target.value, d: null });
     $('#tzD', s).oninput = e => set({ d: +e.target.value }); $('#tzO', s).oninput = e => set({ o: +e.target.value });
-    $('#tzReset', s).onclick = () => { st.tiles = null; saveSettings(); draw(); };
+    $('#tzReset', s).onclick = () => { setLook('tiles', lookTab, null); saveSettings(); draw(); };
     $('#tzDone', s).onclick = closeSheet;
     draw();
-  }, () => rerender());
+  }, lookDone);
+}
+/* ---------------- the page background: a colour and a design behind every tab ----------------
+   bg = c colour (none: the theme's), a design, s design strength, m matching buttons and tiles (Vice City only).
+   Designs are drawn for the size of the window. Games, puzzles and books take the colour, never the design. */
+const BG_SWATCH = [['#000000', 'Pure black'], ['#1f2023', 'Charcoal'], ['#2b323b', 'Slate'], ['#131c31', 'Midnight navy'], ['#1b3557', 'Deep blue'], ['#123b3b', 'Dark teal'], ['#1f3a22', 'Forest green'], ['#42191f', 'Burgundy'], ['#2a2148', 'Dark violet'], ['#3f2a1c', 'Walnut brown'], ['#3f2038', 'Plum'], ['#ece6da', 'Ivory']];
+const bgStars = (w, h, n) => artMany(n, 19, r => `<circle cx="${(r() * w).toFixed(0)}" cy="${(r() * h).toFixed(0)}" r="${(.6 + r() * 1.2).toFixed(1)}" fill="#fff" opacity="${(.3 + r() * .6).toFixed(2)}"/>`);
+const bgGlow = (id, w, h, a) => `<defs>${a.map(([, , , , c, o], i) => `<radialGradient id="${id}${i}"><stop stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}</defs>${a.map(([x, y, rx, ry], i) => `<ellipse cx="${w * x}" cy="${h * y}" rx="${w * rx}" ry="${h * ry}" fill="url(#${id}${i})"/>`).join('')}`;
+const bgArea = (w, h) => clamp(w * h / 329160, .3, 5);
+const BG_PC = ['M7 21h11v-2H7zm1-3h9c0-3-1.600-4.400-1.600-7.300 0-1.300.6-2.200 1.600-3l-1.200-2.400C14 4.100 12 3 9.600 3L9 5.200 7 6l.6 2.200L6 9.600l1.200 2c1.800-.9 3-.8 4.600-1.800C10.500 13 8 14.400 8 18z', 'M12 3a4 4 0 0 0-2.400 7.200L8 12h2.400c0 3-1 5-3.400 7v2h10v-2c-2.400-2-3.400-4-3.400-7H16l-1.600-1.800A4 4 0 0 0 12 3z', 'M6 3h3v2h2V3h2v2h2V3h3v5l-2 2v7l2 2v2H6v-2l2-2v-7L6 8z'];
+const bgDash = (w, y, h, n, seed, cols) => artMany(n, seed, r => `<rect x="${(r() * w).toFixed(0)}" y="${(y + 6 + r() * (h - y - 8)).toFixed(0)}" width="${(8 + r() * 32).toFixed(0)}" height="2" fill="${cols[Math.floor(r() * cols.length)]}" opacity="${(.15 + r() * .4).toFixed(2)}"/>`);
+const BG_ART = [
+  ['none', 'Plain', null, () => ''],
+  ['vsun', 'Sunset Strip', '#2a0f45', (w, h) => { const y = h * .7; return VC.sky('bv1', w, h, [[0, '#2a0f45'], [.3, '#6b1f7c'], [.52, '#a82a72'], [.7, '#d9654f'], [.701, '#210b3b'], [1, '#1c0a33']]) + `<g opacity=".5">${VC.sun('bv1', w / 2, h * .58, 120)}</g><rect y="${y}" width="${w}" height="${h - y}" fill="#210b3b"/>` + `<g transform="translate(${w / 2 - 110})">${bgDash(190, y, h, 40, 9, ['#ff7aa8'])}</g>` + VC.palm(26, h * .39, 1.05, '#14052a') + VC.palm(w - 20, h * .46, .95, '#14052a', true); }, { ac: '#ff5cab', ti: '#180828' }],
+  ['vneon', 'Neon Nights', '#0d0628', (w, h) => { const y = h * .76; return VC.sky('bv2', w, h, [[0, '#0d0628'], [.45, '#2b0f5a'], [.75, '#7a1c86'], [.76, '#0d0628'], [1, '#0a0420']]) + bgStars(w, h * .5, 80 * bgArea(w, h)) + VC.city(w, y, '#090318', 7, 150) + `<path d="M0 ${y}h${w}" stroke="#ff4fa3" stroke-width="2"/>` + bgDash(w, y, h, 70 * bgArea(w, h), 3, ['#ff4fa3', '#35e0e6']) + VC.palm(22, h * .43, 1, '#05020f') + VC.palm(w - 18, h * .38, 1.1, '#05020f', true); }, { ac: '#35e0e6', ti: '#0a041c' }],
+  ['vgrid', 'Retro Grid', '#16082f', (w, h) => { const y = h * .61; let g = ''; for (let i = -40; i <= 40; i++) g += `<path d="M${w / 2 + i * 16} ${y}L${w / 2 + i * 95} ${h}"/>`; for (let k = 0; k < 11; k++) g += `<path d="M0 ${(y + (h - y) * Math.pow(k / 10, 2.1)).toFixed(0)}h${w}"/>`; return VC.sky('bv3', w, h, [[0, '#16082f'], [.35, '#3a1068'], [.61, '#b0257f']]) + bgStars(w, h * .5, 80 * bgArea(w, h)) + `<g opacity=".5">${VC.sun('bv3', w / 2, h * .54, 110)}</g><rect y="${y}" width="${w}" height="${h - y}" fill="#12052a"/><g stroke="#35e0e6" stroke-width="1.3" opacity=".5">${g}</g><path d="M0 ${y}h${w}" stroke="#ff4fa3" stroke-width="2.5"/>`; }, { ac: '#ff5cab', ti: '#100524' }],
+  ['vocean', 'Ocean Drive', '#0b3a4a', (w, h) => { const wave = (y, c) => { let d = `M-10 ${y}`; for (let x = -10; x < w; x += 200) d += `q50-26 100 0t100 0`; return `<path d="${d}" stroke="${c}"/>`; }; return VC.sky('bv4', w, h, [[0, '#0b3a4a'], [.4, '#11707c'], [.7, '#a84580'], [1, '#5b1f63']]) + VC.palm(20, h * .36, 1.2, '#06222d') + VC.palm(w - 24, h * .42, 1.15, '#06222d', true) + VC.palm(w * .77, h * .62, .8, '#06222d') + `<g fill="none" stroke-width="3" opacity=".6">${wave(h * .76, '#ff8fc7')}${wave(h * .785, '#7ff3ea')}</g>`; }, { ac: '#ff8fc7', ti: '#051a22' }],
+  ['board', 'Chessboard', '#23291f', (w, h) => `<defs><linearGradient id="bbg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="bbm"><rect width="${w}" height="${h}" fill="url(#bbg)"/></mask><pattern id="bbp" width="78" height="78" patternUnits="userSpaceOnUse"><path d="M0 0h39v39H0zM39 39h39v39H39z" fill="#81b64c" fill-opacity=".34"/></pattern></defs><rect width="${w}" height="${h}" fill="url(#bbp)" mask="url(#bbm)"/>`],
+  ['pieces', 'Chess pieces', '#2b2723', (w, h) => { let g = ''; for (let y = 0, j = 0; y < h; y += 62, j++) for (let x = j % 2 ? 20 : -14, i = 0; x < w; x += 68, i++) g += `<path transform="translate(${x} ${y}) scale(1.5)" d="${BG_PC[(i + j) % 3]}"/>`; return `<g fill="#e8d9b8" opacity=".2">${g}</g>`; }],
+  ['rain', 'Rainy night', '#14202c', (w, h) => `<g stroke="#8fc6ee" stroke-width="1.6" stroke-linecap="round">${artMany(330 * bgArea(w, h), 41, r => { const l = 12 + r() * 22; return `<path d="M${(r() * (w + 20)).toFixed(0)} ${(r() * h).toFixed(0)}l${(-l * .28).toFixed(1)} ${l.toFixed(1)}" opacity="${(.2 + r() * .4).toFixed(2)}"/>`; })}</g>`],
+  ['bolts', 'Lightning', '#17152c', (w, h) => { let g = '', i = 0; const r = artRnd(77); for (let y = 0; y < h; y += 125) for (let x = -10; x < w; x += 105, i++) g += `<path transform="translate(${(x + r() * 40).toFixed(0)} ${(y + r() * 40).toFixed(0)}) rotate(${(r() * 24 - 8).toFixed(0)}) scale(${(.45 + r() * .35).toFixed(2)})" d="${BOLT}" fill="${i % 3 ? '#b9a8ff' : '#ffd65c'}" opacity="${i % 3 ? .2 : .36}"/>`; return bgGlow('bbl', w, h, [[.9, .47, .67, .31, '#7d66ff', .5], [.08, .83, .56, .26, '#7d66ff', .5]]) + g; }],
+  ['stars', 'Starry night', '#0d1330', (w, h) => bgStars(w, h, 260 * bgArea(w, h))],
+  ['aurora', 'Northern lights', '#0c1a24', (w, h) => bgGlow('bau', w, h, [[.15, .38, .95, .36, '#3cdc96', .5], [.95, .55, .95, .32, '#5082ff', .5], [.3, .88, 1.05, .36, '#9650e6', .5]])],
+  ['marble', 'Dark marble', '#1b1c1f', (w, h) => `<filter id="bmf" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".005 .009" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 .85  0 0 0 0 .87  0 0 0 0 .92  1 0 0 0 0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 .1 .12 .16 .2 .3 1 .3 .16 .22 .9 .2 .1 .05 0 0"/></feComponentTransfer></filter><rect width="${w}" height="${h}" filter="url(#bmf)" opacity=".32"/>`],
+  ['wood', 'Walnut wood', '#3a2517', (w, h) => { let g = ''; for (let x = 98; x < w; x += 98) g += `<path d="M${x} 0v${h}"/>`; return `<filter id="bwf" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".09 .004" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 .8  0 0 0 0 .5  0 0 0 0 .28  1.9 0 0 0 -.6"/></filter><rect width="${w}" height="${h}" filter="url(#bwf)" opacity=".28"/><g stroke="#170d06" stroke-width="2">${g}</g>`; }],
+  ['moves', 'Score sheet', '#26211b', (w, h) => { const m = '1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8'.split(' '); let l = '', t = ''; for (let i = 0; i * 27 < h + 27; i++) { l += `<path d="M0 ${i * 27 + 8}h${w}"/>`; t += `<text x="${-(i * 37 % 90)}" y="${i * 27 + 2}">${Array(Math.ceil(w / 900) + 1).fill(m.slice(i % 8).concat(m.slice(0, i % 8)).join(' ')).join(' ')}</text>`; } return `<g stroke="#e8d9b8" opacity=".12">${l}</g><g fill="#e8d9b8" opacity=".13" font-family="Georgia,serif" font-style="italic" font-size="17">${t}</g>`; }],
+  ['royal', 'Royal diamonds', '#24162f', (w, h) => `<defs><pattern id="brp" width="52" height="78" patternUnits="userSpaceOnUse"><path d="M26 0l26 39-26 39L0 39z" fill="#b07ae0" fill-opacity=".14" stroke="#e8b931" stroke-opacity=".3"/><g fill="#e8b931" fill-opacity=".6"><circle cx="26" r="2.5"/><circle cx="26" cy="78" r="2.5"/></g></pattern></defs><rect width="${w}" height="${h}" fill="url(#brp)"/>`],
+  ['embers', 'Embers', '#1d0f0b', (w, h) => `<defs><linearGradient id="beg" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#ff5a1f" stop-opacity="0"/><stop offset="1" stop-color="#ff5a1f" stop-opacity=".5"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#beg)"/><g fill="#ffb35c">${artMany(170 * bgArea(w, h), 33, r => `<circle cx="${(r() * w).toFixed(0)}" cy="${(h * Math.sqrt(r())).toFixed(0)}" r="${(.8 + r() * 2.2).toFixed(1)}" opacity="${(.3 + r() * .6).toFixed(2)}"/>`)}</g>`],
+  ['emerald', 'Emerald glow', '#0f1a14', (w, h) => bgGlow('bem', w, h, [[.9, .36, .85, .34, '#81b64c', .5], [.05, .62, .95, .36, '#18825a', .55], [.8, .96, .95, .32, '#81b64c', .4]])]
+];
+const bgArt = k => BG_ART.find(x => x[0] === k) || BG_ART[0];
+const bgS = tab => { const p = lookOf('bg', tab), a = bgArt(p.a); return { c: a[4] ? a[2] : isHex(p.c) ? p.c : null, a: a[0], s: pct(p.s, 100), m: p.m !== false }; };
+const bgMatch = () => { const b = bgS(); return b.m && bgArt(b.a)[4] || null; };
+const bgURL = (k, w, h) => k === 'none' ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${bgArt(k)[3](w, h)}</svg>`)}")`;
+const bgTone = c => inkFor(hexRgb(c)) === 'light' ? 'dark' : 'light'; // which theme's text and tiles read best on it
+// colours first: a light colour brings the light theme's text and tiles with it, a dark one the dark theme's
+function applyBg() {
+  const root = document.documentElement, b = bgS(), mt = bgMatch(), set = (k, v) => v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
+  if (b.c) {
+    const c = hexRgb(b.c), th = bgTone(b.c), dark = th === 'dark';
+    root.dataset.theme = th; root.dataset.bgC = '1';
+    set('--bg', rgba(c, 1)); set('--bg2', rgba(mixRgb(c, dark ? [0, 0, 0] : [255, 255, 255], dark ? .22 : .55), 1)); set('--edge', rgba(mixRgb(c, [0, 0, 0], dark ? .42 : .14), 1));
+  } else { delete root.dataset.bgC; ['--bg', '--bg2', '--edge'].forEach(k => set(k)); }
+  set('--ac', mt && mt.ac);
+  if (b.a === 'none') delete root.dataset.bgA; else root.dataset.bgA = b.a;
+  drawBg();
+}
+function drawBg() {
+  const el = $('#bgArt'), b = bgS(); if (!el) return;
+  el.hidden = b.a === 'none'; el.style.opacity = b.s / 100;
+  if (el.hidden) { drawBg.k = ''; el.style.backgroundImage = 'none'; return; }
+  const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight, o = drawBg;
+  if (o.k === b.a && o.w === w && Math.abs(o.h - h) < 120) return; // a phone's address bar sliding away is no reason to redraw
+  o.k = b.a; o.w = w; o.h = h; el.style.backgroundImage = bgURL(b.a, w, h);
+}
+addEventListener('resize', () => { clearTimeout(drawBg.t); drawBg.t = setTimeout(drawBg, 200); });
+function bgSheet() {
+  const st = S.settings, base = st.theme === 'light' || st.theme === 'auto' && mqLight && mqLight.matches ? '#f2efe9' : '#302e2b';
+  lookTab = '';
+  openSheet(`<h3>Background</h3>${lookTabsHTML()}
+    <div class="cz-prev bz-prev"><div class="bz-art" id="bzArt"></div><div class="stats"><div class="stat"><b>12</b><span>Books</span></div><div class="stat"><b>4</b><span>Completed</span></div><div class="stat"><b>9h</b><span>Studied</span></div></div><div class="pills gr"><span class="pill on">Training plan</span><span class="pill">Activity</span></div></div>
+    <div class="field"><span>Design</span><div class="ca-grid bz-grid" role="radiogroup" aria-label="Design">${BG_ART.map(([k, l, c]) => `<button type="button" role="radio" class="ca-opt" data-bz="${k}"><span class="ca-th" style="background-color:${c || base};background-image:${bgURL(k, 390, 640).replace(/"/g, '&quot;')}"></span>${l}</button>`).join('')}</div></div>
+    <label class="mo-r" id="bzMRow"><span class="grow"><b>Matching buttons and tiles</b><small>Neon buttons, and tinted tiles unless you chose your own</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="bzM" aria-label="Matching buttons and tiles"></span></label>
+    <div id="bzCol">${swatchHTML(bgS().c, `<button type="button" role="radio" class="sw-c" data-sw="" aria-label="Theme colour" title="Theme colour" style="--c:${base}"></button>`, BG_SWATCH)}</div>${rangeHTML('bzS', 'Design strength')}<p class="mute small">Game boards, puzzles and open books show the colour only.</p>
+    <div class="acts"><button class="btn ghost" id="bzReset">Reset</button><button class="btn primary" id="bzDone">Done</button></div>`, s => {
+    const draw = () => {
+      const b = bgS(), vice = !!bgArt(b.a)[4]; applyLook(); tabs(); paintControls(s, b.c || '', [['bzS', b.s]]); $('#bzS', s).disabled = b.a === 'none';
+      $('#bzArt', s).style.cssText = `opacity:${b.s / 100};background-image:${bgURL(b.a, 390, 640)}`;
+      $('#bzMRow', s).hidden = !vice; $('#bzCol', s).hidden = vice; $('#bzM', s).checked = b.m;
+      $$('[data-bz]', s).forEach(x => { const on = x.dataset.bz === b.a; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
+    };
+    const tabs = bindLookTabs(s, 'bg', () => draw());
+    const set = o => { setLook('bg', lookTab, Object.assign(bgS(), o)); saveSettings(); draw(); };
+    $$('[data-bz]', s).forEach(b => b.onclick = () => set({ a: b.dataset.bz, c: bgArt(b.dataset.bz)[2] }));
+    $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw || null }));
+    $('#swAny', s).oninput = e => set({ c: e.target.value });
+    $('#bzS', s).oninput = e => set({ s: +e.target.value }); $('#bzM', s).onchange = e => set({ m: e.target.checked });
+    $('#bzReset', s).onclick = () => { setLook('bg', lookTab, null); saveSettings(); draw(); };
+    $('#bzDone', s).onclick = closeSheet;
+    draw();
+  }, lookDone);
 }
 /* ---------------- MORE: add things, and every setting ---------------- */
 function openSettings() { if (S.route === 'more') rerender(); else location.hash = '#more'; }
@@ -646,7 +771,7 @@ function renderMore() {
   const row = (id, ic, c, l, sub, o = {}) => `<button class="mo-r" id="${id}">${o.lead || `<span class="fa-ic" style="background:${c}">${icon(ic)}</span>`}<span class="grow"><b>${l}</b><small${o.subId ? ` id="${o.subId}"` : ''}>${sub}</small></span>${o.end || icon('fwd')}</button>`;
   const group = (t, h) => `<section class="mo-g"><h2>${t}</h2><div class="card mo-c">${h}</div></section>`;
   const look = `${(st.theme || 'dark') === 'auto' ? 'Matches your device' : (st.theme === 'light' ? 'Light' : 'Dark') + ' theme'} · ${(BOARDS.find(b => b[0] === (st.boardTheme || 'green')) || BOARDS[0])[1]} board · ${(PIECE_SETS.find(p => p[0] === (st.pieces || 'cburnett')) || PIECE_SETS[0])[1]} pieces · sounds ${st.sound === false ? 'off' : 'on'}`;
-  const p = cardS();
+  const p = cardS(), bg = bgS();
   v.innerHTML = `<h1>More</h1><p class="sub">Add to your library and set up the app.</p><div class="mo">
     ${group('Add', row('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + row('moImport', 'upload', '#f2a541', 'Import a game', 'chess.com, PGN file or paste') + row('moNote', 'note', '#7fb8f0', 'Quick note', 'Jot down an idea'))}
     ${group('Profile', `<label class="mo-r mo-in"><span class="fa-ic" style="background:#9a958d">${icon('note')}</span><b>Name</b><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>`
@@ -654,6 +779,7 @@ function renderMore() {
       + row('setCard', '', '', 'Profile card', `${esc(CARD_ART.find(x => x[0] === p.a)[1])} design · colour and opacity`, { lead: `<span class="mo-card" style="background:${rgba(hexRgb(p.c), p.o / 100)}" aria-hidden="true">${p.a === 'none' ? '' : cardArt(p.a)}</span>` })
       + `<div class="mo-cc"><small class="mute">chess.com account</small><div id="setCcBox">${ccBoxHTML()}</div></div>`)}
     ${group('Appearance', row('setLook', '', '', 'Theme, board, pieces and sounds', esc(look), { lead: `<span class="lk-mini" aria-hidden="true">${K.miniBoardHTML('4k3/8/8/8/8/8/8/4K2N w - - 0 1')}</span>` })
+      + row('setBg', '', '', 'Background', ownTabs('bg').length ? 'Different on each tab' : bg.a === 'none' ? 'Colours, designs and Vice City' : `${esc(bgArt(bg.a)[1])} on every tab`, { lead: `<span class="mo-card mo-bg" style="background-color:var(--bg);background-image:${bgURL(bg.a, 390, 390).replace(/"/g, '&quot;')}" aria-hidden="true"></span>` })
       + row('setTiles', '', '', 'Tiles', 'Colour, darkness and opacity', { lead: '<span class="mo-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' }))}
     ${group('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
       <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
@@ -668,6 +794,7 @@ function renderMore() {
   $('#setCard').onclick = cardSheet;
   bindCcBox($('#setCcBox'));
   $('#setLook').onclick = () => lookSheet(true);
+  $('#setBg').onclick = bgSheet;
   $('#setTiles').onclick = tileSheet;
   $('#setPzAuto').onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
   $('#setPzXl').onclick = e => pxXlToggle(e.currentTarget);
@@ -2485,8 +2612,8 @@ function applyLook() {
     if (ok) { if ((S.settings.pieces || 'cburnett') === set) root.dataset.pieces = set; }
     else if ((S.settings.pieces || 'cburnett') === set) { delete root.dataset.pieces; toast("That piece style isn't available here, so the classic pieces are shown"); }
   });
-  applyTiles();
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = th === 'light' ? '#ffffff' : '#262421';
+  applyBg(); applyTiles();
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bgS().c ? getComputedStyle(root).getPropertyValue('--bg2').trim() : th === 'light' ? '#ffffff' : '#262421';
 }
 if (mqLight) { try { mqLight.addEventListener('change', () => { if (S.settings.theme === 'auto') applyLook(); }); } catch (e) { /* old browsers */ } }
 function lookSheet(back) {
@@ -2513,7 +2640,16 @@ function lookSheet(back) {
     <div class="field"><span>Checkmate sound</span><div class="snd-grid" role="radiogroup" aria-label="Checkmate sound">${MATE_SOUNDS.map(([k, l]) => `<button type="button" role="radio" class="snd-opt" data-mate="${k}">${l}</button>`).join('')}</div></div>
     <div class="acts"><button class="btn ghost" id="lkTest">Play a test sound</button><button class="btn primary" id="lkDone">${back ? 'Back to settings' : 'Done'}</button></div>
     <p class="mute small">Piece sets: Classic by Colin M.L. Burnett (CC BY-SA 3.0), Merida by Armando Hernandez Marroquin (GPLv2+), Chessnut by Alexis Luengas (Apache 2.0), Fantasy, Celtic and Spatial by Maurizio Monge (MIT), Papercut by Nikolay Anzarov (CC BY 4.0).</p>`, s => {
-    const set = (k, v) => { st[k] = v; saveSettings(); applyLook(); draw(s); };
+    const set = (k, v) => {
+      st[k] = v;
+      if (k === 'theme' && st.bg) { // backgrounds that would keep the other theme's look give way
+        const th = v === 'auto' ? (mqLight && mqLight.matches ? 'light' : 'dark') : v, off = t => { const c = bgS(t).c; return c && bgTone(c) !== th; };
+        const tabs = ownTabs('bg').filter(off), all = off(''); tabs.forEach(t => setLook('bg', t, null));
+        if (all) { const t = (st.bg || {}).t; st.bg = t ? { t } : null; }
+        if (all || tabs.length) toast(`Background reset to fit the ${th} theme`);
+      }
+      saveSettings(); applyLook(); draw(s);
+    };
     $$('[data-th]', s).forEach(b => b.onclick = () => set('theme', b.dataset.th));
     $$('[data-bt]', s).forEach(b => b.onclick = () => set('boardTheme', b.dataset.bt));
     $$('[data-ps]', s).forEach(b => b.onclick = () => set('pieces', b.dataset.ps));
@@ -5454,8 +5590,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'pcard', 'tiles'];
-const SYNC_DEF = { pcard: null, tiles: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles'];
+const SYNC_DEF = { bg: null, pcard: null, tiles: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -6228,6 +6364,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

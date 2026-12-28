@@ -34,7 +34,7 @@ i[data-icon] svg{width:100%;height:100%}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg2);border-top:1px solid var(--edge);padding-bottom:var(--safe-b)}
 .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:var(--tabh);color:var(--dim);text-decoration:none;font-size:13px;font-weight:600}
 .tabs a.on{color:var(--ink)}
-.tabs a.on i{color:var(--green)}
+.tabs a.on i{color:var(--ac,var(--green))}
 .fab-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .fab-act{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 10px;border-radius:12px;background:var(--tile2);cursor:pointer}
 .fab-act:focus-visible{outline:3px solid var(--blue)}
@@ -117,7 +117,7 @@ textarea.input{min-height:140px;font-family:ui-monospace,Menlo,Consolas,monospac
 
 /* ---------- home ---------- */
 .profile{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-.avatar{width:72px;height:72px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(140deg,#4d4a45,#2b2926);border:3px solid var(--green);font-weight:800;font-size:28px}
+.avatar{width:72px;height:72px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(140deg,#4d4a45,#2b2926);border:3px solid var(--ac,var(--green));font-weight:800;font-size:28px}
 .profile h1{margin:0;font-size:30px}
 .profile .band{color:var(--mute);font-size:20px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
@@ -1053,8 +1053,8 @@ body.px-lock{overflow:hidden}
 .ca-kn{position:absolute;right:-22px;top:50%;height:122%;aspect-ratio:1;transform:translateY(-45%);background-size:100%;background-repeat:no-repeat;opacity:.85}
 .ca-army{position:absolute;inset:auto 0 0;display:flex;justify-content:flex-end;opacity:.42}
 .ca-army i{flex:0 1 62px;aspect-ratio:1;background-size:100%;background-repeat:no-repeat}
-.pc-rank{all:unset;box-sizing:border-box;display:block;position:relative;width:100%;height:6px;border-radius:0 0 6px 6px;background:color-mix(in srgb,var(--green) 24%,var(--bg));cursor:pointer}
-.pc-rank b{display:block;height:100%;min-width:4px;border-radius:0 3px 3px 6px;background:var(--green)}
+.pc-rank{all:unset;box-sizing:border-box;display:block;position:relative;width:100%;height:6px;border-radius:0 0 6px 6px;background:color-mix(in srgb,var(--ac,var(--green)) 24%,var(--bg));cursor:pointer}
+.pc-rank b{display:block;height:100%;min-width:4px;border-radius:0 3px 3px 6px;background:var(--ac,var(--green))}
 button.pc-rank::after{content:"";position:absolute;inset:-14px 0 -12px}
 .pc-rank:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 span.pc-rank{cursor:default}
@@ -1084,8 +1084,8 @@ span.pc-rank{cursor:default}
   --ink:#1e1c19;--gold:#6b4a00;--blue:#1b4f8c;--pink:#7a2a96;--err:#9c2413;color-scheme:light}
 :root[data-tile-c] .px-hero{background:var(--tile)}
 /* ---------- green pills ---------- */
-.gr .pill:not(.mine){border-color:var(--green-t,var(--green));color:var(--green-t,var(--green))}
-.gr .pill.on:not(.mine){background:var(--green-t,var(--green));color:#17230c}
+.gr .pill:not(.mine){border-color:var(--ac,var(--green-t,var(--green)));color:var(--ac,var(--green-t,var(--green)))}
+.gr .pill.on:not(.mine){background:var(--ac,var(--green-t,var(--green)));color:#17230c}
 :root[data-theme=light] .gr .pill.on:not(.mine){color:#fff}
 /* ---------- More ---------- */
 .mo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px 24px;align-items:start}
@@ -1129,6 +1129,23 @@ span.pc-rank{cursor:default}
 :root[data-tile-c][data-tile-ink=dark] .px-streak b{color:var(--ink)}
 :root[data-tile-c][data-tile-ink=dark] .px-diff button{border-color:var(--warm)}
 /* designs with a picture on the right leave room for a longer name */
-.pcard:is(.art-bolts,.art-knight,.art-crown) :is(h1,.pc-nm){font-size:25px}
+.pcard:is(.art-bolts,.art-knight,.art-crown,.art-vsun,.art-vneon,.art-vgrid,.art-vocean) :is(h1,.pc-nm){font-size:25px}
 .pcard.art-rank :is(h1,.pc-nm){font-size:23px}.pcard.art-rank{padding-right:106px}.pcard.art-rank .band{font-size:16px}.pcard.art-rank .band .small{font-size:13px}
 .pcard .ca-army{opacity:.3}
+/* ---------- your own page background ---------- */
+#bgArt{position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background-size:100% 100%;will-change:transform}
+:root[data-bg-c]{--mute:color-mix(in srgb,var(--ink) 80%,transparent);--dim:color-mix(in srgb,var(--ink) 66%,transparent)}
+:root[data-bg-c] .gr .pill:not(.on){background:var(--tile2s)}
+/* words straight on a design get a soft edge in the page colour */
+:root[data-bg-a] #view{text-shadow:0 0 3px var(--bg),0 0 8px var(--bg)}
+:root[data-bg-a] #view :is(.tr-card,.qn,.gm-fb,.px-daily,.px-mode,.px-fb,.px-rush,.px-bookhint,.px-row,.op-hero,.op-ch,.op-info,.op-side,.px-moves,.fab-act,.sr-hit,.px-th,.px-stat-grid div,.px-chart,.px-hist,.op-st,.op-line,.op-g,.op-x,.op-rep,.op-rep2,.card,.stat,details.plan,.rec,.game-card,.px-hero,.pcard,.btn,.pill,.seg,select,input){text-shadow:none}
+.bz-prev{overflow:hidden;isolation:isolate}.bz-prev .pills{padding-bottom:2px}
+.bz-art{position:absolute;inset:0;z-index:-1;background-size:100% auto;background-position:50% 60%}
+.bz-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}.bz-grid .ca-opt{text-align:center;line-height:1.25;align-content:start}
+.bz-grid .ca-th{height:112px;background-size:100% 100%}.mo-bg{background-size:cover}
+.bz-prev .pill{display:inline-flex;align-items:center}
+.lk-tabs{grid-template-columns:repeat(5,1fr);margin:10px 0 8px}.lk-tabs button{position:relative;font-size:14px;padding:4px 2px}
+.lk-tabs button.own::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--ac,var(--green))}
+.lk-note{margin:0;min-height:42px}
+.pcard:is(.art-vsun,.art-vneon,.art-vgrid,.art-vocean){--card:rgba(14,5,34,.6);--mute:#f1e8f4;--dim:#e2d6e8}
+.pcard:is(.art-vsun,.art-vneon,.art-vgrid,.art-vocean) .pc-art{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.35) 45%,#000 75%);mask-image:linear-gradient(90deg,rgba(0,0,0,.35) 45%,#000 75%)}
