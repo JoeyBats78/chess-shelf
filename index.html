@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#262421">
+<meta name="theme-color" content="#211711">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,20 +11,14 @@
 <link rel="apple-touch-icon" href="icon-apple.png">
 <title>Chess Shelf</title>
 <meta name="claude:search" content="Chess Shelf is a mobile-first chess reading app: upload chess books (PDF, EPUB, text, Word, comic archives) and PGN files, read them, and play through the games on a built-in chessboard beside the page. A 3D wooden bookshelf shows every book with a gold bookmark when finished or a red bookmark showing percent read. It also lists recommended chess books by rating band, a daily reading goal, a training plan and an activity heatmap, in a dark chess-site style.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="preload" href="fonts/young-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="pieces.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div id="bgArt" aria-hidden="true" hidden></div>
 <div id="app">
-  <aside class="side">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Chess Shelf</span></div>
-  </aside>
-  <header class="top">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Chess Shelf</span></div>
-  </header>
+  <aside class="side" aria-hidden="true"></aside>
   <div id="banner" class="banner" hidden></div>
   <main id="view" tabindex="-1"><p class="loading">Loading your library…</p></main>
   <nav class="tabs" id="tabs" aria-label="Sections">

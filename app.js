@@ -39,6 +39,7 @@ const P = {
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',
   grid: '<path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', engine: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M7 13h10"/><path d="M9.5 16.5h5" opacity=".6"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
+  sliders: '<path d="M4 8h9M19 8h1M4 16h2M12 16h8"/><circle cx="16" cy="8" r="2.6"/><circle cx="9" cy="16" r="2.6"/>', first: '<path d="M19 6l-8 6 8 6zM6 5v14"/>', flip: '<path d="M17 3l4 4-4 4"/><path d="M3 11V9a2 2 0 0 1 2-2h16"/><path d="M7 21l-4-4 4-4"/><path d="M21 13v2a2 2 0 0 1-2 2H3"/>', palette: '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.600-2.200-.6-1.700.4-3.300 2.200-3.300H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.500" cy="11" r=".8"/><circle cx="11" cy="7.500" r=".8"/><circle cx="15.500" cy="8.500" r=".8"/>',
   play: '<path d="M7 4l13 8-13 8z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -91,7 +92,7 @@ const DB = {
 
 const S = {
   books: [], games: [], activity: {}, tasks: [], notes: [], route: 'home',
-  settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', boardTheme: 'green', pieces: 'cburnett', sound: true },
+  settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', skin: 'study', boardTheme: null, pieces: 'cburnett', sound: true },
   ui: { recBand: null, recQuery: '' }
 };
 const saveBook = b => DB.put('books', b);
@@ -180,6 +181,34 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
+/* Notes under a board. On a phone they are a sheet that rests below the buttons and pulls up over the board; anywhere bigger they are just part of the page.
+   main = what stays visible above it, scr = the screen that scrolls. */
+const PULL_MQ = matchMedia('(max-width:859px) and (min-height:560px)');
+function bindPull(p, main, scr) {
+  const MIN = 84, h = document.createElement('button'); let up = false, on = p.classList.contains('pull');
+  h.type = 'button'; h.className = 'pull-h'; h.innerHTML = '<i></i>'; p.prepend(h);
+  const top = () => { const t = $('.px-top,.rd-top', scr); return t ? t.offsetHeight : 0; };
+  const low = () => { const box = $('.bv-body', scr) || scr; return Math.max(MIN, scr.clientHeight - (main.getBoundingClientRect().bottom - scr.getBoundingClientRect().top + box.scrollTop) - 10); };
+  const high = () => scr.clientHeight - top() - 10;
+  const act = () => on && PULL_MQ.matches;
+  function fit() {
+    const a = act(); p.classList.toggle('pull', on); scr.classList.toggle('has-pull', a);
+    h.hidden = !a; h.setAttribute('aria-expanded', String(up)); h.setAttribute('aria-label', up ? 'Lower the notes' : 'Pull up the notes');
+    if (!a) { p.style.height = ''; return; }
+    if (scr.hidden) return;
+    p.style.height = Math.round(up ? high() : low()) + 'px';
+  }
+  const set = v => { if (up !== v) { up = v; if (!v) p.scrollTop = 0; } fit(); };
+  let d = null;
+  h.onpointerdown = e => { d = { y: e.clientY, h: p.offsetHeight, m: 0 }; try { h.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } };
+  h.onpointermove = e => { if (!d) return; d.m = d.y - e.clientY; if (Math.abs(d.m) > 4) { p.classList.add('drag'); p.style.height = clamp(d.h + d.m, MIN, high()) + 'px'; } };
+  const end = () => { if (!d) return; const m = d.m; d = null; p.classList.remove('drag'); if (Math.abs(m) > 4) { h.dragged = true; set(Math.abs(m) > 40 ? m > 0 : up); } };
+  h.onpointerup = end; h.onpointercancel = end;
+  h.onclick = () => { if (h.dragged) { h.dragged = false; return; } set(!up); };
+  try { new ResizeObserver(() => { if (!d) fit(); }).observe(main); } catch (e) { /* old browser */ }
+  addEventListener('resize', fit); fit();
+  return { fit, up: () => set(true), down: () => set(false), use: v => { on = v; fit(); }, isUp: () => up };
+}
 let sheetClose = null;
 function openSheet(html, mount, onClose) {
   const w = $('#sheetWrap'), old = $('#sheet');
@@ -214,8 +243,8 @@ async function copyText(t, msg) {
 function lockScroll() { document.body.style.overflow = (!$('#reader').hidden || !$('#boardView').hidden) ? 'hidden' : ''; }
 
 /* ---------------- router ---------------- */
-const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore };
-const TAB_OF = { books: 'shelf', games: 'train' };
+const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore, look: renderLook };
+const TAB_OF = { books: 'shelf', games: 'train', look: 'more' };
 const tabY = {}; // each page keeps its place while you are on another one
 function route() {
   $('#toast').classList.remove('on');
@@ -229,16 +258,17 @@ function route() {
   if (S.route !== was) scrollTo(0, tabY[S.route] || 0);
 }
 /* the phone's Back button (or browser Back) closes what is on top: each open layer has its own history entry */
-const LAYERS = ['sheetWrap', 'coScreen', 'fgScreen', 'pxScreen', 'opScreen', 'boardView', 'reader'];
+const LAYERS = ['rankUp', 'sheetWrap', 'ocScreen', 'coScreen', 'fgScreen', 'pxScreen', 'opScreen', 'boardView', 'reader'];
 const layersOpen = () => LAYERS.filter(id => { const e = document.getElementById(id); return e && !e.hidden; }).length;
 const layersHist = () => (history.state && history.state.ov) || 0;
-function closeTop() { if (!$('#sheetWrap').hidden) closeSheet(); else if (CO.on) coClose(); else if (FG.on && !PX.on && !$('#fgScreen').hidden) fgClose(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (!$('#boardView').hidden) leaveBoard(); else if (!$('#reader').hidden) closeReader(); }
+function closeTop() { if ($('#rankUp') && !$('#rankUp').hidden) rankUpClose(); else if (!$('#sheetWrap').hidden) closeSheet(); else if (CO.on) coClose(); else if (FG.on && !PX.on && !$('#fgScreen').hidden) fgClose(); else if (PX.on) pxClose(); else if ($('#opScreen') && !$('#opScreen').hidden) opClose(); else if (ocOn()) ocClose(); else if (!$('#boardView').hidden) leaveBoard(); else if (!$('#reader').hidden) closeReader(); }
 function bindBack() {
   let hop = 0, t = 0;
   const sync = () => {
     if (hop) return;
     try {
       const o = layersOpen(), h = layersHist();
+      if (!o && rankWait) { rankUp(rankWait); return; }
       for (let k = h + 1; k <= o; k++) history.pushState({ ov: k }, '');
       if (o < h) { hop = setTimeout(() => { hop = 0; }, 600); history.go(o - h); } // closed with a button: drop its entry
     } catch (e) { /* no history here: buttons still work */ }
@@ -263,23 +293,51 @@ function renderHome() {
   const tab = st.homeTab === 'activity' ? 'activity' : 'plan';
   const v = $('#view');
   v.innerHTML = `${pcardHTML(true)}
-  <div class="stats">
-    <div class="stat"><b>${S.books.length}</b><span>Books on shelf</span></div>
-    <div class="stat"><b>${done}</b><span>Completed</span></div>
-    <div class="stat"><b>${fmtMin(all)}</b><span>Time studied</span></div>
+  <div class="stats slim">
+    <div><b>${S.books.length}</b><span>book${S.books.length === 1 ? '' : 's'}</span></div>
+    <div><b>${done}</b><span>completed</span></div>
+    <div><b>${fmtMin(all)}</b><span>studied</span></div>
+    ${streakChip()}
   </div>
+  ${contHTML()}
   <div class="pills gr" role="tablist">
     ${[['plan', 'Training plan'], ['activity', 'Activity']].map(([k, l]) => `<button class="pill${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-ht="${k}">${l}</button>`).join('')}
   </div>
   <div id="homeBody" style="margin-top:12px"></div>`;
   $('#gradBar').onclick = ratingSheet;
   $('#streakChip').onclick = streakSheet;
+  bindCont(v);
   $$('[data-ht]', v).forEach(b => b.onclick = () => { st.homeTab = b.dataset.ht; saveSettings(); renderHome(); });
   const body = $('#homeBody');
   if (tab === 'activity') { body.innerHTML = activityHTML(); drawHeat(); bindActivity(body); }
   else body.innerHTML = planHTML(st.band);
   bindHome(body);
 }
+/* ---- Continue: the book, opening course or puzzle set you were on last ---- */
+// remembered on this device only: { k: what, id, t: when }
+function didLast(k, id) { S.settings.lastDo = { k, id, t: Date.now() }; saveSettings(); }
+const flatCover = b => `<span class="fcover${b.fileId ? '' : ' nofile'}" aria-hidden="true">${coverHTML(b)}</span>`;
+const bookWhere = b => b.pos && b.pos.page && b.total ? `Page ${b.pos.page} of ${b.total}` : b.progress > 0 ? `${pctLabel(b)} read` : 'Not started yet';
+const gameCover = (t, pc, c) => `<span class="ocover" style="--c:${c}" aria-hidden="true"><b>${esc(t)}</b><i class="pc-w${pc}"></i></span>`;
+function contDo() { // what lastDo points at, if it is still there
+  const d = S.settings.lastDo; if (!d) return null;
+  if (d.k === 'op') { const o = OPENINGS.find(x => x.id === d.id); return o && { t: d.t, name: o.name, sub: opRowSub(o), cover: gameCover(o.name, OP_ART[o.id][0], OP_ART[o.id][1]), go: () => opOpen(o.id) }; }
+  if (d.k === 'fg') { const g = FAMOUS.find(x => x.id === d.id), q = fgS()[d.id]; return g && !(q && q.done) ? { t: d.t, name: g.name, sub: `${g.white} vs ${g.black}`, pct: q ? q.p / g.n * 100 : 0, cover: gameCover(g.name, 'r', '#3a3a3a'), go: () => fgOpen(g.id) } : null; }
+  if (d.k === 'bg') { const b = BOOKG.find(x => x.id === d.id); if (!b) return null; const n = bgCount(b); return n < b.n ? { t: d.t, name: b.name, sub: `${n} of ${b.n} ${b.what} done`, pct: n / b.n * 100, cover: gameCover(b.name, 'k', '#1f4a6b'), go: () => bookGames(b.id) } : null; }
+  if (d.k === 'theme') return { t: d.t, name: pxThemeName(d.id), sub: 'Puzzle theme', cover: gameCover('Puzzles', 'n', '#5b2f66'), go: () => pxOpen('theme', { theme: d.id }) };
+  return null;
+}
+function contItem() {
+  const b = S.books.filter(x => x.fileId && !x.done).sort((x, y) => (y.lastOpened || 0) - (x.lastOpened || 0) || (y.addedAt || 0) - (x.addedAt || 0))[0], d = contDo();
+  if (d && (!b || d.t > (b.lastOpened || 0))) return Object.assign(d, { btn: 'Keep going' });
+  return b ? { name: b.title, sub: bookWhere(b), pct: b.progress || 0, cover: flatCover(b), btn: b.lastOpened ? 'Keep reading' : 'Start reading', go: () => openReader(b.id) } : null;
+}
+function contHTML() {
+  const c = contItem();
+  if (!c) return `<section class="card cont cont-0"><h2>${S.books.length ? 'Read a book here' : 'Start your library'}</h2><p class="mute small">${S.books.length ? 'Add a book file and it waits for you here, on the page you left.' : 'Add a chess book, a PDF or an EPUB, and pick up here where you left off.'}</p><button class="btn primary" id="contGo">${icon('upload')} Add a book</button></section>`;
+  return `<section class="card cont" aria-label="Continue"><small class="mute cont-l">Continue</small><div class="row">${c.cover}<div class="grow"><h2>${esc(c.name)}</h2><p class="mute small">${esc(c.sub)}</p>${c.pct != null ? `<div class="bar"><b style="width:${clamp(c.pct, 0, 100)}%"></b></div>` : ''}</div></div><button class="btn primary" id="contGo">${icon('play')} ${c.btn}</button></section>`;
+}
+function bindCont(v) { const b = $('#contGo', v), c = contItem(); if (b) b.onclick = () => c ? c.go() : $('#fileBooks').click(); }
 /* ---- streak: one missed day freezes it, two missed days in a row end it ---- */
 const STUDY_MIN = 60; // seconds of study that make a day count
 const dayCounts = a => !!a && (!!a.daily || totalSecs(a) >= STUDY_MIN); // a finished daily puzzle counts too
@@ -307,7 +365,7 @@ function streakInfo() {
 function streakChip() {
   const s = streakInfo(), fr = s.state === 'frozen';
   const txt = s.count ? `${s.count}-day streak` : 'Start a streak';
-  return `<button class="streak st-${s.state}" id="streakChip" aria-label="${esc(txt)}${fr ? ', frozen: study today to keep it' : ''}">${icon(fr ? 'snow' : 'flame')}<b>${s.count}</b><span>${fr ? 'frozen' : s.count === 1 ? 'day' : 'days'}</span></button>`;
+  return `<button class="streak st-${s.state}" id="streakChip" aria-label="${esc(txt)}${fr ? ', frozen: study today to keep it' : ''}">${icon(fr ? 'snow' : 'flame')}<b>${s.count}</b><span>${fr ? 'frozen' : 'day streak'}</span></button>`;
 }
 function streakSheet() {
   const s = streakInfo(), today = addDays(new Date(), 0);
@@ -332,7 +390,7 @@ function weekGoalHTML() {
   return `<div class="card wk">
     <div class="row" style="justify-content:space-between"><b>Weekly goal</b><button class="btn sm ghost" id="wkEdit">Change</button></div>
     <div class="wk-num"><b>${got}</b> / ${goal} min</div>
-    <div class="bar" style="height:10px"><b style="width:${pct}%;background:${got >= goal ? 'var(--gold)' : 'var(--green)'}"></b></div>
+    <div class="bar" style="height:10px"><b style="width:${pct}%;background:${got >= goal ? 'var(--gold)' : 'var(--prog)'}"></b></div>
     <p class="mute small" style="margin:8px 0 0">${got >= goal ? 'Goal reached this week. Nice work!' : `${left} min to go · ${daysLeft} day${daysLeft > 1 ? 's' : ''} left · about ${Math.ceil(left / daysLeft)} min a day`}</p>
     <div class="wk-days">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(w, i), k = dayKey(d), m = Math.round(totalSecs(S.activity[k]) / 60); return `<span class="${m ? 'on' : ''}${k === tk ? ' t' : ''}" title="${m} min"><i style="--h:${Math.min(100, m / Math.max(1, goal / 7) * 100).toFixed(0)}%"></i><small>${d.toLocaleDateString(undefined, { weekday: 'narrow' })}</small></span>`; }).join('')}</div>
   </div>`;
@@ -463,18 +521,18 @@ function drawHeat() {
 function planHTML(band) {
   const b = window.REC_BANDS.find(x => x.band === band) || window.REC_BANDS[0];
   const sect = [['main', 'Main recommendations'], ['tactics', 'Tactics books'], ['endgames', 'Endgames']].filter(([c]) => b[c].length);
-  let tot = 0, dn = 0;
-  const html = sect.map(([c, label]) => {
+  let tot = 0, dn = 0; const fin = [], todo = [];
+  sect.forEach(([c, label]) => {
     const items = b[c];
     const d = items.filter(r => { const s = shelfFor(recKey(r[0], r[1])); return s && s.done; }).length;
     tot += items.length; dn += d;
     const open = S.settings.planOpen[c] !== false;
-    return `<details class="plan" data-sec="${c}" ${open ? 'open' : ''}><summary><span class="chip cat-${c}">${esc(CATS[c])}</span><div><h3>${esc(label)}</h3><span class="mute small">${d} / ${items.length} complete</span></div><span class="chev">${icon('chev')}</span></summary>
-      <div class="tasks">${items.map(r => planTask(r, c)).join('')}</div></details>`;
-  }).join('');
-  return `<div class="field"><span>Rank (chess.com rapid)</span><select class="input" id="planBand">${BANDS.map(x => `<option value="${esc(x)}" ${x === b.band ? 'selected' : ''}>${rankFull(x)}</option>`).join('')}</select></div>
-    <div class="row" style="margin-bottom:10px"><b class="grow">Plan for ${rankName(b.band)}</b><span class="mute">${dn} / ${tot} complete</span></div>
-    <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--gold)"></b></div>${dailyTacHTML()}${html}${customSectionHTML()}`;
+    (d === items.length ? fin : todo).push(`<details class="plan" data-sec="${c}" ${open ? 'open' : ''}><summary><span class="chip cat-${c}">${esc(CATS[c])}</span><div><h3>${esc(label)}</h3><span class="mute small">${d} / ${items.length} complete</span></div><span class="chev">${icon('chev')}</span></summary>
+      <div class="tasks">${items.map(r => planTask(r, c)).join('')}</div></details>`);
+  });
+  (tacMin() >= TAC_GOAL ? fin : todo).unshift(dailyTacHTML());
+  return `<div class="plan-top"><select class="input" id="planBand" aria-label="Plan for your rank (chess.com rapid)">${BANDS.map(x => `<option value="${esc(x)}" ${x === b.band ? 'selected' : ''}>${rankFull(x)}</option>`).join('')}</select><span class="mute">${dn} of ${tot} done</span></div>
+    <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--prog)"></b></div>${todo.join('')}${customSectionHTML()}${fin.length ? `<details class="plan-fin" id="planFin" ${S.ui.finOpen ? 'open' : ''}><summary><span class="fin-ck">${icon('check')}</span><span class="grow">${fin.length} finished section${fin.length > 1 ? 's' : ''}</span><span class="chev">${icon('chev')}</span></summary>${fin.join('')}</details>` : ''}`;
 }
 /* Daily tactics: the same task for every rank. Minutes are kept in the day's activity (puz, in seconds), so they start at zero at midnight and sync like study time */
 const TAC_GOAL = 30;
@@ -484,7 +542,7 @@ function dailyTacHTML() {
   return `<details class="plan" data-sec="daily" ${open ? 'open' : ''}><summary><span class="chip cat-tactics">Daily</span><div><h3>Tactics</h3><span class="mute small">${ok ? 'Done for today' : 'Resets at midnight'}</span></div><span class="chev">${icon('chev')}</span></summary>
     <div class="tasks"><div class="task">
       <button class="check${ok ? ' on' : ''}" data-tac aria-label="30 minutes of puzzles: ${ok ? 'done' : 'not done yet'}. Adjust minutes">${ok ? icon('check') : ''}</button>
-      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--${ok ? 'gold' : 'blue'})"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div></button>
+      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--prog)"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div></button>
       <button class="icon-btn" data-tac aria-label="Adjust today's puzzle minutes">${icon('plus')}</button></div></div></details>`;
 }
 function tacSheet() {
@@ -518,6 +576,7 @@ function bindHome(body) {
   bindTasks(body);
   $$('[data-tac]', body).forEach(b => b.onclick = tacSheet);
   const tg = $('#tacGo', body); if (tg) tg.onclick = () => pxOpen('rated');
+  const fn = $('#planFin', body); if (fn) fn.addEventListener('toggle', e => { if (e.target === fn) S.ui.finOpen = fn.open; });
   $$('details.plan', body).forEach(d => d.addEventListener('toggle', () => { S.settings.planOpen[d.dataset.sec] = d.open; saveSettings(); }));
   $$('[data-done]', body).forEach(b => b.onclick = async () => {
     const k = b.dataset.done; let bk = shelfFor(k);
@@ -542,7 +601,40 @@ const inkFor = c => 1.05 / (relLum(c) + .05) * .9 >= (relLum(c) + .05) / .062 ? 
 const isHex = c => /^#[0-9a-f]{6}$/i.test(c || '');
 const pct = (v, d) => v == null || !isFinite(v) ? d : clamp(+v, 0, 100);
 const lightNow = () => document.documentElement.dataset.theme === 'light';
-const appBg = () => hexRgb(bgS().c || (lightNow() ? '#f2efe9' : '#302e2b'));
+/* ---------------- themes: a whole look in one tap ----------------
+   bg = page colour (app.css has the rest of each theme's colours), art = its usual background, tile = [colour, opacity], card = [colour, how it is drawn], board = its board.
+   Your own background and tiles are kept for each theme: leave a theme and they are there when you come back.
+   A board or profile card you picked yourself stays the same in every theme; nothing else changes it (boardTheme null: the theme's board). */
+const SKINS = [
+  { k: 'study', l: 'The Study', bg: '#211711', art: { a: 'study' }, tile: ['#30231a', 100], card: ['#1f382a', 'linear-gradient(135deg,#24402f,#182c21)'], board: 'walnut' },
+  { k: 'night', l: 'Night', bg: '#08090b', art: { a: 'none' }, tile: ['#08090b', 0], card: ['#08090b', 'none'], board: 'slate' },
+  { k: 'vice', l: 'Vice City', bg: '#2a0f45', art: { a: 'vsun', m: false }, tile: ['#1c0a33', 88], card: ['#1c0a33', '#1c0a33e0'], board: 'vice' },
+  { k: 'classic', l: 'Classic', board: 'green' },
+  { k: 'forest', l: 'Forest', bg: '#0f1a14', art: { a: 'emerald' }, tile: ['#16271d', 92], card: ['#13251a', 'linear-gradient(135deg,#1f4229,#12241a)'], board: 'green' },
+  { k: 'light', l: 'Light', light: true, board: 'green' }
+];
+const skin = () => SKINS.find(x => x.k === S.settings.skin) || SKINS[0];
+const LOOK_KEYS = ['bg', 'tiles'];
+const lookNow = () => Object.fromEntries(LOOK_KEYS.map(k => [k, S.settings[k] ?? null]));
+function setSkin(k) {
+  const st = S.settings, cur = skin().k; if (k === cur) return;
+  const all = Object.assign({}, st.looks, { [cur]: lookNow() }), own = all[k] || {};
+  st.looks = all; st.skin = k;
+  for (const q of LOOK_KEYS) st[q] = own[q] ?? null;
+  saveSettings(); applyLook();
+}
+/* The background and tiles someone had before themes came (v53) are kept as Classic. The board stays theirs, unless it was still the green one everybody started with. */
+function moveToSkins() {
+  const st = S.settings, had = lookNow();
+  if (had.bg || had.tiles) st.looks = Object.assign({}, st.looks, { classic: had });
+  st.skin = 'study'; st.bg = st.tiles = null;
+  if (st.boardTheme === 'green') st.boardTheme = null;
+  saveSettings();
+}
+// the light or dark text and tiles a theme starts from; only Classic follows the Dark/Light choice
+const baseTheme = () => { const k = skin(), t = S.settings.theme; return k.light ? 'light' : k.k !== 'classic' ? 'dark' : t === 'auto' ? (mqLight && mqLight.matches ? 'light' : 'dark') : t || 'dark'; };
+const pageColour = () => skin().bg || (baseTheme() === 'light' ? '#f2efe9' : '#302e2b');
+const appBg = () => hexRgb(bgS().c || pageColour());
 const SWATCH = [['#161514', 'Soft black'], ['#2b2f36', 'Slate'], ['#14213d', 'Navy'], ['#1d4f8f', 'Blue'], ['#11564f', 'Teal'], ['#2f5a1c', 'Forest'], ['#7a5310', 'Bronze'], ['#8a3d0e', 'Rust'], ['#7a1626', 'Crimson'], ['#7a2f5e', 'Plum'], ['#3b2a7a', 'Violet'], ['#ece6da', 'Ivory']];
 /* Background and tiles are kept once for every tab, plus t = { home, shelf, train, more } for tabs that differ. */
 const LOOK_TABS = [['', 'All'], ['home', 'Home'], ['shelf', 'Shelf'], ['train', 'Train'], ['more', 'More']];
@@ -569,14 +661,15 @@ function bindLookTabs(s, key, draw) {
 }
 const lookDone = () => { lookTab = null; applyLook(); rerender(); };
 /* tiles: c = colour (none: the theme's own), d = how much darker, o = opacity. Untouched tiles are 35% darker than the theme's (10% in the light theme, where more would swallow the text). */
-const TILE_D = () => lightNow() ? 10 : 35;
+const TILE_D = () => lightNow() ? 10 : skin().tile ? 0 : 35;
 function applyTiles() {
-  const mt = bgMatch(), tl = lookOf('tiles'), t = tl.c || tl.d != null || tl.o != null || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, o = pct(t.o, 100) / 100;
-  const [a, b] = (own ? [t.c, t.c] : lightNow() ? ['#fffcf6', '#fffcf6'] : ['#3c3a37', '#262421']).map(x => mixRgb(hexRgb(x), [0, 0, 0], d));
+  const mt = bgMatch(), tl = lookOf('tiles'), mine = !!(tl.c || tl.d != null || tl.o != null), t = mine || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, sk = !lightNow() && skin().tile, plain = !!sk && !mine && !mt, o = pct(t.o, sk && !own && t.d == null ? sk[1] : 100) / 100;
+  const [a, b] = (own ? [t.c, t.c] : lightNow() ? ['#fffcf6', '#fffcf6'] : sk ? [sk[0], sk[0]] : ['#3c3a37', '#262421']).map(x => mixRgb(hexRgb(x), [0, 0, 0], d));
   const solid = mixRgb(appBg(), b, o);
   root.style.setProperty('--tile', rgba(a, o)); root.style.setProperty('--tile2', rgba(b, o)); root.style.setProperty('--tile2s', rgba(solid, 1)); root.style.setProperty('--td', Math.round(d * 100) + '%');
-  if (own || t.d != null || o < 1) root.dataset.tileInk = inkFor(solid); else delete root.dataset.tileInk;
-  if (own || o < 1) root.dataset.tileC = '1'; else delete root.dataset.tileC;
+  if (!plain && (own || t.d != null || o < 1)) root.dataset.tileInk = inkFor(solid); else delete root.dataset.tileInk;
+  if (!plain && (own || o < 1)) root.dataset.tileC = '1'; else delete root.dataset.tileC;
+  root.classList.toggle('flat-tiles', plain && o === 0);
 }
 /* card designs: pictures drawn once, 1100 x 120, held to the right edge of the card */
 const artRnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -622,10 +715,10 @@ const CARD_ART = [
   ['fire', 'On fire', '#210d08', () => { const r = artRnd(33), row = (h, f, o) => { let d = 'M0 120'; for (let x = 0; x < 1100; x += 44) { const t = h * (.55 + r() * .6); d += `C${x + 4} ${120 - t * .5} ${x + 20} ${120 - t * .55} ${x + 17 + r() * 8} ${(120 - t).toFixed(0)}C${x + 34} ${120 - t * .7} ${x + 42} ${120 - t * .4} ${x + 44} 112`; } return `<path d="${d}V120z" fill="${f}" opacity="${o}"/>`; }; let s = ''; for (let i = 0; i < 40; i++) s += `<circle cx="${(r() * 1100).toFixed(0)}" cy="${(8 + r() * 70).toFixed(0)}" r="${(.7 + r() * 1.5).toFixed(1)}" opacity="${(.3 + r() * .6).toFixed(2)}"/>`; return artSvg(`<defs><linearGradient id="caF" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff5a1f"/><stop offset="1" stop-color="#ffb02e"/></linearGradient></defs>${row(84, '#a3260f', .6)}${row(56, 'url(#caF)', .75)}${row(26, '#ffe08a', .8)}<g fill="#ffb35c">${s}</g>`); }],
   ['moves', 'Score sheet', '#221d18', () => { const g = '1. e4 e5  2. Nf3 d6  3. d4 Bg4  4. dxe5 Bxf3  5. Qxf3 dxe5  6. Bc4 Nf6  7. Qb3 Qe7  8. Nc3 c6  9. Bg5 b5  10. Nxb5 cxb5  11. Bxb5+ Nbd7  12. O-O-O Rd8  13. Rxd7 Rxd7  14. Rd1 Qe6  15. Bxd7+ Nxd7  16. Qb8+ Nxb8  17. Rd8#'; const w = g.split(/ {2}/); return artSvg(`<g stroke="#e8d9b8" opacity=".14">${[24, 48, 72, 96].map(y => `<path d="M0 ${y}h1100"/>`).join('')}</g><g fill="#e8d9b8" opacity=".36" font-family="Georgia,serif" font-style="italic" font-size="16">${[0, 1, 2, 3, 4].map(k => `<text x="1094" y="${18 + k * 24}" text-anchor="end">${esc(w.slice(k * 4 % 17).concat(w).slice(0, 12).join('   '))}</text>`).join('')}</g>`); }]
 ];
-const cardS = () => { const p = S.settings.pcard || {}; return { c: isHex(p.c) ? p.c : '#161514', o: pct(p.o, 100), a: CARD_ART.some(x => x[0] === p.a) ? p.a : 'none', s: pct(p.s, 100) }; };
+const cardS = () => { const p = S.settings.pcard || {}, sk = skin().card; return { css: !S.settings.pcard && sk ? sk[1] : null, c: isHex(p.c) ? p.c : sk ? sk[0] : '#161514', o: pct(p.o, 100), a: CARD_ART.some(x => x[0] === p.a) ? p.a : 'none', s: pct(p.s, 100) }; };
 const cardArt = k => (CARD_ART.find(x => x[0] === k) || CARD_ART[0])[3]();
 // a design that fills the card (5th item: its usual colour) counts when choosing the text colour
-const cardLook = p => { const c = hexRgb(p.c), sky = CARD_ART.find(x => x[0] === p.a)[4], under = mixRgb(appBg(), c, p.o / 100); return `data-ink="${inkFor(sky ? mixRgb(under, hexRgb(sky), .7 * p.s / 100) : under)}" style="background:${rgba(c, p.o / 100)}"`; };
+const cardLook = p => { const c = hexRgb(p.c), sky = CARD_ART.find(x => x[0] === p.a)[4], under = mixRgb(appBg(), c, p.o / 100); return `data-ink="${inkFor(sky ? mixRgb(under, hexRgb(sky), .7 * p.s / 100) : under)}" ${p.css ? 'data-own="0" ' : ''}style="background:${p.css || rgba(c, p.o / 100)}"`; };
 function rankProgress() {
   const st = S.settings, [lo, hi] = bandRange(st.band), next = BANDS[BANDS.indexOf(st.band) + 1], r = st.rating;
   if (!next) return { pct: 100, txt: `${rankName(st.band)}, the top rank` };
@@ -634,10 +727,10 @@ function rankProgress() {
 }
 // live = on Home, where its parts can be tapped; otherwise a picture of it for Settings
 function pcardHTML(live) {
-  const st = S.settings, p = cardS(), g = rankProgress(), sub = `${rankName(st.band)} · <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span>`;
+  const st = S.settings, p = cardS(), g = rankProgress(), sub = `<span class="plq">${rankName(st.band)}</span> <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span>`;
   return `<div class="pwrap"><div class="profile pcard art-${p.a}" ${cardLook(p)}><div class="pc-art" aria-hidden="true" style="opacity:${p.s / 100}">${cardArt(p.a)}</div>
     <div class="av-btn"${live ? ' id="homeAv"' : ''}>${avatarHTML(st.avatar)}</div>
-    <div class="grow"><div class="name-row">${live ? `<h1>${esc(st.name || 'Player')}</h1>${streakChip()}` : `<b class="pc-nm">${esc(st.name || 'Player')}</b>`}</div><div class="band">${sub}</div></div></div>
+    <div class="grow"><div class="name-row">${live ? `<h1>${esc(st.name || 'Player')}</h1>` : `<b class="pc-nm">${esc(st.name || 'Player')}</b>`}</div><div class="band">${sub}</div></div></div>
     ${live ? `<button class="pc-rank" id="gradBar" title="${esc(g.txt)}" aria-label="${esc(g.txt)}. Tap to update your rating."><b style="width:${g.pct}%"></b></button>` : `<span class="pc-rank"><b style="width:${g.pct}%"></b></span>`}</div>`;
 }
 /* the controls both sheets share */
@@ -656,7 +749,7 @@ function cardSheet() {
     ${swatchHTML(cardS().c)}${rangeHTML('czO', 'Background opacity')}${rangeHTML('czS', 'Design strength')}
     <div class="acts"><button class="btn ghost" id="czReset">Reset</button><button class="btn primary" id="czDone">Done</button></div>`, s => {
     const draw = () => { const p = cardS(); $('#czPrev', s).innerHTML = pcardHTML(false); paintControls(s, p.c, [['czO', p.o], ['czS', p.s]]); $('#czS', s).disabled = p.a === 'none'; $$('[data-ca]', s).forEach(b => { const on = b.dataset.ca === p.a; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
-    const set = o => { st.pcard = Object.assign(cardS(), o); saveSettings(); draw(); };
+    const set = o => { const { css, ...p } = cardS(); st.pcard = Object.assign(p, o); saveSettings(); draw(); };
     $$('[data-ca]', s).forEach(b => b.onclick = () => set({ a: b.dataset.ca, c: CARD_ART.find(x => x[0] === b.dataset.ca)[2] }));
     $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw }));
     $('#swAny', s).oninput = e => set({ c: e.target.value });
@@ -692,8 +785,10 @@ const bgGlow = (id, w, h, a) => `<defs>${a.map(([, , , , c, o], i) => `<radialGr
 const bgArea = (w, h) => clamp(w * h / 329160, .3, 5);
 const BG_PC = ['M7 21h11v-2H7zm1-3h9c0-3-1.600-4.400-1.600-7.300 0-1.300.6-2.200 1.600-3l-1.200-2.400C14 4.100 12 3 9.600 3L9 5.200 7 6l.6 2.200L6 9.600l1.200 2c1.800-.9 3-.8 4.600-1.800C10.500 13 8 14.400 8 18z', 'M12 3a4 4 0 0 0-2.400 7.200L8 12h2.400c0 3-1 5-3.400 7v2h10v-2c-2.400-2-3.400-4-3.400-7H16l-1.600-1.800A4 4 0 0 0 12 3z', 'M6 3h3v2h2V3h2v2h2V3h3v5l-2 2v7l2 2v2H6v-2l2-2v-7L6 8z'];
 const bgDash = (w, y, h, n, seed, cols) => artMany(n, seed, r => `<rect x="${(r() * w).toFixed(0)}" y="${(y + 6 + r() * (h - y - 8)).toFixed(0)}" width="${(8 + r() * 32).toFixed(0)}" height="2" fill="${cols[Math.floor(r() * cols.length)]}" opacity="${(.15 + r() * .4).toFixed(2)}"/>`);
+const bgWood = (w, h) => { let g = ''; for (let x = 98; x < w; x += 98) g += `<path d="M${x} 0v${h}"/>`; return `<filter id="bwf" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".09 .004" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 .8  0 0 0 0 .5  0 0 0 0 .28  1.9 0 0 0 -.6"/></filter><rect width="${w}" height="${h}" filter="url(#bwf)" opacity=".28"/><g stroke="#170d06" stroke-width="2">${g}</g>`; };
 const BG_ART = [
   ['none', 'Plain', null, () => ''],
+  ['study', 'The Study', '#211711', (w, h) => `<defs><radialGradient id="bsl" cx=".5" cy="0" r="1"><stop stop-color="#ffd08a" stop-opacity=".3"/><stop offset="1" stop-color="#ffd08a" stop-opacity="0"/></radialGradient></defs><g opacity=".62">${bgWood(w, h)}</g><ellipse cx="${w / 2}" cy="-20" rx="${Math.max(330, w * .55).toFixed(0)}" ry="270" fill="url(#bsl)"/>`],
   ['vsun', 'Sunset Strip', '#2a0f45', (w, h) => { const y = h * .7; return VC.sky('bv1', w, h, [[0, '#2a0f45'], [.3, '#6b1f7c'], [.52, '#a82a72'], [.7, '#d9654f'], [.701, '#210b3b'], [1, '#1c0a33']]) + `<g opacity=".5">${VC.sun('bv1', w / 2, h * .58, 120)}</g><rect y="${y}" width="${w}" height="${h - y}" fill="#210b3b"/>` + `<g transform="translate(${w / 2 - 110})">${bgDash(190, y, h, 40, 9, ['#ff7aa8'])}</g>` + VC.palm(26, h * .39, 1.05, '#14052a') + VC.palm(w - 20, h * .46, .95, '#14052a', true); }, { ac: '#ff5cab', ti: '#180828' }],
   ['vneon', 'Neon Nights', '#0d0628', (w, h) => { const y = h * .76; return VC.sky('bv2', w, h, [[0, '#0d0628'], [.45, '#2b0f5a'], [.75, '#7a1c86'], [.76, '#0d0628'], [1, '#0a0420']]) + bgStars(w, h * .5, 80 * bgArea(w, h)) + VC.city(w, y, '#090318', 7, 150) + `<path d="M0 ${y}h${w}" stroke="#ff4fa3" stroke-width="2"/>` + bgDash(w, y, h, 70 * bgArea(w, h), 3, ['#ff4fa3', '#35e0e6']) + VC.palm(22, h * .43, 1, '#05020f') + VC.palm(w - 18, h * .38, 1.1, '#05020f', true); }, { ac: '#35e0e6', ti: '#0a041c' }],
   ['vgrid', 'Retro Grid', '#16082f', (w, h) => { const y = h * .61; let g = ''; for (let i = -40; i <= 40; i++) g += `<path d="M${w / 2 + i * 16} ${y}L${w / 2 + i * 95} ${h}"/>`; for (let k = 0; k < 11; k++) g += `<path d="M0 ${(y + (h - y) * Math.pow(k / 10, 2.1)).toFixed(0)}h${w}"/>`; return VC.sky('bv3', w, h, [[0, '#16082f'], [.35, '#3a1068'], [.61, '#b0257f']]) + bgStars(w, h * .5, 80 * bgArea(w, h)) + `<g opacity=".5">${VC.sun('bv3', w / 2, h * .54, 110)}</g><rect y="${y}" width="${w}" height="${h - y}" fill="#12052a"/><g stroke="#35e0e6" stroke-width="1.3" opacity=".5">${g}</g><path d="M0 ${y}h${w}" stroke="#ff4fa3" stroke-width="2.5"/>`; }, { ac: '#ff5cab', ti: '#100524' }],
@@ -705,14 +800,14 @@ const BG_ART = [
   ['stars', 'Starry night', '#0d1330', (w, h) => bgStars(w, h, 260 * bgArea(w, h))],
   ['aurora', 'Northern lights', '#0c1a24', (w, h) => bgGlow('bau', w, h, [[.15, .38, .95, .36, '#3cdc96', .5], [.95, .55, .95, .32, '#5082ff', .5], [.3, .88, 1.05, .36, '#9650e6', .5]])],
   ['marble', 'Dark marble', '#1b1c1f', (w, h) => `<filter id="bmf" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".005 .009" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 .85  0 0 0 0 .87  0 0 0 0 .92  1 0 0 0 0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0 .1 .12 .16 .2 .3 1 .3 .16 .22 .9 .2 .1 .05 0 0"/></feComponentTransfer></filter><rect width="${w}" height="${h}" filter="url(#bmf)" opacity=".32"/>`],
-  ['wood', 'Walnut wood', '#3a2517', (w, h) => { let g = ''; for (let x = 98; x < w; x += 98) g += `<path d="M${x} 0v${h}"/>`; return `<filter id="bwf" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".09 .004" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 .8  0 0 0 0 .5  0 0 0 0 .28  1.9 0 0 0 -.6"/></filter><rect width="${w}" height="${h}" filter="url(#bwf)" opacity=".28"/><g stroke="#170d06" stroke-width="2">${g}</g>`; }],
+  ['wood', 'Walnut wood', '#3a2517', bgWood],
   ['moves', 'Score sheet', '#26211b', (w, h) => { const m = '1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8'.split(' '); let l = '', t = ''; for (let i = 0; i * 27 < h + 27; i++) { l += `<path d="M0 ${i * 27 + 8}h${w}"/>`; t += `<text x="${-(i * 37 % 90)}" y="${i * 27 + 2}">${Array(Math.ceil(w / 900) + 1).fill(m.slice(i % 8).concat(m.slice(0, i % 8)).join(' ')).join(' ')}</text>`; } return `<g stroke="#e8d9b8" opacity=".12">${l}</g><g fill="#e8d9b8" opacity=".13" font-family="Georgia,serif" font-style="italic" font-size="17">${t}</g>`; }],
   ['royal', 'Royal diamonds', '#24162f', (w, h) => `<defs><pattern id="brp" width="52" height="78" patternUnits="userSpaceOnUse"><path d="M26 0l26 39-26 39L0 39z" fill="#b07ae0" fill-opacity=".14" stroke="#e8b931" stroke-opacity=".3"/><g fill="#e8b931" fill-opacity=".6"><circle cx="26" r="2.5"/><circle cx="26" cy="78" r="2.5"/></g></pattern></defs><rect width="${w}" height="${h}" fill="url(#brp)"/>`],
   ['embers', 'Embers', '#1d0f0b', (w, h) => `<defs><linearGradient id="beg" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#ff5a1f" stop-opacity="0"/><stop offset="1" stop-color="#ff5a1f" stop-opacity=".5"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#beg)"/><g fill="#ffb35c">${artMany(170 * bgArea(w, h), 33, r => `<circle cx="${(r() * w).toFixed(0)}" cy="${(h * Math.sqrt(r())).toFixed(0)}" r="${(.8 + r() * 2.2).toFixed(1)}" opacity="${(.3 + r() * .6).toFixed(2)}"/>`)}</g>`],
   ['emerald', 'Emerald glow', '#0f1a14', (w, h) => bgGlow('bem', w, h, [[.9, .36, .85, .34, '#81b64c', .5], [.05, .62, .95, .36, '#18825a', .55], [.8, .96, .95, .32, '#81b64c', .4]])]
 ];
 const bgArt = k => BG_ART.find(x => x[0] === k) || BG_ART[0];
-const bgS = tab => { const p = lookOf('bg', tab), a = bgArt(p.a); return { c: a[4] ? a[2] : isHex(p.c) ? p.c : null, a: a[0], s: pct(p.s, 100), m: p.m !== false }; };
+const bgS = tab => { const q = lookOf('bg', tab), p = q.a || q.c ? q : skin().art || q, a = bgArt(p.a); return { c: a[4] ? a[2] : isHex(p.c) ? p.c : null, a: a[0], s: pct(p.s, 100), m: p.m !== false }; };
 const bgMatch = () => { const b = bgS(); return b.m && bgArt(b.a)[4] || null; };
 const bgURL = (k, w, h) => k === 'none' ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${bgArt(k)[3](w, h)}</svg>`)}")`;
 const bgTone = c => inkFor(hexRgb(c)) === 'light' ? 'dark' : 'light'; // which theme's text and tiles read best on it
@@ -723,7 +818,7 @@ function applyBg() {
     const c = hexRgb(b.c), th = bgTone(b.c), dark = th === 'dark';
     root.dataset.theme = th; root.dataset.bgC = '1';
     set('--bg', rgba(c, 1)); set('--bg2', rgba(mixRgb(c, dark ? [0, 0, 0] : [255, 255, 255], dark ? .22 : .55), 1)); set('--edge', rgba(mixRgb(c, [0, 0, 0], dark ? .42 : .14), 1));
-  } else { delete root.dataset.bgC; ['--bg', '--bg2', '--edge'].forEach(k => set(k)); }
+  } else { root.dataset.theme = baseTheme(); delete root.dataset.bgC; ['--bg', '--bg2', '--edge'].forEach(k => set(k)); }
   set('--ac', mt && mt.ac);
   if (b.a === 'none') delete root.dataset.bgA; else root.dataset.bgA = b.a;
   drawBg();
@@ -738,7 +833,7 @@ function drawBg() {
 }
 addEventListener('resize', () => { clearTimeout(drawBg.t); drawBg.t = setTimeout(drawBg, 200); });
 function bgSheet() {
-  const st = S.settings, base = st.theme === 'light' || st.theme === 'auto' && mqLight && mqLight.matches ? '#f2efe9' : '#302e2b';
+  const base = pageColour();
   lookTab = '';
   openSheet(`<h3>Background</h3>${lookTabsHTML()}
     <div class="cz-prev bz-prev"><div class="bz-art" id="bzArt"></div><div class="stats"><div class="stat"><b>12</b><span>Books</span></div><div class="stat"><b>4</b><span>Completed</span></div><div class="stat"><b>9h</b><span>Studied</span></div></div><div class="pills gr"><span class="pill on">Training plan</span><span class="pill">Activity</span></div></div>
@@ -770,17 +865,12 @@ function renderMore() {
   const st = S.settings, v = $('#view');
   const row = (id, ic, c, l, sub, o = {}) => `<button class="mo-r" id="${id}">${o.lead || `<span class="fa-ic" style="background:${c}">${icon(ic)}</span>`}<span class="grow"><b>${l}</b><small${o.subId ? ` id="${o.subId}"` : ''}>${sub}</small></span>${o.end || icon('fwd')}</button>`;
   const group = (t, h) => `<section class="mo-g"><h2>${t}</h2><div class="card mo-c">${h}</div></section>`;
-  const look = `${(st.theme || 'dark') === 'auto' ? 'Matches your device' : (st.theme === 'light' ? 'Light' : 'Dark') + ' theme'} · ${(BOARDS.find(b => b[0] === (st.boardTheme || 'green')) || BOARDS[0])[1]} board · ${(PIECE_SETS.find(p => p[0] === (st.pieces || 'cburnett')) || PIECE_SETS[0])[1]} pieces · sounds ${st.sound === false ? 'off' : 'on'}`;
-  const p = cardS(), bg = bgS();
   v.innerHTML = `<h1>More</h1><p class="sub">Add to your library and set up the app.</p><div class="mo">
     ${group('Add', row('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + row('moImport', 'upload', '#f2a541', 'Import a game', 'chess.com, PGN file or paste') + row('moNote', 'note', '#7fb8f0', 'Quick note', 'Jot down an idea'))}
     ${group('Profile', `<label class="mo-r mo-in"><span class="fa-ic" style="background:#9a958d">${icon('note')}</span><b>Name</b><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>`
       + row('setAv', '', '', 'Profile picture', 'A chess avatar or your own photo', { lead: avatarHTML(st.avatar) })
-      + row('setCard', '', '', 'Profile card', `${esc(CARD_ART.find(x => x[0] === p.a)[1])} design · colour and opacity`, { lead: `<span class="mo-card" style="background:${rgba(hexRgb(p.c), p.o / 100)}" aria-hidden="true">${p.a === 'none' ? '' : cardArt(p.a)}</span>` })
       + `<div class="mo-cc"><small class="mute">chess.com account</small><div id="setCcBox">${ccBoxHTML()}</div></div>`)}
-    ${group('Appearance', row('setLook', '', '', 'Theme, board, pieces and sounds', esc(look), { lead: `<span class="lk-mini" aria-hidden="true">${K.miniBoardHTML('4k3/8/8/8/8/8/8/4K2N w - - 0 1')}</span>` })
-      + row('setBg', '', '', 'Background', ownTabs('bg').length ? 'Different on each tab' : bg.a === 'none' ? 'Colours, designs and Vice City' : `${esc(bgArt(bg.a)[1])} on every tab`, { lead: `<span class="mo-card mo-bg" style="background-color:var(--bg);background-image:${bgURL(bg.a, 390, 390).replace(/"/g, '&quot;')}" aria-hidden="true"></span>` })
-      + row('setTiles', '', '', 'Tiles', 'Colour, darkness and opacity', { lead: '<span class="mo-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' }))}
+    ${group('Look', row('setLook', 'palette', '#d99bea', 'Themes and colours', `${esc(skin().l)} · background, tiles, profile card, board, pieces and sounds`))}
     ${group('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
       <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
     ${group('Sync and backup', row('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync across devices' : 'Set up sync', syncStatusHTML(), { subId: 'setSyncSt' }) + row('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + row('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + row('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
@@ -791,11 +881,8 @@ function renderMore() {
   $('#moNote').onclick = () => quickNoteSheet();
   $('#setName').oninput = e => { st.name = e.target.value.trim() || 'Player'; saveSettings(); };
   $('#setAv').onclick = () => avatarSheet(true);
-  $('#setCard').onclick = cardSheet;
   bindCcBox($('#setCcBox'));
-  $('#setLook').onclick = () => lookSheet(true);
-  $('#setBg').onclick = bgSheet;
-  $('#setTiles').onclick = tileSheet;
+  $('#setLook').onclick = () => { location.hash = '#look'; };
   $('#setPzAuto').onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
   $('#setPzXl').onclick = e => pxXlToggle(e.currentTarget);
   $('#setSync').onclick = syncSheet;
@@ -803,6 +890,29 @@ function renderMore() {
   $('#setImport').onclick = () => $('#fileBackup').click();
   $('#setPgn').onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const x = $('#moEst'); if (x) x.textContent = `${fmtSize(e.usage || 0)} used of about ${fmtSize(e.quota || 0)}.`; }, () => { /* not told */ });
+}
+/* ---------------- LOOK: themes in one tap, a live preview, and everything you can make your own ---------------- */
+const PREV_FEN = 'r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 1 12';
+function skinThumb(k) {
+  const w = { study: '#211711', night: '#08090b', vice: '#2a0f45', classic: '#302e2b', forest: '#0f1a14', light: '#f2efe9' }[k.k], a = k.art && k.art.a !== 'none' ? bgURL(k.art.a, 390, 260).replace(/"/g, '&quot;') : 'none', b = BOARDS.find(x => x[0] === k.board);
+  return `<span class="sk-th" style="background-color:${w};background-image:${a}"><i class="sk-bar sk-${k.k}"></i><i class="sk-bd" style="background:conic-gradient(${b[3]} 0 25%,${b[2]} 0 50%,${b[3]} 0 75%,${b[2]} 0) 0 0/50% 50%"></i></span>`;
+}
+function renderLook() {
+  const st = S.settings, v = $('#view'), cur = skin(), bg = bgS(''), tl = lookOf('tiles', ''), p = cardS(), nm = (L, k) => esc((L.find(x => x[0] === k) || L[0])[1]);
+  const row = (id, l, val) => `<button class="lo-r" id="${id}"><b class="grow">${l}</b><span class="mute">${val}</span>${icon('fwd')}</button>`;
+  v.innerHTML = `<div class="lo-top"><a class="icon-btn" href="#more" aria-label="Back to More">${icon('back')}</a><div><h1>Look</h1><p class="sub">Changes show right away</p></div></div>
+    <div class="card lo-prev" aria-hidden="true"><div class="row"><div class="grow lo-me">${avatarHTML(st.avatar)}<div><b class="pc-nm">${esc(st.name || 'Player')}</b><div class="band"><span class="plq">${rankName(st.band)}</span></div></div></div><div class="lo-mb">${K.miniBoardHTML(PREV_FEN)}</div></div>
+      <div class="bar"><b style="width:62%"></b></div><span class="btn primary">Keep reading</span></div>
+    <h2>Themes</h2><div class="sk-grid" role="radiogroup" aria-label="Theme">${SKINS.map(k => `<button type="button" role="radio" class="sk-o${k === cur ? ' on' : ''}" aria-checked="${k === cur}" data-skin-k="${k.k}">${skinThumb(k)}<span>${k.l}</span></button>`).join('')}</div>
+    <h2>Make it yours</h2><div class="lo-rows">
+      ${row('setBg', 'Background', ownTabs('bg').length ? 'Different on each tab' : esc(bgArt(bg.a)[1]))}
+      ${row('setTiles', 'Tiles', tl.c ? 'Your colour' : tl.d != null || tl.o != null ? 'Adjusted' : ownTabs('tiles').length ? 'Different on each tab' : 'Theme colour')}
+      ${row('setCard', 'Profile card', st.pcard ? nm(CARD_ART, p.a) : 'Theme colour')}
+      ${row('setBoard', 'Board, pieces and sounds', st.boardTheme ? nm(BOARDS, st.boardTheme) : 'Match theme')}
+      ${row('setWood', 'Shelf wood', esc(woodOf()[1]))}</div>
+    <p class="mute small lo-n">Each theme remembers your own background and tiles. A board or profile card you pick yourself stays the same in every theme. The background and tiles you had before are under Classic.</p>`;
+  $$('[data-skin-k]', v).forEach(b => b.onclick = () => { const k = b.dataset.skinK, y = scrollY; if (k === skin().k) return; setSkin(k); rerender(); scrollTo(0, y); const f = $(`[data-skin-k="${k}"]`); if (f) f.focus({ preventScroll: true }); });
+  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setCard').onclick = cardSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet;
 }
 // your username with the capitals chess.com shows, once a game of yours is here
 function ccShown() {
@@ -842,7 +952,7 @@ async function importBackup(file) {
     if (d.app !== 'chess-shelf') throw new Error('not a backup');
     const ok = await confirmSheet('Restore backup?', `This adds ${d.books.length} books and ${d.games.length} games and replaces your settings and activity.`, 'Restore');
     if (!ok) return;
-    Object.assign(S.settings, d.settings || {}); S.activity = Object.assign({}, S.activity, d.activity || {});
+    Object.assign(S.settings, d.settings || {}); if (d.settings && !d.settings.skin) moveToSkins(); applyLook(); S.activity = Object.assign({}, S.activity, d.activity || {});
     for (const b of d.books || []) { const ex = S.books.find(x => x.id === b.id); const nb = Object.assign(newBook({}), b, { fileId: ex ? ex.fileId : null }); delete nb.hadFile; if (ex) Object.assign(ex, nb); else S.books.push(nb); await saveBook(ex || nb); }
     for (const t of d.tasks || []) if (!S.tasks.find(x => x.id === t.id)) S.tasks.push(t);
     saveTasks();
@@ -854,7 +964,38 @@ async function importBackup(file) {
 }
 
 /* ---------------- SHELF ---------------- */
-const shelfSwitch = on => `<div class="seg sw-top" role="tablist" aria-label="Shelf view">${[['shelf', 'My shelf'], ['books', 'Recommended']].map(([k, l]) => `<a role="tab" href="#${k}" aria-selected="${on === k}" class="${on === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+// the top of the Shelf tab: title, search, options, what you are reading, and the three views
+function shelfHead(on, now) {
+  const done = S.books.filter(b => b.done).length, left = S.books.length - done;
+  const pill = (k, l, n) => `<button class="pill${on === k ? ' on' : ''}" role="tab" aria-selected="${on === k}" data-sv="${k}">${l}${n != null ? ` ${n}` : ''}</button>`;
+  return `<div class="sh-top"><h1 class="grow">My shelf</h1><button class="icon-btn" id="bookSearch" aria-label="Search inside your books">${icon('search')}</button>${on === 'rec' ? '' : `<button class="icon-btn" id="shelfOpts" aria-label="Sort and shelf wood">${icon('sliders')}</button>`}</div>${now || ''}
+    <div class="pills gr sh-pills" role="tablist" aria-label="Shelf view">${pill('3d', 'Library', left)}${pill('gold', 'Completed', done)}${pill('rec', 'Recommended')}</div>`;
+}
+function bindShelfHead(v) {
+  $('#bookSearch').onclick = () => searchSheet();
+  const op = $('#shelfOpts'); if (op) op.onclick = shelfOptsSheet;
+  $$('[data-sv]', v).forEach(b => b.onclick = () => {
+    const k = b.dataset.sv; if (k === 'rec') { location.hash = '#books'; return; }
+    S.settings.shelfView = k; saveSettings(); if (S.route === 'shelf') { renderShelf(); paintIcons(v); } else location.hash = '#shelf';
+  });
+}
+function readingNow() {
+  const b = S.books.filter(x => x.fileId && !x.done && x.lastOpened).sort((x, y) => y.lastOpened - x.lastOpened)[0];
+  return b ? `<section class="card cont sh-now" aria-label="Reading now"><div class="row">${flatCover(b)}<div class="grow"><small class="mute">Reading now</small><h2>${esc(b.title)}</h2><div class="bar"><b style="width:${b.progress || 0}%"></b></div><p class="mute small">${esc(bookWhere(b))}</p><button class="btn primary" id="nowOpen" data-id="${esc(b.id)}">Open</button></div></div></section>` : '';
+}
+function shelfOptsSheet() {
+  const so = shelfSort(), gold = shelfView() === 'gold', cur = woodOf()[0];
+  openSheet(`<h3>Shelf options</h3><div class="field"><span>Sort books by</span><div class="snd-grid" role="radiogroup" aria-label="Sort books">${SHELF_SORTS.filter(x => !gold || x[0] !== 'progress').map(([k, l]) => `<button type="button" role="radio" class="snd-opt${so === k ? ' on' : ''}" aria-checked="${so === k}" data-so="${k}">${gold && k === 'recent' ? 'Latest first' : l}</button>`).join('')}</div></div>
+    ${so === 'custom' ? '<p class="mute small">Hold a book on the shelf, then drag it where you want it.</p>' : ''}
+    ${gold ? '' : `<div class="field"><span>Shelf wood</span>${woodGrid(cur)}</div>`}<div class="acts"><button class="btn primary" data-x>Done</button></div>`, sh => {
+    $$('[data-so]', sh).forEach(b => b.onclick = () => {
+      const k = b.dataset.so; if (k === 'custom' && !S.settings.shelfOrder) S.settings.shelfOrder = sortBooks(S.books.slice(), so, false).map(x => x.id); // start from what is on screen now
+      S.settings.shelfSort = k; saveSettings(); rerender(); shelfOptsSheet();
+    });
+    $$('[data-wd]', sh).forEach(b => b.onclick = () => { S.settings.shelfWood = b.dataset.wd; saveSettings(); rerender(); shelfOptsSheet(); });
+    $('[data-x]', sh).onclick = closeSheet;
+  });
+}
 // two bookcases: the library, and the gold one for completed books
 const shelfView = () => S.settings.shelfView === 'gold' ? 'gold' : '3d';
 const SHELF_SORTS = [['recent', 'Recently used'], ['title', 'Title'], ['progress', 'Progress'], ['custom', 'Custom']];
@@ -877,28 +1018,15 @@ function sortBooks(list, so, gold) {
   return list.sort(gold ? (a, b) => (b.doneAt || used(b)) - (a.doneAt || used(a)) : (a, b) => used(b) - used(a));
 }
 function renderShelf() {
-  const so = shelfSort(), gold = shelfView() === 'gold', done = S.books.filter(b => b.done).length, left = S.books.length - done;
+  const so = shelfSort(), gold = shelfView() === 'gold';
   const list = sortBooks(S.books.filter(b => !!b.done === gold), so, gold);
-  const v = $('#view'), nb = n => `${n} book${n === 1 ? '' : 's'}`;
-  const sub = !S.books.length ? 'Add your first chess book to get started.' : so === 'custom' && list.length > 1 ? 'Hold a book, then drag it where you want it.'
-    : gold ? 'Every book you have finished, in one place.' : `${nb(left)} · tap one to read it or set your bookmark.`;
-  v.innerHTML = `${shelfSwitch('shelf')}<h1>My bookshelf</h1><p class="sub">${sub}</p>
-    <button class="shelf-search" id="bookSearch">${icon('search')}<span>Search inside your books</span></button>
-    <div class="shelf-tools">
-      <select class="input" id="shelfSort" aria-label="Sort books">${SHELF_SORTS.filter(x => !gold || x[0] !== 'progress').map(([k, l]) => `<option value="${k}" ${so === k ? 'selected' : ''}>${gold && k === 'recent' ? 'Latest first' : l}</option>`).join('')}</select>
-      <div class="seg sh-view" role="radiogroup" aria-label="Bookcase">${[['3d', 'Library'], ['gold', `${icon('crown')}Completed`]].map(([k, l]) => `<button type="button" role="radio" data-sv="${k}" aria-checked="${shelfView() === k}" class="${shelfView() === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      ${gold ? '' : `<button class="icon-btn wood-btn" id="shelfWood" aria-label="Shelf wood: ${esc(woodOf()[1])}" title="Shelf wood"><span class="wood-sw" style="background:${woodOf()[2]}"></span></button>`}
-    </div>
+  const v = $('#view');
+  const sub = so === 'custom' && list.length > 1 ? 'Hold a book, then drag it where you want it.' : '';
+  v.innerHTML = `${shelfHead(gold ? 'gold' : '3d', gold ? '' : readingNow())}${sub ? `<p class="sub sh-sub">${sub}</p>` : ''}
     <div class="bookcase ${gold ? 'rc' : 'wood-' + esc(woodOf()[0])}${so === 'custom' ? ' arrange' : ''}" id="bookcase"></div>
     ${gold ? '' : '<div class="dropzone" id="drop">Drop chess books here: PDF, EPUB, TXT, HTML, Word (.docx), comic archives (.cbz) or any other file. PGN files go to Games.</div>'}`;
-  $('#bookSearch').onclick = () => searchSheet();
-  $('#shelfSort').onchange = e => {
-    const k = e.target.value;
-    if (k === 'custom' && !S.settings.shelfOrder) S.settings.shelfOrder = sortBooks(S.books.slice(), so, false).map(b => b.id); // start from what is on screen now
-    S.settings.shelfSort = k; saveSettings(); renderShelf();
-  };
-  $$('[data-sv]', v).forEach(b => b.onclick = () => { S.settings.shelfView = b.dataset.sv; saveSettings(); renderShelf(); paintIcons(v); });
-  const wd = $('#shelfWood'); if (wd) wd.onclick = woodSheet;
+  bindShelfHead(v);
+  const nw = $('#nowOpen'); if (nw) nw.onclick = () => openReader(nw.dataset.id);
   bindDrop($('#drop'));
   layoutShelf(list);
   if (so === 'custom') bindShelfDrag($('#bookcase'));
@@ -907,9 +1035,10 @@ let shelfList = [];
 const hashN = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const WOODS = [['walnut', 'Walnut', 'linear-gradient(#b07a48,#6b4322)'], ['oak', 'Oak', 'linear-gradient(#e0b57a,#a87a45)'], ['cherry', 'Cherry', 'linear-gradient(#c0603e,#7a2e1a)'], ['ebony', 'Ebony', 'linear-gradient(#5a5450,#1f1c1a)'], ['birch', 'White birch', 'linear-gradient(#f3ece0,#c9bda8)']];
 const woodOf = () => WOODS.find(w => w[0] === S.settings.shelfWood) || WOODS[0];
+const woodGrid = cur => `<div class="wood-grid">${WOODS.map(([k, l, g]) => `<button class="wood-opt${k === cur ? ' on' : ''}" data-wd="${k}" aria-pressed="${k === cur}"><span class="wood-big wood-${k}" style="background:${g}"><i></i></span>${l}</button>`).join('')}</div>`;
 function woodSheet() {
   const cur = woodOf()[0];
-  openSheet(`<h3>Shelf wood</h3><div class="wood-grid">${WOODS.map(([k, l, g]) => `<button class="wood-opt${k === cur ? ' on' : ''}" data-wd="${k}" aria-pressed="${k === cur}"><span class="wood-big wood-${k}" style="background:${g}"><i></i></span>${l}</button>`).join('')}</div>`, sh => {
+  openSheet(`<h3>Shelf wood</h3>${woodGrid(cur)}`, sh => {
     $$('[data-wd]', sh).forEach(b => b.onclick = () => { S.settings.shelfWood = b.dataset.wd; saveSettings(); closeSheet(); rerender(); toast(`${woodOf()[1]} shelf`); });
   });
 }
@@ -949,7 +1078,15 @@ function layoutShelf(list) {
     for (let i = 0; i < items.length; i += per) h += `<div class="shelf"><div class="shelf-books">${items.slice(i, i + per).join('')}</div><div class="plank"></div></div>`;
     bc.innerHTML = h; $('#bkAdd').onclick = () => $('#fileBooks').click();
   }
-  $$('[data-book]', bc).forEach(b => b.onclick = () => openBookSheet(b.dataset.book));
+  $$('[data-book]', bc).forEach(b => b.onclick = () => pullBook(b));
+}
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+// the book slides out of the shelf, then its page opens; it goes back in when that closes
+function pullBook(el) {
+  const id = el.dataset.book; if ($('.book.out')) return;
+  if (calm()) { openBookSheet(id); return; }
+  el.classList.add('out');
+  setTimeout(() => { if (S.route === 'shelf' && $('#sheetWrap').hidden && !layersOpen()) openBookSheet(id); setTimeout(() => el.classList.remove('out'), 500); }, 300);
 }
 /* Custom order: hold (touch) or drag (mouse) to lift a book. The others slide aside, and it snaps into the nearest place.
    Books only shift with CSS translate while you drag; the shelf is laid out again once, when you let go. */
@@ -2329,13 +2466,28 @@ function logRating(r) {
   if (L.length > 400) L.splice(0, L.length - 400);
 }
 function setRating(r) {
+  const had = S.settings.rating != null, from = BANDS.indexOf(S.settings.band), band = bandOfRating(r);
   S.settings.rating = r; logRating(r); saveSettings();
-  setBand(bandOfRating(r)); toast(`Rating saved: ${r}`);
+  setBand(band); toast(`Rating saved: ${r}`);
+  if (had && BANDS.indexOf(band) > from) celebrate(band);
 }
 function setBand(band) {
   S.settings.band = band; S.ui.recBand = null; saveSettings(); rerender();
 }
-function celebrate(band) { confetti(`You reached ${rankName(band)}!`); }
+/* A new rank gets its own screen. In the middle of a book, game or puzzle it waits until you are back on a tab. */
+let rankWait = null;
+function celebrate(band) { if (layersOpen()) rankWait = band; else rankUp(band); }
+function rankUp(band) {
+  rankWait = null;
+  let el = $('#rankUp');
+  if (!el) { el = document.createElement('div'); el.id = 'rankUp'; el.className = 'rank-up'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ruT'); document.body.appendChild(el); }
+  el.innerHTML = `<div class="ru-in"><div class="ru-av">${avatarHTML(S.settings.avatar)}</div><p class="ru-a">You reached</p><h1 id="ruT">${rankName(band)}</h1><span class="plq">chess.com ${rankCC(band)}</span><p class="mute ru-p">Your new training plan is ready, with fresh books and goals.</p><button class="btn primary" id="ruGo">See my new plan</button><button class="btn ghost" id="ruX">Not now</button></div>`;
+  el.hidden = false; document.body.classList.add('px-lock'); confetti();
+  $('#ruX', el).onclick = rankUpClose;
+  $('#ruGo', el).onclick = () => { S.settings.homeTab = 'plan'; saveSettings(); rankUpClose(); if (S.route === 'home') rerender(); else { tabY.home = 0; setTimeout(() => { location.hash = '#home'; }, 60); } };
+  $('#ruGo', el).focus({ preventScroll: true });
+}
+function rankUpClose() { $('#rankUp').hidden = true; document.body.classList.remove('px-lock'); }
 
 /* ---------------- CUSTOM TASKS ---------------- */
 const TCATS = { games: 'Games/Analysis', tactics: 'Tactics', openings: 'Openings', middlegame: 'Middlegame', endgame: 'Endgame' };
@@ -2447,6 +2599,7 @@ function openBoardView(state, opts = {}) {
   $('#boardView').hidden = false; lockScroll();
   const body = $('#bvBody');
   body.innerHTML = `<div><div class="bv-board"><div class="eng" id="bvEng"></div><div id="bvBoardHost"></div></div></div><div id="bvSide"></div>`;
+  $('#boardView').classList.remove('has-pull');
   body.scrollTop = 0; $('#boardView').scrollTop = 0;
   AN.review = null; AN.running = false; Object.assign(GM, { on: false });
   BV.board = new K.BoardUI($('#bvBoardHost'), {
@@ -2460,15 +2613,21 @@ function openBoardView(state, opts = {}) {
       <button class="btn sm" data-bv="pgn">${icon('copy')} Copy PGN</button>
       <button class="btn sm" data-bv="book" hidden>${icon('book')} Back to book</button></div>`,
     onChange: () => { if (AN.review && AN.review.key !== reviewKey(BV.board)) { AN.review = null; BV.board.marks = null; } renderBVSide(); },
-    onPos: bd => { drawPlayers(bd); anPos(bd); }
+    onPos: bd => { drawPlayers(bd); anPos(bd); if (BV.pull && BV.board === bd) BV.pull.down(); }
   });
+  { // the moves, the actions and the review go into the pull-up notes; the board and its arrows stay put
+    const host = $('#bvBoardHost'), pl = document.createElement('div'), mn = document.createElement('div'); pl.className = 'pull bv-pull'; mn.className = 'bv-main'; $$('.pl-bar', host).forEach(x => x.remove());
+    ['.cb', '.status-line', '.ctrl', '.explore'].forEach(q => mn.appendChild($(q, host)));
+    ['.bv-actions', '.ann', '.moves'].forEach(q => pl.appendChild($(q, host)));
+    host.append(mn, pl); BV.pull = bindPull(pl, $('.bv-board', body), $('#boardView')); bvPlace();
+  }
   BV.board.restore(Object.assign({ line: null, branch: -1 }, state)); BV.saved = bvKey();
   if (BV.game && BV.game.review && BV.game.review.key === reviewKey(BV.board)) applyReview(BV.game.review);
   $('#bvBoardHost').addEventListener('click', e => {
     const b = e.target.closest('[data-bv]'); if (!b) return;
     const a = b.dataset.bv, bd = BV.board;
     if (a === 'save') saveBoardGame(bd).then(g => { if (g) { BV.game = g; keepReview(g); renderBVSide(); } });
-    else if (a === 'review') { const c = $('#bvReview'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!AN.review && !AN.running && bd.main.length) runReview(S.settings.revDepth || 14); }
+    else if (a === 'review') { const c = $('#bvReview'); if (BV.pull) BV.pull.up(); if (c) setTimeout(() => c.scrollIntoView({ behavior: 'smooth', block: 'start' }), BV.pull && PULL_MQ.matches ? 260 : 0); if (!AN.review && !AN.running && bd.main.length) runReview(S.settings.revDepth || 14); }
     else if (a === 'guess') { if (PZ.on) { toast('Finish or stop the puzzle first'); return; } if (GM.on) exitGuess(); guessSheet(); }
     else if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
@@ -2478,6 +2637,9 @@ function openBoardView(state, opts = {}) {
   });
   renderBVSide();
 }
+// on a phone the game's card and review live in the notes too; on a wide screen they stand beside the board
+function bvPlace() { const s = $('#bvSide'), pl = $('.bv-pull'); if (!s || !pl) return; if (PULL_MQ.matches) pl.appendChild(s); else $('#bvBody').appendChild(s); if (BV.pull) BV.pull.fit(); }
+try { PULL_MQ.addEventListener('change', bvPlace); } catch (e) { /* old browsers */ }
 function renderBVSide() {
   const g = BV.game, bd = BV.board; if (!bd) return;
   const h = g ? g.headers || {} : {};
@@ -2587,7 +2749,8 @@ function gameMenu() {
 async function deleteGame(id) { S.games = S.games.filter(x => x.id !== id); await DB.del('games', id); }
 
 /* ---------------- look: theme, board colours, piece styles ---------------- */
-const BOARDS = [['green', 'Green', '#ebecd0', '#779556'], ['brown', 'Brown', '#f0d9b5', '#b58863'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['grey', 'Grey', '#e2e2df', '#9e9c97'], ['purple', 'Purple', '#efe9f7', '#8e78b8'], ['coral', 'Coral', '#f6e7d8', '#cf8a6d'], ['ice', 'Ice', '#eef4f8', '#7fa6c4']];
+const BOARDS = [['walnut', 'Walnut', '#edd9b4', '#a9754b'], ['slate', 'Slate', '#c9ced5', '#66717f'], ['vice', 'Vice', '#ffd9ec', '#2a9da6'], ['green', 'Green', '#ebecd0', '#779556'], ['brown', 'Brown', '#f0d9b5', '#b58863'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['grey', 'Grey', '#e2e2df', '#9e9c97'], ['purple', 'Purple', '#efe9f7', '#8e78b8'], ['coral', 'Coral', '#f6e7d8', '#cf8a6d'], ['ice', 'Ice', '#eef4f8', '#7fa6c4']];
+const boardOf = k => BOARDS.find(x => x[0] === k) || BOARDS[0];
 const PIECE_SETS = [['cburnett', 'Classic'], ['merida', 'Merida'], ['chessnut', 'Chessnut'], ['fantasy', 'Fantasy'], ['celtic', 'Celtic'], ['spatial', 'Spatial'], ['papercut', 'Papercut']];
 const pieceCss = {};
 function loadPieceSet(set) {
@@ -2603,9 +2766,9 @@ function loadPieceSet(set) {
 const mqLight = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
 function applyLook() {
   const st = S.settings, root = document.documentElement;
-  const th = st.theme === 'auto' ? (mqLight && mqLight.matches ? 'light' : 'dark') : (st.theme || 'dark');
-  root.dataset.theme = th;
-  root.dataset.board = st.boardTheme || 'green';
+  const th = baseTheme();
+  root.dataset.skin = skin().k; root.dataset.theme = th;
+  root.dataset.board = st.boardTheme || skin().board;
   const set = st.pieces || 'cburnett';
   if (set === 'cburnett') delete root.dataset.pieces;
   else loadPieceSet(set).then(ok => {
@@ -2613,7 +2776,7 @@ function applyLook() {
     else if ((S.settings.pieces || 'cburnett') === set) { delete root.dataset.pieces; toast("That piece style isn't available here, so the classic pieces are shown"); }
   });
   applyBg(); applyTiles();
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bgS().c ? getComputedStyle(root).getPropertyValue('--bg2').trim() : th === 'light' ? '#ffffff' : '#262421';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(root).getPropertyValue('--bg').trim();
 }
 if (mqLight) { try { mqLight.addEventListener('change', () => { if (S.settings.theme === 'auto') applyLook(); }); } catch (e) { /* old browsers */ } }
 function lookSheet(back) {
@@ -2624,21 +2787,21 @@ function lookSheet(back) {
     const t = st.theme || 'dark';
     $('#lkPrev', s).innerHTML = K.miniBoardHTML(prevFen);
     $$('[data-th]', s).forEach(b => { const on = b.dataset.th === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-    $$('[data-bt]', s).forEach(b => { const on = b.dataset.bt === (st.boardTheme || 'green'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $$('[data-bt]', s).forEach(b => { const on = b.dataset.bt === (st.boardTheme || ''); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $$('[data-ps]', s).forEach(b => { const on = b.dataset.ps === (st.pieces || 'cburnett'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $('#lkSound', s).checked = st.sound !== false;
     $$('[data-snd]', s).forEach(b => { const on = b.dataset.snd === Sound.set(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     $$('[data-mate]', s).forEach(b => { const on = b.dataset.mate === Sound.mate(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   };
-  openSheet(`<h3>Customizations</h3>
+  openSheet(`<h3>Board, pieces and sounds</h3>
     <div class="lk-prev" id="lkPrev" aria-hidden="true"></div>
-    <div class="field"><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme">${[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']].map(([k, l]) => `<button type="button" role="radio" data-th="${k}">${l}</button>`).join('')}</div></div>
-    <div class="field"><span>Board colours</span><div class="lk-grid" role="radiogroup" aria-label="Board colours">${BOARDS.map(([k, l, a, b]) => `<button type="button" role="radio" class="lk-opt" data-bt="${k}" aria-label="${l}"><span class="lk-sw" style="background:conic-gradient(${b} 0 25%,${a} 0 50%,${b} 0 75%,${a} 0)"></span><span>${l}</span></button>`).join('')}</div></div>
+    ${skin().k !== 'classic' ? '' : `<div class="field"><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme">${[['dark', 'Dark'], ['light', 'Light'], ['auto', 'Match my device']].map(([k, l]) => `<button type="button" role="radio" data-th="${k}">${l}</button>`).join('')}</div></div>`}
+    <div class="field"><span>Board colours</span><div class="lk-grid" role="radiogroup" aria-label="Board colours"><button type="button" role="radio" class="lk-opt" data-bt=""><span class="lk-sw" style="background:conic-gradient(${boardOf(skin().board)[3]} 0 25%,${boardOf(skin().board)[2]} 0 50%,${boardOf(skin().board)[3]} 0 75%,${boardOf(skin().board)[2]} 0)"></span><span>Match theme</span></button>${BOARDS.map(([k, l, a, b]) => `<button type="button" role="radio" class="lk-opt" data-bt="${k}" aria-label="${l}"><span class="lk-sw" style="background:conic-gradient(${b} 0 25%,${a} 0 50%,${b} 0 75%,${a} 0)"></span><span>${l}</span></button>`).join('')}</div></div>
     <div class="field"><span>Piece style</span><div class="lk-grid" role="radiogroup" aria-label="Piece style">${PIECE_SETS.map(([k, l]) => `<button type="button" role="radio" class="lk-opt" data-ps="${k}" aria-label="${l}"><span class="lk-pcs"><i class="pc-wn ps-${k}"></i><i class="pc-bq ps-${k}"></i></span><span>${l}</span></button>`).join('')}</div></div>
     <label class="check-row"><input type="checkbox" id="lkSound"> Move sounds</label>
     <div class="field"><span>Piece sounds</span><div class="snd-grid" role="radiogroup" aria-label="Piece sounds">${PIECE_SOUNDS.map(([k, l]) => `<button type="button" role="radio" class="snd-opt" data-snd="${k}">${l}</button>`).join('')}</div></div>
     <div class="field"><span>Checkmate sound</span><div class="snd-grid" role="radiogroup" aria-label="Checkmate sound">${MATE_SOUNDS.map(([k, l]) => `<button type="button" role="radio" class="snd-opt" data-mate="${k}">${l}</button>`).join('')}</div></div>
-    <div class="acts"><button class="btn ghost" id="lkTest">Play a test sound</button><button class="btn primary" id="lkDone">${back ? 'Back to settings' : 'Done'}</button></div>
+    <div class="acts"><button class="btn ghost" id="lkTest">Play a test sound</button><button class="btn primary" id="lkDone">Done</button></div>
     <p class="mute small">Piece sets: Classic by Colin M.L. Burnett (CC BY-SA 3.0), Merida by Armando Hernandez Marroquin (GPLv2+), Chessnut by Alexis Luengas (Apache 2.0), Fantasy, Celtic and Spatial by Maurizio Monge (MIT), Papercut by Nikolay Anzarov (CC BY 4.0).</p>`, s => {
     const set = (k, v) => {
       st[k] = v;
@@ -2651,7 +2814,7 @@ function lookSheet(back) {
       saveSettings(); applyLook(); draw(s);
     };
     $$('[data-th]', s).forEach(b => b.onclick = () => set('theme', b.dataset.th));
-    $$('[data-bt]', s).forEach(b => b.onclick = () => set('boardTheme', b.dataset.bt));
+    $$('[data-bt]', s).forEach(b => b.onclick = () => set('boardTheme', b.dataset.bt || null));
     $$('[data-ps]', s).forEach(b => b.onclick = () => set('pieces', b.dataset.ps));
     $('#lkSound', s).onchange = e => { st.sound = e.target.checked; saveSettings(); if (st.sound) Sound.play('move'); };
     const demo = async kind => { Sound.ac(); Sound.preload(); await Promise.all(Object.values(Sound.wait)); if (kind === 'mate') Sound.play('mate', true); else { Sound.play('move', true); setTimeout(() => Sound.play('capture', true), 380); setTimeout(() => Sound.play('check', true), 800); } };
@@ -3270,7 +3433,7 @@ function renderReviewCard() {
   const st = $('#rvStart', el); if (st) st.onclick = () => runReview(+$('#rvDepth', el).value);
   renderVerdict();
 }
-const boardInView = () => $('#bvEng').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+const boardInView = () => $('.bv-board').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 // put the next move of this kind on the board; tapping again goes on to the one after it, then round to the first
 function showClass(cls, side) {
   const bd = BV.board, rv = AN.review; if (!bd || !rv) return;
@@ -3367,10 +3530,11 @@ function renderRecs() {
   const band = S.ui.recBand || S.settings.band;
   const q = S.ui.recQuery.trim();
   const v = $('#view');
-  v.innerHTML = `${shelfSwitch('books')}<h1>Recommended books</h1><p class="sub">Chosen by rank (chess.com rapid rating). Add a book to your shelf, then attach the file or track your paper copy.</p>
+  v.innerHTML = `${shelfHead('rec')}<p class="sub sh-sub">Chosen by rank (chess.com rapid rating). Add a book to your shelf, then attach the file or track your paper copy.</p>
     <div class="search"><i data-icon="search"></i><input class="input" id="recQ" type="search" placeholder="Search all ranks by title or author" value="${esc(q)}" aria-label="Search recommended books"></div>
     <div class="pills gr" id="bandPills" role="tablist" aria-label="Rank">${BANDS.map(b => `<button class="pill${b === S.settings.band ? ' mine' : ''}${b === band && !q ? ' on' : ''}" data-band="${esc(b)}" role="tab" aria-selected="${b === band && !q}" title="chess.com rapid ${rankCC(b)}${b === S.settings.band ? ' (your rank)' : ''}"${b === S.settings.band ? ` aria-label="${rankName(b)}, your rank"` : ''}>${rankName(b)}</button>`).join('')}</div>
     <div id="recBody"></div>`;
+  bindShelfHead(v);
   const body = $('#recBody');
   if (q) {
     const nq = norm(q);
@@ -4068,13 +4232,13 @@ function pxScreen() {
   el = document.createElement('div'); el.id = 'pxScreen'; el.className = 'px-screen'; el.hidden = true;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pxTitle');
   el.innerHTML = `<div class="px-top"><button class="icon-btn" id="pxBack" aria-label="Close puzzles">${icon('back')}</button><div class="grow px-tt"><b id="pxTitle">Puzzle</b><small id="pxSub"></small></div><button class="icon-btn px-fav" id="pxFav" aria-label="Add to favourites" aria-pressed="false" hidden>${icon('star')}</button><div class="px-rate" id="pxRate"></div></div>
-    <div class="px-body"><div class="px-main"><div id="pxRush"></div><div class="px-turn" id="pxTurn" aria-live="polite"></div><div class="px-board" id="pxBoardHost"></div></div>
-    <div class="px-side"><div class="px-acts" id="pxActs"></div><div id="pxFb" aria-live="polite"></div><div class="px-moves" id="pxMoves" hidden></div><div id="pxGoal"></div></div></div>`;
+    <div class="px-body"><div class="px-main"><div id="pxRush"></div><div class="px-turn" id="pxTurn" aria-live="polite"></div><div class="px-board" id="pxBoardHost"></div><div class="px-acts" id="pxActs"></div></div>
+    <div class="px-side" id="pxSide"><div id="pxFb" aria-live="polite"></div><div class="px-moves" id="pxMoves" hidden></div><div id="pxGoal"></div></div></div>`;
   document.body.appendChild(el);
   $('#pxBack', el).onclick = () => pxClose();
   $('#pxFav', el).onclick = pxFavToggle;
   PX.board = new K.BoardUI($('#pxBoardHost', el), { noExplore: true });
-  PX.board.premove = pxPreSide;
+  PX.board.premove = pxPreSide; PX.pull = bindPull($('#pxSide', el), $('.px-main', el), el);
   return el;
 }
 // whose pre-moves count right now: yours, while a puzzle, drill or opening line is running
@@ -4099,6 +4263,7 @@ async function pxOpen(mode, opts = {}) {
   Object.assign(PX, { on: true, mode, theme: opts.theme || null, themes: opts.themes || null, rush: null, drill: null, op: null, list: opts.list || null, pat: opts.pat || null, count: 0 });
   el.hidden = false; document.body.classList.add('px-lock'); PDB.err = false;
   setTimeout(() => { const b = $('#pxBack'); if (b) b.focus({ preventScroll: true }); }, 50);
+  if (mode === 'theme') didLast('theme', opts.theme);
   if (mode === 'rush' || mode === 'survival') return runStart(mode, opts.min || 3);
   if (mode === 'drill') return drillStart(opts.d, pxS().drills[opts.d.id] ? drillPick(opts.d) : opts.d.fen);
   if (mode === 'op') return opStart(opts.op);
@@ -4329,6 +4494,10 @@ function pxModeSub() {
   if (k === 'practice' || PX.retry) return 'Practice · not rated';
   return `Puzzle ${pxToday().n + (PX.done ? 0 : 1)} today`;
 }
+function winHTML(fb, dl, p) {
+  const x = pxS();
+  return `<div class="px-win"><span class="win-ck">${icon('check')}</span><h2>${esc(fb.text)}</h2>${fb.sub ? `<p class="mute small">${esc(fb.sub)}</p>` : ''}${dl != null && !PX.retry ? `<div class="win-r">${x.r} <span class="${dl >= 0 ? 'up' : 'down'}">${dl >= 0 ? '+' : '−'}${Math.abs(dl)}</span></div>` : ''}<div class="px-tags">${pxTags(p).map(t => `<span>${esc(t)}</span>`).join('')}</div></div>`;
+}
 function pxDraw() {
   const el = $('#pxScreen'), p = PX.p; if (!el || !PX.on) return;
   const x = pxS(), kind = pxKind(), run = kind === 'run';
@@ -4337,14 +4506,17 @@ function pxDraw() {
   $('#pxRate', el).innerHTML = run || kind === 'drill' || kind === 'op' || kind === 'quiz' ? '' : `<b>${x.r}</b><small>your rating</small>`;
   const fav = $('#pxFav', el), canFav = p && !p.self && kind !== 'run' && kind !== 'drill' && kind !== 'quiz';
   fav.hidden = !canFav; if (canFav) { const on = !!x.fav[p.id]; fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', on); fav.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
+  const good = PX.done && (run ? !PX.rush.over && PX.rush.trail[PX.rush.trail.length - 1] === 1 : ['drill', 'op', 'quiz'].indexOf(kind) < 0 && !PX.fail && !PX.shown);
+  el.classList.toggle('px-won', !!good); // the board glows green
+  PX.pull.use(kind === 'op'); PX.pull.down();
   pxMovesDraw();
   if (kind === 'drill') return drillDraw(el);
-  if (kind === 'op') return opDraw(el);
+  if (kind === 'op') { opDraw(el); PX.pull.fit(); return; }
   if (kind === 'quiz') return mqDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
   $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done && run ? (PX.rush.over ? 'Run over' : PX.rush.trail[PX.rush.trail.length - 1] ? 'Solved!' : 'Not the best move') : PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
   const fb = PX.fb, dl = PX.delta;
-  $('#pxFb', el).innerHTML = run ? runPanel() : fb ? `<div class="px-fb px-${fb.cls}">${dl != null && !PX.retry ? `<span class="px-delta ${dl >= 0 ? 'up' : 'down'}">${dl >= 0 ? '+' : '−'}${Math.abs(dl)}</span>` : ''}<b>${esc(fb.text)}</b>${fb.sub ? `<div class="mute small">${esc(fb.sub)}</div>` : ''}${PX.done ? `<div class="px-tags">${pxTags(p).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>` : '';
+  $('#pxFb', el).innerHTML = run ? runPanel() : fb && good ? winHTML(fb, dl, p) : fb ? `<div class="px-fb px-${fb.cls}">${dl != null && !PX.retry ? `<span class="px-delta ${dl >= 0 ? 'up' : 'down'}">${dl >= 0 ? '+' : '−'}${Math.abs(dl)}</span>` : ''}<b>${esc(fb.text)}</b>${fb.sub ? `<div class="mute small">${esc(fb.sub)}</div>` : ''}${PX.done ? `<div class="px-tags">${pxTags(p).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>` : '';
   const acts = $('#pxActs', el);
   const hasNext = PX.done && !run && (PX.mode === 'daily' || pxNextFor(PX.mode === 'daily' ? 'rated' : PX.mode, p));
   if (run) acts.innerHTML = PX.rush.over ? `<button class="btn" id="pxRushAgain">Play again</button><button class="btn primary" id="pxDone">Done</button>` : `<button class="btn ghost" id="pxRushStop">End run</button>`;
@@ -5111,8 +5283,8 @@ function renderTrain() {
   $$('[data-df]', v).forEach(b => b.onclick = () => { x.diff = +b.dataset.df; saveSettings(); $$('[data-df]', v).forEach(o => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-checked', on); }); });
   const go = { rush: rushSheet, survival: () => pxOpen('survival'), themes: () => themesSheet(), mates: mateSheet, weak: weakSheet, drills: drillsSheet, review: reviewOpen, mistakes: puzzleSheet, books: () => booksSheet(), fav: favSheet, hist: histSheet, stats: () => pxStatsSheet() };
   $$('[data-px]', v).forEach(b => b.onclick = () => (go[b.dataset.px] || (() => {}))());
-  $$('[data-ops]', v).forEach(b => b.onclick = () => opSideSheet(b.dataset.ops));
-  $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'coords') coOpen(); else if (k === 'famous') famousSheet(); else if (k === 'guess') pickGuessGame(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
+  $$('[data-ops]', v).forEach(b => b.onclick = () => ocOpen(b.dataset.ops));
+  $$('[data-tr]', v).forEach(b => b.onclick = () => { const k = b.dataset.tr; if (k === 'coords') coOpen(); else if (k === 'famous') ocOpen('f'); else if (k === 'guess') pickGuessGame(); else if (k === 'review') reviewLast(); else if (k === 'board') newBoard(); else quickNoteSheet(); });
   $$('[data-qn]', v).forEach(b => b.onclick = () => quickNoteSheet(b.dataset.qn));
   if (!PDB.list && !PDB.err) loadPuzzles().then(() => { if (S.route === 'train' && $('#pxDailyBtn')) rerenderQuiet(); }, () => { PDB.err = true; if (S.route === 'train' && $('#pxDailyBtn')) rerenderQuiet(); });
 }
@@ -5200,13 +5372,6 @@ async function fgLoad(id) {
   return (FDB[id] = d);
 }
 function fgTree(root) { (function walk(n, main) { n.k = n.k || []; n.main = main; n.k.forEach((c, i) => { c.par = n; c.ply = n.ply + 1; walk(c, main && !i); }); (n.e || []).forEach(c => { c.par = n; c.ply = n.ply + 1; walk(c, false); }); })(Object.assign(root, { ply: 0, par: null }), true); }
-function famousSheet() {
-  const x = fgS();
-  openSheet(`<h3>Famous games</h3><p class="mute small">Play through a classic with a note on the moves.</p>${FAMOUS.map(g => { const r = x[g.id];
-    return `<button class="px-th" data-fg="${esc(g.id)}"><span class="mini-board px-th-mb" aria-hidden="true">${K.miniBoardHTML(g.fen)}</span><span class="grow"><b>${esc(g.name)}</b><small>${esc(g.white)} vs ${esc(g.black)}</small><small>${esc(g.where)}${r && r.p && r.p < g.n ? ` · you’re on move ${Math.ceil(r.p / 2)}` : ''}</small></span>${r && r.done ? `<span class="px-done" aria-label="Finished">${icon('check')}</span>` : ''}</button>`; }).join('')}`, s => {
-    $$('[data-fg]', s).forEach(b => b.onclick = () => { closeSheet(); fgOpen(b.dataset.fg); });
-  });
-}
 /* ---------------- GAMES FROM BOOKS: whole books of games and examples, from written studies, on the same screen as the famous games ----------------
    One entry here plus books/<id>.json: { ch: [{ t: title, g: [{ id, t: title, ex: example, rd: 1 for text only, at: place, op: opening, r: result, n: moves, fen: start, end: last position, root: tree as in Famous games }] }] }
    A move can also have e: [moves], how a resigned game could have gone on. */
@@ -5248,7 +5413,7 @@ async function bookGames(id, at) {
 }
 function bookOpen(id, gid) {
   const b = BOOKG.find(x => x.id === id), g = BDB[id].all.find(x => x.id === gid), el = fgScreen(), off = g.fen && / b /.test(g.fen) ? 1 : 0, key = bgKey(b, g), r = fgS()[key];
-  fgS()['last:' + id] = { g: gid };
+  fgS()['last:' + id] = { g: gid }; didLast('bg', id);
   Object.assign(FG, { on: true, mate: null, book: b, g: { id: key, gid, name: g.t, where: g.rd ? 'From the book' : g.at ? [g.at, g.op].filter(Boolean).join(' · ') : g.fen ? `${off ? 'Black' : 'White'} to play` : 'From the starting position', result: g.r || '', n: g.n, study: !g.r }, d: { root: g.root, fen: g.fen, off }, cur: null });
   el.hidden = false; el.scrollTop = 0; document.body.classList.add('px-lock');
   $('#fgTitle').textContent = g.t; $('#fgSub').textContent = `${b.name} · ${g.ex || g.at}`;
@@ -5262,20 +5427,22 @@ function fgScreen() {
   el = document.createElement('div'); el.id = 'fgScreen'; el.className = 'px-screen'; el.hidden = true;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'fgTitle');
   el.innerHTML = `<div class="px-top"><button class="icon-btn" id="fgClose" aria-label="Close">${icon('back')}</button><div class="grow px-tt"><b id="fgTitle"></b><small id="fgSub"></small></div></div>
-    <div class="px-body"><div class="px-main"><div class="px-turn" id="fgTurn" aria-live="polite"></div><div class="px-board" id="fgBoard"></div></div>
-    <div class="px-side"><div class="px-acts" id="fgActs"></div><div id="fgText" aria-live="polite"></div><div class="px-moves fg-moves" id="fgMoves" aria-label="Moves"></div><div id="fgMate"></div><p class="mute small op-foot" id="fgFoot"></p></div></div>`;
+    <div class="px-body"><div class="px-main"><div class="px-turn" id="fgTurn" aria-live="polite"></div><div class="px-board" id="fgBoard"></div><div class="px-acts" id="fgActs"></div></div>
+    <div class="px-side pull" id="fgSide"><div id="fgText" aria-live="polite"></div><div class="px-moves fg-moves" id="fgMoves" aria-label="Moves"></div><div id="fgMate"></div><p class="mute small op-foot" id="fgFoot"></p></div></div>`;
   document.body.appendChild(el);
   $('#fgClose', el).onclick = fgClose;
-  $('#fgActs', el).onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) ({ start: () => fgGo(FG.d.root), back: fgBack, next: fgNext, game: fgGame, done: fgClose, practise: matePractise })[b.dataset.f](); };
+  $('#fgActs', el).onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) ({ start: () => fgGo(FG.d.root), flip: () => { FG.flip = !FG.flip; FG.board.flip(); }, back: fgBack, next: fgNext, game: fgGame, done: fgClose, practise: matePractise })[b.dataset.f](); };
   $('#fgText', el).onclick = e => { const b = e.target.closest('[data-v]'); if (b) fgGo(fgAlts().concat(FG.cur.e || [])[+b.dataset.v]); };
   $('#fgMoves', el).onclick = e => { const b = e.target.closest('[data-p]'); if (b) { let n = FG.d.root; for (let i = 0; i < +b.dataset.p; i++) n = n.k[0]; fgGo(n); } };
   $('#fgMate', el).onclick = e => { if (e.target.closest('#mtGo')) matePractise(); else { const b = e.target.closest('[data-mn]'), g = e.target.closest('[data-bn]'); if (b) mateOpen(b.dataset.mn); else if (g) bookOpen(FG.book.id, g.dataset.bn); } };
   FG.board = new K.BoardUI($('#fgBoard', el), { noExplore: true, noAnn: true, onPos: b => b.setArrows(b.arrows) }); // tapping a piece redraws the board: keep the arrows
+  FG.pull = bindPull($('#fgSide', el), $('.px-main', el), el);
   return el;
 }
 async function fgOpen(id) {
   const g = FAMOUS.find(x => x.id === id); let d;
   try { d = await fgLoad(id); } catch (e) { toast('The game could not load. Open the app once while online to download it.'); return; }
+  didLast('fg', id);
   const el = fgScreen(), r = fgS()[id]; Object.assign(FG, { on: true, mate: null, g, d, cur: null });
   el.hidden = false; document.body.classList.add('px-lock');
   $('#fgTitle').textContent = g.name; $('#fgSub').textContent = `${g.white} vs ${g.black}`;
@@ -5284,14 +5451,14 @@ async function fgOpen(id) {
   fgGo(n);
   setTimeout(() => { const b = $('#fgClose'); if (b) b.focus({ preventScroll: true }); }, 50);
 }
-function fgClose() { if (!FG.on) return; const m = FG.mate, bk = FG.book; FG.on = false; FG.mate = FG.book = null; FG.board.intercept = null; $('#fgScreen').hidden = true; if (OP.id) { opRender(); return; } document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); if (m) mateSheet(m.id); if (bk) bookGames(bk.id, FG.g.gid); } // from an opening course: back to its chapter
+function fgClose() { if (!FG.on) return; const m = FG.mate, bk = FG.book; FG.on = false; FG.mate = FG.book = null; FG.board.intercept = null; $('#fgScreen').hidden = true; if (OP.id) { opRender(); return; } if (ocOn()) { ocDraw(); return; } document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); if (m) mateSheet(m.id); if (bk) bookGames(bk.id, FG.g.gid); } // from an opening course: back to its chapter
 const fgPath = n => { const p = []; for (; n.par; n = n.par) p.unshift(n); return p; };
 const fgAlts = () => { const n = FG.cur; return n.par && n === n.par.k[0] ? n.par.k.slice(1) : []; }; // side lines: what else could have been played instead of this move
 const fgLbl = n => `${opMoveNo(n.ply - 1 + (FG.d.off || 0))}${n.m}${n.g || ''}`;
 function fgGo(n) {
-  const was = FG.cur, bd = FG.board, p = fgPath(n).map(x => x.m); FG.cur = n;
+  const was = FG.cur, bd = FG.board, p = fgPath(n).map(x => x.m); FG.cur = n; if (!was) FG.flip = !!FG.d.flip; FG.pull.down();
   bd.intercept = null;
-  bd.restore({ startFen: FG.d.fen || K.START, moves: p, ply: Math.max(0, p.length - 1), flipped: !!FG.d.flip });
+  bd.restore({ startFen: FG.d.fen || K.START, moves: p, ply: Math.max(0, p.length - 1), flipped: !!FG.flip });
   bd.setArrows([]);
   bd.go(p.length, !!was && (n.par === was || !n.main && n.par === was.par)); // slide the piece when stepping forward
   bd.setArrows((n.q || []).map(q => ({ ring: true, from: q.slice(1), color: AR_COL[q[0]] || AR_COL.G, opacity: .75 })).concat((n.a || []).map(a => ({ from: a.slice(1, 3), to: a.slice(3, 5), color: AR_COL[a[0]] || AR_COL.G, opacity: .7 }))));
@@ -5317,8 +5484,9 @@ function fgDraw() {
   const from = side ? path.findIndex(x => !x.main) : 0, altRow = (a, i) => `<button class="op-rep" data-v="${i}"><b>${esc(fgLbl(a))}</b><span class="grow fg-snip">${esc(a.c || '')}</span>${icon('fwd')}</button>`;
   $('#fgText').innerHTML = `${side ? `<div class="op-path">${esc(opMoves(path.slice(from).map(x => x.m), from + off))}</div>` : ''}${mt && !side && (!n.par || end) ? `<div class="op-info op-text"><div class="op-tx"><p>${esc(mt.idea)}</p></div></div>` : ''}${n.c ? `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(n.c)}</p></div></div>` : ''}${alts.length ? `<div class="fg-alts"><small class="mute">Instead of ${esc(fgLbl(n))}</small>${alts.map(altRow).join('')}</div>` : ''}${n.e ? `<div class="fg-alts"><small class="mute">How it could have gone on</small>${n.e.map((a, i) => altRow(a, i + alts.length)).join('')}</div>` : ''}`;
   const b = (f, l, c = '', off = false) => `<button class="btn ${c}" data-f="${f}" ${off ? 'disabled' : ''}>${l}</button>`;
-  $('#fgActs').className = 'px-acts three';
-  $('#fgActs').innerHTML = (side ? b('game', mt ? 'Back to the mate' : FG.g.study ? 'To the main line' : 'To the game', end ? 'primary' : '') : b('start', 'Start', '', !n.par)) + b('back', `${icon('back')} Back`, '', !n.par) + (!side && end ? (mt ? b('practise', 'Practise', 'primary') : b('done', 'Done', 'primary')) : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
+  $('#fgActs').className = 'px-acts nav4';
+  const ib = (f, i, l, off = false) => `<button class="btn ib" data-f="${f}" aria-label="${l}" title="${l}" ${off ? 'disabled' : ''}>${icon(i)}</button>`;
+  $('#fgActs').innerHTML = (side ? b('game', mt ? 'To the mate' : FG.g.study ? 'Main line' : 'To the game', end ? 'primary' : '') : ib('start', 'first', 'Start', !n.par)) + ib('flip', 'flip', 'Flip the board') + ib('back', 'back', 'Back', !n.par) + (!side && end ? (mt ? b('practise', 'Practise', 'primary') : b('done', 'Done', 'primary')) : b('next', `Next ${icon('fwd')}`, side && end ? '' : 'primary', end));
   const at = side ? path[from].ply : n.ply, box = $('#fgMoves');
   const shown = mt ? main.slice(0, Math.max(at, n.main ? n.ply : 0)) : main; box.hidden = !shown.length; // a mate: only the moves so far, no peeking
   box.innerHTML = shown.map((m, i) => `<span class="pmw">${(i + off) % 2 ? (i ? '' : '<span class="pm-no">1…</span>') : `<span class="pm-no">${(i + off) / 2 + 1}.</span>`}<button type="button" class="pm${m.ply === at ? ' cur' : ''}" data-p="${m.ply}">${esc(m.m)}${m.g || ''}</button></span> `).join('');
@@ -5331,7 +5499,7 @@ function fgDraw() {
       ${nx ? `<button class="op-rep" data-mn="${esc(nx.id)}"><span class="grow"><small class="mute">Chapter ${MT.d.ch.indexOf(nx) + 1}</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>` : `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(MT.d.outro)}</p></div></div>`}`;
   }
   if (FG.book && end && !side) { const all = BDB[FG.book.id].all, nx = all[all.findIndex(g => g.id === FG.g.gid) + 1]; if (nx) h = `<button class="op-rep" data-bn="${esc(nx.id)}"><span class="grow"><small class="mute">Next${nx.ex ? ` · ${esc(nx.ex)}` : ''}</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>`; }
-  $('#fgMate').innerHTML = h;
+  $('#fgMate').innerHTML = h; FG.pull.fit();
 }
 
 /* ---------------- GAMES ---------------- */
@@ -5496,6 +5664,7 @@ async function start() {
     if (settings) Object.assign(S.settings, settings);
     if (!S.settings.planOpen) S.settings.planOpen = {};
     S.settings.homeTab = 'plan'; // the app always opens on the training plan
+    if (!settings || !settings.skin) { if (settings) moveToSkins(); }
     applyLook();
     if (activity) S.activity = activity;
   } catch (e) { /* start empty */ }
@@ -5590,8 +5759,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles'];
-const SYNC_DEF = { bg: null, pcard: null, tiles: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: 'green', pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'skin', 'looks'];
+const SYNC_DEF = { skin: 'study', looks: null, bg: null, pcard: null, tiles: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -5987,11 +6156,37 @@ function opRowSub(o) {
   return C ? (n ? `${dn} of ${C.lines.length} lines complete · your games` : `${o.moves} · main lines, sidelines and your games`) : (n ? `${n} line${n > 1 ? 's' : ''} learned · ${dn} complete` : `${o.moves} · main lines, sidelines and your games`);
 }
 
-function opSideSheet(sd) {
-  const os = OPENINGS.filter(o => o.side === sd);
-  openSheet(`<h3>Openings for ${sd === 'w' ? 'White' : 'Black'}</h3><div class="px-rows">${os.map(o => { const due = opDueCount(o.id); return `<button class="px-row" data-opn="${o.id}"><span class="fa-ic" style="background:${o.color}">${icon('knight')}</span><span class="grow"><b>${esc(o.name)}</b><small>${esc(opRowSub(o))}</small></span>${due ? `<span class="px-badge">${due}</span>` : ''}${icon('fwd')}</button>`; }).join('')}</div>`, sh => {
-    $$('[data-opn]', sh).forEach(b => b.onclick = () => { closeSheet(); opOpen(b.dataset.opn); });
-  });
+/* ---------- the course library: every opening is a book cover, famous games have their own shelf ---------- */
+const OP_ART = { viennag: ['p', '#7d2a22'], london: ['b', '#1f4a6b'], hillbilly: ['n', '#3f5f2a'], english: ['q', '#5b2f66'], scandi: ['q', '#8a4a17'], caro: ['p', '#22554f'], modern: ['b', '#3f5f2a'], french: ['k', '#27416f'], dutch: ['r', '#83401b'], antilondon: ['n', '#6b5a1c'], kid: ['k', '#43327a'] };
+const OC = { tab: 'w' };
+function ocScreen() {
+  let el = $('#ocScreen'); if (el) return el;
+  el = document.createElement('div'); el.id = 'ocScreen'; el.className = 'px-screen oc-screen'; el.hidden = true;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ocTitle');
+  el.innerHTML = `<div class="px-top"><button class="icon-btn" id="ocBack" aria-label="Close">${icon('back')}</button><div class="grow px-tt"><b id="ocTitle">Openings</b><small id="ocSub"></small></div></div><div class="oc-body" id="ocBody"></div>`;
+  document.body.appendChild(el); $('#ocBack', el).onclick = ocClose;
+  return el;
+}
+function ocOpen(tab) {
+  OC.tab = tab; const el = ocScreen(); el.hidden = false; el.scrollTop = 0; document.body.classList.add('px-lock'); ocDraw();
+  // the share of a course you know needs the course itself: fetched only for the ones you have started
+  const l = Object.keys(opS().l), miss = OPENINGS.filter(o => !ODB[o.id] && l.some(k => k.startsWith(o.id + ':')));
+  Promise.all(miss.map(o => opLoad(o.id).catch(() => null))).then(() => { if (miss.length && !el.hidden) ocDraw(); });
+  setTimeout(() => { const b = $('#ocBack'); if (b) b.focus({ preventScroll: true }); }, 50);
+}
+function ocClose() { const el = $('#ocScreen'); if (el) el.hidden = true; document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); }
+const ocOn = () => { const el = $('#ocScreen'); return !!el && !el.hidden; };
+function ocDraw() {
+  if (!ocOn()) return;
+  const fam = OC.tab === 'f', x = fgS();
+  const book = (at, t, pc, c, by, pct, sub, due) => `<button class="oc-book" ${at}><span class="ocover big" style="--c:${c}"><b>${esc(t)}</b><i class="pc-w${pc}"></i><small>${esc(by)}</small>${due ? `<span class="px-badge" aria-label="${due} due">${due}</span>` : ''}</span><span class="bar"><b style="width:${pct}%"></b></span><small class="mute">${esc(sub)}</small></button>`;
+  $('#ocTitle').textContent = fam ? 'Famous games' : 'Openings'; $('#ocSub').textContent = fam ? 'Play through a classic with a note on the moves' : 'Tap a book to open the course';
+  $('#ocBody').innerHTML = `<div class="pills gr" role="tablist">${[['w', 'White'], ['b', 'Black'], ['f', 'Famous games']].map(([k, l]) => `<button class="pill${OC.tab === k ? ' on' : ''}" role="tab" aria-selected="${OC.tab === k}" data-oc="${k}">${l}</button>`).join('')}</div>
+    <div class="oc-grid">${fam ? FAMOUS.map((g, i) => { const q = x[g.id] || {}, d = q.done; return book(`data-fg="${esc(g.id)}" aria-label="${esc(`${g.name}, ${g.white} vs ${g.black}`)}"`, g.name, 'rbnqk'[i % 5], ['#3a3a3a', '#6b4a1c', '#27416f', '#5b2f66', '#22554f'][i % 5], g.where, d ? 100 : Math.round((q.p || 0) / g.n * 100), d ? 'Finished' : q.p ? `On move ${Math.ceil(q.p / 2)}` : `${g.white} vs ${g.black}`); }).join('')
+    : OPENINGS.filter(o => o.side === OC.tab).map(o => { const C = ODB[o.id], n = Object.keys(opS().l).filter(k => k.startsWith(o.id + ':')).length, dn = C ? C.lines.filter(opDone).length : 0, pc = C ? Math.round(dn / Math.max(1, C.lines.length) * 100) : 0; return book(`data-opn="${o.id}" aria-label="${esc(o.name)}"`, o.name, OP_ART[o.id][0], OP_ART[o.id][1], o.moves, pc, !n ? 'Not started' : C ? `${dn} of ${C.lines.length} lines complete` : `${n} line${n > 1 ? 's' : ''} learned`, opDueCount(o.id)); }).join('')}</div>`;
+  $$('[data-oc]', $('#ocBody')).forEach(b => b.onclick = () => { OC.tab = b.dataset.oc; ocDraw(); });
+  $$('[data-opn]', $('#ocBody')).forEach(b => b.onclick = () => opOpen(b.dataset.opn));
+  $$('[data-fg]', $('#ocBody')).forEach(b => b.onclick = () => fgOpen(b.dataset.fg));
 }
 /* ---------- course screen ---------- */
 const OP = { id: null, C: null, open: new Set([0]), focus: null }; // open: chapters left open; focus: the study you last worked on
@@ -6008,12 +6203,12 @@ async function opOpen(id = OPENINGS[0].id) {
   let C;
   try { C = await opLoad(id); } catch (e) { toast('The opening could not load. Open the app once while online to download it.'); return; }
   if (OP.id !== id) { OP.open = new Set([0]); OP.focus = null; }
-  OP.id = id; OP.C = C;
+  OP.id = id; OP.C = C; didLast('op', id);
   const el = opScreen(); el.hidden = false; document.body.classList.add('px-lock');
   opRender();
   setTimeout(() => { const b = $('#opBack'); if (b) b.focus({ preventScroll: true }); }, 50);
 }
-function opClose() { const el = $('#opScreen'); if (el) el.hidden = true; if (!PX.on) document.body.classList.remove('px-lock'); OP.id = null; if (S.route === 'train') rerenderQuiet(); }
+function opClose() { const el = $('#opScreen'); if (el) el.hidden = true; OP.id = null; if (ocOn()) { ocDraw(); return; } if (!PX.on) document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); }
 function opRender() {
   const el = $('#opScreen'), C = OP.C; if (!el || el.hidden || !C) return;
   const b = opBand(C), due = opDue(C), done = C.lines.filter(opDone).length, seen = C.lines.filter(opSeen).length, todo = C.lines.filter(l => !opDone(l)), gm = opGames(C), auto = opS().band == null;
@@ -6364,6 +6559,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, famousSheet, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
