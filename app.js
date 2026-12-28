@@ -322,8 +322,8 @@ const bookWhere = b => b.pos && b.pos.page && b.total ? `Page ${b.pos.page} of $
 const gameCover = (t, pc, c) => `<span class="ocover" style="--c:${c}" aria-hidden="true"><b>${esc(t)}</b><i class="pc-w${pc}"></i></span>`;
 function contDo() { // what lastDo points at, if it is still there
   const d = S.settings.lastDo; if (!d) return null;
-  if (d.k === 'op') { const o = OPENINGS.find(x => x.id === d.id); return o && { t: d.t, name: o.name, sub: opRowSub(o), cover: gameCover(o.name, OP_ART[o.id][0], OP_ART[o.id][1]), go: () => opOpen(o.id) }; }
-  if (d.k === 'fg') { const g = FAMOUS.find(x => x.id === d.id), q = fgS()[d.id]; return g && !(q && q.done) ? { t: d.t, name: g.name, sub: `${g.white} vs ${g.black}`, pct: q ? q.p / g.n * 100 : 0, cover: gameCover(g.name, 'r', '#3a3a3a'), go: () => fgOpen(g.id) } : null; }
+  if (d.k === 'op') { const o = OPENINGS.find(x => x.id === d.id); return o && { t: d.t, name: o.name, sub: opRowSub(o), cover: ocCover(o.id), go: () => opOpen(o.id) }; }
+  if (d.k === 'fg') { const g = FAMOUS.find(x => x.id === d.id), q = fgS()[d.id]; return g && !(q && q.done) ? { t: d.t, name: g.name, sub: `${g.white} vs ${g.black}`, pct: q ? q.p / g.n * 100 : 0, cover: ocCover(g.id), go: () => fgOpen(g.id) } : null; }
   if (d.k === 'bg') { const b = BOOKG.find(x => x.id === d.id); if (!b) return null; const n = bgCount(b); return n < b.n ? { t: d.t, name: b.name, sub: `${n} of ${b.n} ${b.what} done`, pct: n / b.n * 100, cover: gameCover(b.name, 'k', '#1f4a6b'), go: () => bookGames(b.id) } : null; }
   if (d.k === 'theme') return { t: d.t, name: pxThemeName(d.id), sub: 'Puzzle theme', cover: gameCover('Puzzles', 'n', '#5b2f66'), go: () => pxOpen('theme', { theme: d.id }) };
   return null;
@@ -3894,9 +3894,9 @@ const CV_CROWN = 'M3 7l4.500 4L12 4l4.500 7L21 7l-1.800 10H4.800zM4.800 18.500h1
 const cvPic = (d, x, y, k, o = .3) => `<path transform="translate(${x} ${y}) scale(${k})" d="${d}" opacity="${o}"/>`;
 // each design is drawn on a 100 by 144 page in the colour of the letters
 const COVER_ART = [
-  ['knight', 'Knight', () => cvPic(CV_KNIGHT, 58, 92, 1.6)], ['plain', 'Plain', () => ''],
+  ['knight', 'Small knight', () => cvPic(CV_KNIGHT, 58, 92, 1.6)], ['plain', 'Plain', () => ''],
   ['frame', 'Frame', () => '<g fill="none" stroke="currentColor" opacity=".55"><rect x="11" y="6" width="83" height="132" stroke-width="1.6"/><rect x="14.500" y="9.500" width="76" height="125" stroke-width=".6"/></g>' + cvPic(CV_KING, 38.500, 66, 1.200, .6)],
-  ['big', 'Big knight', () => cvPic(CV_KNIGHT, 2, 34, 5, .2)], ['king', 'King', () => cvPic(CV_KING, 30, 58, 2, .45)], ['crown', 'Crown', () => cvPic(CV_CROWN, 30, 62, 2, .45)],
+  ['big', 'Big knight', () => cvPic(CV_KNIGHT, 2, 34, 5, .2)], ['king', 'Small king', () => cvPic(CV_KING, 30, 58, 2, .45)], ['crown', 'Crown', () => cvPic(CV_CROWN, 30, 62, 2, .45)],
   ['board', 'Chessboard', () => { let h = ''; for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) if ((x + y) % 2) h += `<rect x="${7 + x * 15.500}" y="${70 + y * 15}" width="15.500" height="15" opacity=".17"/>`; return h; }],
   ['stripes', 'Stripes', () => '<g opacity=".15"><path d="M7 84h93v10H7zM7 102h93v10H7zM7 120h93v10H7z"/></g>'],
   ['band', 'Band', () => '<path d="M7 104L100 58v26L7 130z" opacity=".2"/><path d="M7 135L100 89v3L7 138z" opacity=".3"/>'],
@@ -3911,33 +3911,37 @@ const CV_COLORS = PAL.concat(['#1b1b1f', '#7a1626', '#c79a3a', '#d8d0c0', '#c244
 const cvS = b => Object.assign({ a: 'knight', t: b.title, s: b.author || '', i: '#ffffff', f: 'theme' }, b.cv);
 function coverSheet(id) {
   const b = S.books.find(x => x.id === id); if (!b) return;
+  coverDesign(b, { html: () => book3d(b, 'div'), base: () => pal(b.title), look: () => cvS(b), arts: COVER_ART, inks: CV_INK, done: changed => { if (changed) saveBook(b); rerender(); } });
+}
+// b: what is changed (cv, color, cover); o: how it is shown, what it starts from, and what to do at the end
+function coverDesign(b, o) {
   const was = JSON.stringify([b.cv || null, b.color || null, b.cover || null]);
   openSheet(`<h3>Design the cover</h3><div class="cv-prev" id="cvPrev"></div>
     <label class="field"><span>Title on the cover</span><input class="input" id="cvT" maxlength="160"></label>
     <label class="field"><span>Line at the bottom</span><input class="input" id="cvL" maxlength="120"></label>
     <div class="field"><span>Colour</span><div class="sw-grid" role="radiogroup" aria-label="Colour">${CV_COLORS.map((c, i) => `<button type="button" role="radio" class="sw-c" data-sw="${c}" aria-label="Colour ${i + 1}" style="--c:${c}"></button>`).join('')}<label class="sw-c sw-any" title="Any colour"><input type="color" id="swAny" aria-label="Pick any colour"></label></div></div>
-    <div class="field"><span>Design</span><div class="ca-grid cv-grid" role="radiogroup" aria-label="Design">${COVER_ART.map(([k, l]) => `<button type="button" role="radio" class="ca-opt" data-cva="${k}"><span class="ca-th cv-th">${cvArt(k)}</span>${l}</button>`).join('')}</div></div>
+    <div class="field"><span>Design</span><div class="ca-grid cv-grid" role="radiogroup" aria-label="Design">${o.arts.map(([k, l, art]) => `<button type="button" role="radio" class="ca-opt" data-cva="${k}"><span class="ca-th cv-th">${art === true ? `<i class="pc-w${k.slice(3)}"></i>` : cvArt(k)}</span>${l}</button>`).join('')}</div></div>
     <div class="field"><span>Letters</span><div class="seg cv-f" role="radiogroup" aria-label="Letters">${[['theme', 'Theme'], ['serif', 'Serif'], ['sans', 'Clean'], ['narrow', 'Narrow'], ['script', 'Script']].map(([k, l]) => `<button type="button" role="radio" data-cvf="${k}" style="font-family:${esc(CV_FONT[k])}">${l}</button>`).join('')}</div>
-      <div class="sw-grid" role="radiogroup" aria-label="Letter colour" style="margin-top:10px">${CV_INK.map(([c, l]) => `<button type="button" role="radio" class="sw-c" data-cvi="${c}" aria-label="${l} letters" title="${l}" style="--c:${c}"></button>`).join('')}</div></div>
+      <div class="sw-grid" role="radiogroup" aria-label="Letter colour" style="margin-top:10px">${o.inks.map(([c, l]) => `<button type="button" role="radio" class="sw-c" data-cvi="${c}" aria-label="${l} letters" title="${l}" style="--c:${c}"></button>`).join('')}</div></div>
     <div class="acts"><button class="btn ghost" id="cvReset">Reset</button><label class="btn" style="cursor:pointer">${icon('upload')} Use a photo<input type="file" id="cvPic" accept="image/*" hidden></label><button class="btn primary" id="cvDone">Done</button></div>`, s => {
-    const prev = () => { $('#cvPrev', s).innerHTML = book3d(b, 'div'); };
+    const prev = () => { $('#cvPrev', s).innerHTML = o.html(); };
     const draw = () => {
-      const p = cvS(b), c = b.color || pal(b.title); prev(); $$('.cv-th', s).forEach(x => { x.style.background = c; x.style.color = p.i; });
+      const p = o.look(), c = b.color || o.base(); prev(); $$('.cv-th', s).forEach(x => { x.style.background = c; x.style.color = p.i; });
       const on = (q, k, v) => $$(q, s).forEach(x => { const y = x.dataset[k] === v; x.classList.toggle('on', y); x.setAttribute('aria-checked', String(y)); });
       on('[data-sw]', 'sw', c); on('[data-cva]', 'cva', p.a); on('[data-cvf]', 'cvf', p.f); on('[data-cvi]', 'cvi', p.i); $('.sw-any', s).classList.toggle('on', !CV_COLORS.includes(c)); $('#swAny', s).value = c;
     };
-    const fill = () => { const p = cvS(b); $('#cvT', s).value = p.t; $('#cvL', s).value = p.s; };
-    const set = o => { b.cv = Object.assign({}, b.cv, o); draw(); };
+    const fill = () => { const p = o.look(); $('#cvT', s).value = p.t; $('#cvL', s).value = p.s; };
+    const set = q => { b.cv = Object.assign({}, b.cv, q); draw(); };
     const color = c => { b.color = c; draw(); };
     $$('[data-sw]', s).forEach(x => x.onclick = () => color(x.dataset.sw)); $('#swAny', s).oninput = e => color(e.target.value);
     $$('[data-cva]', s).forEach(x => x.onclick = () => set({ a: x.dataset.cva })); $$('[data-cvf]', s).forEach(x => x.onclick = () => set({ f: x.dataset.cvf })); $$('[data-cvi]', s).forEach(x => x.onclick = () => set({ i: x.dataset.cvi }));
     // words are kept only when they differ from the book's own title and author
     const words = (k, own) => e => { const v = e.target.value; b.cv = Object.assign({}, b.cv); if (v === own) delete b.cv[k]; else b.cv[k] = v; prev(); };
     $('#cvT', s).oninput = words('t', b.title); $('#cvL', s).oninput = words('s', b.author || '');
-    $('#cvReset', s).onclick = () => { delete b.cv; b.color = null; fill(); draw(); };
+    $('#cvReset', s).onclick = () => { delete b.cv; b.color = null; if (o.reset) o.reset(); fill(); draw(); };
     $('#cvPic', s).onchange = async e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); try { b.cover = await imgToThumb(u, 320); closeSheet(); } catch (x) { toast('That picture could not be opened'); } URL.revokeObjectURL(u); };
     $('#cvDone', s).onclick = closeSheet; fill(); draw();
-  }, () => { if (JSON.stringify([b.cv || null, b.color || null, b.cover || null]) !== was) saveBook(b); rerender(); });
+  }, () => { o.done(JSON.stringify([b.cv || null, b.color || null, b.cover || null]) !== was); });
 }
 
 /* ---------------- RECOMMENDED ---------------- */
@@ -6170,8 +6174,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'skin', 'looks'];
-const SYNC_DEF = { skin: 'study', looks: null, bg: null, pcard: null, tiles: null, btns: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks'];
+const SYNC_DEF = { skin: 'study', looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -6587,17 +6591,52 @@ function ocOpen(tab) {
 }
 function ocClose() { const el = $('#ocScreen'); if (el) el.hidden = true; document.body.classList.remove('px-lock'); if (S.route === 'train') rerenderQuiet(); }
 const ocOn = () => { const el = $('#ocScreen'); return !!el && !el.hidden; };
+/* covers of openings and famous games: as they come, or as you designed them (S.settings.ocv[id] = { cv, color, cover }, like a book on the shelf) */
+const OC_PIECES = [['p', 'Pawn'], ['n', 'Knight'], ['b', 'Bishop'], ['r', 'Rook'], ['q', 'Queen'], ['k', 'King']].map(([k, l]) => ['pc-' + k, l, true]);
+const OC_INK = [['#f7ecd4', 'Cream']].concat(CV_INK);
+function ocBase(id) {
+  const o = OPENINGS.find(x => x.id === id); if (o) return { t: o.name, s: o.moves, pc: OP_ART[id][0], c: OP_ART[id][1] };
+  const i = FAMOUS.findIndex(x => x.id === id), g = FAMOUS[i];
+  return g && { t: g.name, s: g.where, pc: 'rbnqk'[i % 5], c: ['#3a3a3a', '#6b4a1c', '#27416f', '#5b2f66', '#22554f'][i % 5] };
+}
+const ocLook = (z, own) => Object.assign({ a: 'pc-' + z.pc, t: z.t, s: z.s, i: '#f7ecd4', f: 'theme' }, own && own.cv);
+function ocCover(id, big, due, own = (S.settings.ocv || {})[id]) {
+  const z = ocBase(id), p = ocLook(z, own), piece = /^pc-[pnbrqk]$/.test(p.a), badge = due ? `<span class="px-badge" aria-label="${due} due">${due}</span>` : '', cls = `ocover${big ? ' big' : ''}`;
+  if (own && own.cover) return `<span class="${cls} pic"${big ? '' : ' aria-hidden="true"'}><img src="${esc(own.cover)}" alt="">${badge}</span>`;
+  return `<span class="${cls}${own ? ' own' : ''}${piece ? '' : ' art'}"${big ? '' : ' aria-hidden="true"'} style="--c:${esc(own && own.color || z.c)};color:${esc(p.i)}">${piece ? '' : cvArt(p.a)}<b style="font-family:${esc(CV_FONT[p.f] || CV_FONT.theme)}">${esc(p.t)}</b>${piece ? `<i class="pc-w${p.a.slice(3)}"></i>` : ''}${big ? `<small>${esc(p.s)}</small>` : ''}${badge}</span>`;
+}
+function ocDesign(id) {
+  const z = ocBase(id), b = Object.assign({ title: z.t, author: z.s }, (S.settings.ocv || {})[id]);
+  const own = () => { const q = {}; if (b.cv && Object.keys(b.cv).length) q.cv = b.cv; if (b.color) q.color = b.color; if (b.cover) q.cover = b.cover; return Object.keys(q).length ? q : null; };
+  coverDesign(b, { html: () => ocCover(id, true, 0, own()), base: () => z.c, look: () => ocLook(z, own()), arts: OC_PIECES.concat(COVER_ART), inks: OC_INK, reset: () => { b.cover = null; },
+    done: changed => { if (changed) { const all = Object.assign({}, S.settings.ocv), q = own(); if (q) all[id] = q; else delete all[id]; S.settings.ocv = Object.keys(all).length ? all : null; saveSettings(); } ocDraw(); } });
+}
+// hold a cover (or right-click it) to design it; a tap still opens it and a swipe still scrolls
+function bindHold(box, sel, go) {
+  let p = null, held = false, quiet = 0; // held: the finger that opened the designer is still down
+  const stop = () => { if (p) { clearTimeout(p.t); p.el.classList.remove('held'); } p = null; };
+  const fire = (el, down) => { stop(); held = down; quiet = 0; try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ } go(el); };
+  box.addEventListener('pointerdown', e => { const el = e.target.closest(sel); stop(); if (!el || e.button) return; el.classList.add('held'); p = { el, x: e.clientX, y: e.clientY, t: setTimeout(() => { if (el.isConnected) fire(el, true); else stop(); }, 450) }; });
+  box.addEventListener('pointermove', e => { if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 9) stop(); });
+  for (const k of ['pointerup', 'pointercancel', 'pointerleave']) box.addEventListener(k, stop);
+  box.addEventListener('contextmenu', e => { const el = e.target.closest(sel); if (!el) return; e.preventDefault(); if (!held && Date.now() > quiet) fire(el, !!p); });
+  box.addEventListener('dragstart', e => e.preventDefault());
+  // letting go after a hold is not a tap, wherever the finger is by then
+  const on = { click: e => { if (e.detail && Date.now() < quiet) { quiet = 0; e.stopPropagation(); e.preventDefault(); } }, pointerup: () => { if (held) { held = false; quiet = Date.now() + 150; } }, pointercancel: () => { held = false; } };
+  for (const k in on) addEventListener(k, function f(e) { if (box.isConnected || held || Date.now() < quiet) on[k](e); else removeEventListener(k, f, true); }, true);
+}
 function ocDraw() {
   if (!ocOn()) return;
   const fam = OC.tab === 'f', x = fgS();
-  const book = (at, t, pc, c, by, pct, sub, due) => `<button class="oc-book" ${at}><span class="ocover big" style="--c:${c}"><b>${esc(t)}</b><i class="pc-w${pc}"></i><small>${esc(by)}</small>${due ? `<span class="px-badge" aria-label="${due} due">${due}</span>` : ''}</span><span class="bar"><b style="width:${pct}%"></b></span><small class="mute">${esc(sub)}</small></button>`;
-  $('#ocTitle').textContent = fam ? 'Famous games' : 'Openings'; $('#ocSub').textContent = fam ? 'Play through a classic with a note on the moves' : 'Tap a book to open the course';
-  $('#ocBody').innerHTML = `<div class="pills gr" role="tablist">${[['w', 'White'], ['b', 'Black'], ['f', 'Famous games']].map(([k, l]) => `<button class="pill${OC.tab === k ? ' on' : ''}" role="tab" aria-selected="${OC.tab === k}" data-oc="${k}">${l}</button>`).join('')}</div>
-    <div class="oc-grid">${fam ? FAMOUS.map((g, i) => { const q = x[g.id] || {}, d = q.done; return book(`data-fg="${esc(g.id)}" aria-label="${esc(`${g.name}, ${g.white} vs ${g.black}`)}"`, g.name, 'rbnqk'[i % 5], ['#3a3a3a', '#6b4a1c', '#27416f', '#5b2f66', '#22554f'][i % 5], g.where, d ? 100 : Math.round((q.p || 0) / g.n * 100), d ? 'Finished' : q.p ? `On move ${Math.ceil(q.p / 2)}` : `${g.white} vs ${g.black}`); }).join('')
-    : OPENINGS.filter(o => o.side === OC.tab).map(o => { const C = ODB[o.id], n = Object.keys(opS().l).filter(k => k.startsWith(o.id + ':')).length, dn = C ? C.lines.filter(opDone).length : 0, pc = C ? Math.round(dn / Math.max(1, C.lines.length) * 100) : 0; return book(`data-opn="${o.id}" aria-label="${esc(o.name)}"`, o.name, OP_ART[o.id][0], OP_ART[o.id][1], o.moves, pc, !n ? 'Not started' : C ? `${dn} of ${C.lines.length} lines complete` : `${n} line${n > 1 ? 's' : ''} learned`, opDueCount(o.id)); }).join('')}</div>`;
+  const book = (at, id, pct, sub, due) => `<button class="oc-book" ${at}>${ocCover(id, true, due)}<span class="bar"><b style="width:${pct}%"></b></span><small class="mute">${esc(sub)}</small></button>`;
+  $('#ocTitle').textContent = fam ? 'Famous games' : 'Openings'; $('#ocSub').textContent = fam ? 'Tap to play through. Hold to design the cover.' : 'Tap to open. Hold to design the cover.';
+  $('#ocBody').innerHTML = `${fam ? '' : `<div class="pills gr" role="tablist">${[['w', 'White'], ['b', 'Black']].map(([k, l]) => `<button class="pill${OC.tab === k ? ' on' : ''}" role="tab" aria-selected="${OC.tab === k}" data-oc="${k}">${l}</button>`).join('')}</div>`}
+    <div class="oc-grid">${fam ? FAMOUS.map(g => { const q = x[g.id] || {}, d = q.done; return book(`data-fg="${esc(g.id)}" aria-label="${esc(`${g.name}, ${g.white} vs ${g.black}`)}"`, g.id, d ? 100 : Math.round((q.p || 0) / g.n * 100), d ? 'Finished' : q.p ? `On move ${Math.ceil(q.p / 2)}` : `${g.white} vs ${g.black}`); }).join('')
+    : OPENINGS.filter(o => o.side === OC.tab).map(o => { const C = ODB[o.id], n = Object.keys(opS().l).filter(k => k.startsWith(o.id + ':')).length, dn = C ? C.lines.filter(opDone).length : 0, pc = C ? Math.round(dn / Math.max(1, C.lines.length) * 100) : 0; return book(`data-opn="${o.id}" aria-label="${esc(o.name)}"`, o.id, pc, !n ? 'Not started' : C ? `${dn} of ${C.lines.length} lines complete` : `${n} line${n > 1 ? 's' : ''} learned`, opDueCount(o.id)); }).join('')}</div>`;
   $$('[data-oc]', $('#ocBody')).forEach(b => b.onclick = () => { OC.tab = b.dataset.oc; ocDraw(); });
   $$('[data-opn]', $('#ocBody')).forEach(b => b.onclick = () => opOpen(b.dataset.opn));
   $$('[data-fg]', $('#ocBody')).forEach(b => b.onclick = () => fgOpen(b.dataset.fg));
+  bindHold($('.oc-grid', $('#ocBody')), '.oc-book', el => ocDesign(el.dataset.opn || el.dataset.fg));
 }
 /* ---------- course screen ---------- */
 const OP = { id: null, C: null, open: new Set([0]), focus: null }; // open: chapters left open; focus: the study you last worked on

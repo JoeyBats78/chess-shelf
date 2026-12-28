@@ -1249,7 +1249,7 @@ span.pc-rank{cursor:default}
 .ocover.big{width:100%;height:auto;aspect-ratio:.7;padding:20px 14px 16px 20px}.ocover.big b{font-size:21px}.ocover.big small{font-size:13px;color:#f0dfb8;line-height:1.25}
 .ocover .px-badge{position:absolute;top:-7px;right:-7px;z-index:1}
 .oc-body{width:100%;max-width:960px;margin:0 auto;padding:14px 18px calc(24px + var(--safe-b))}
-.oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:22px 26px;padding:12px 4px 0}
+.oc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:22px 26px;padding:12px 4px 0;align-items:start}
 .oc-book{all:unset;box-sizing:border-box;display:block;cursor:pointer;transition:transform .2s}
 .oc-book:hover{transform:translateY(-4px)}.oc-book:active{transform:translateY(-8px) scale(1.02)}.oc-book:focus-visible .ocover{outline:3px solid var(--blue);outline-offset:3px}
 .oc-book>.bar{display:block;margin:12px 0 5px}.oc-book>small{display:block;font-size:13px}
@@ -1392,3 +1392,8 @@ span.pc-rank{cursor:default}
 :root[data-pill] .pill.pill:not(.mine){border-color:var(--pill);color:var(--pill-t)}:root[data-pill] .pill.pill.on:not(.mine){background:var(--pill);color:var(--pill-i)}
 :root[data-pill] .px-hero .px-diff.px-diff button{border-color:var(--pill);color:var(--ink)}:root[data-pill] .px-hero .px-diff.px-diff button.on{background:var(--pill);color:var(--pill-i)}
 .bt-prev .pill,.bt-prev .btn{display:inline-flex;align-items:center;justify-content:center}.bt-prev .btn{width:100%;box-sizing:border-box;margin-top:8px}
+.oc-book{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}.oc-book.held{transform:translateY(-8px) scale(1.03)}
+.ocover.own small{color:inherit;opacity:.9}.ocover b,.ocover small{position:relative;overflow-wrap:anywhere}.ocover b{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;flex:none;max-width:100%}
+.ocover.art::after,.ocover.pic::after{content:none}.ocover.art small{margin-top:auto}.ocover .cv-art{border-radius:inherit;overflow:hidden}.ocover.pic{padding:0}.ocover.pic img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.cv-prev .ocover.big{width:134px}.cv-prev .ocover.big b{font-size:19px}.cv-th i{position:absolute;inset:24% 14%;background-size:contain;background-position:center;background-repeat:no-repeat}
+#ocScreen{z-index:57} /* the shelf of openings lies under the course or game opened from it, whichever was made first */
