@@ -96,11 +96,11 @@ const S = {
   settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', skin: 'study', boardTheme: null, pieces: 'cburnett', sound: true },
   ui: { recBand: null, recQuery: '' }
 };
-const saveBook = b => DB.put('books', b);
+const saveBook = b => { xpSoon(); return DB.put('books', b); };
 const saveGame = g => DB.put('games', g);
-const saveSettings = () => DB.put('kv', S.settings, 'settings');
+const saveSettings = () => { xpSoon(); return DB.put('kv', S.settings, 'settings'); };
 let actTimer = 0;
-const saveActivity = () => { clearTimeout(actTimer); actTimer = setTimeout(() => DB.put('kv', S.activity, 'activity'), 400); };
+const saveActivity = () => { clearTimeout(actTimer); actTimer = setTimeout(() => DB.put('kv', S.activity, 'activity'), 400); xpSoon(); };
 
 /* ---------------- recommendations ---------------- */
 const CATS = { main: 'Main', tactics: 'Tactics', endgames: 'Endgames', openings: 'Openings', other: 'Other' };
@@ -171,6 +171,7 @@ function setDone(b, on) {
   if (on === !!b.done) return;
   b.done = on;
   if (on) { b.doneAt = Date.now(); b.doneFrom = b.progress || 0; return; }
+  if (XP.on) setTimeout(() => { const x = xpS(); if (!b.done && x.b[b.id]) { x.b[b.id] = Math.floor((b.progress || 0) / 10); xpSweep(true); saveSettings(); } }); // marked by mistake: keep only what was read
   const q = b.pos || {}, n = b.total || 0; // books completed before v31 kept no bookmark percentage: work it out from the page
   const at = b.doneFrom != null ? b.doneFrom : n && q.page ? q.page / n * 100 : n && q.ch != null ? (q.ch + (q.frac || 0)) / n * 100 : 0;
   delete b.doneAt; delete b.doneFrom; setProgress(b, at, true);
@@ -247,6 +248,7 @@ function bindBack() {
     try {
       const o = layersOpen(), h = layersHist();
       if (!o && rankWait) { rankUp(rankWait); return; }
+      if (!o && XP.wait) { levelUp(); return; }
       for (let k = h + 1; k <= o; k++) history.pushState({ ov: k }, '');
       if (o < h) { hop = setTimeout(() => { hop = 0; }, 600); history.go(o - h); } // closed with a button: drop its entry
     } catch (e) { /* no history here: buttons still work */ }
@@ -282,7 +284,7 @@ function renderHome() {
     ${[['plan', 'Training plan'], ['activity', 'Activity']].map(([k, l]) => `<button class="pill${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-ht="${k}">${l}</button>`).join('')}
   </div>
   <div id="homeBody" style="margin-top:12px"></div>`;
-  $('#gradBar').onclick = ratingSheet;
+  $('#gradBar').onclick = ratingSheet; $('#xpBtn').onclick = xpSheet;
   $('#streakChip').onclick = streakSheet;
   bindCont(v);
   $$('[data-ht]', v).forEach(b => b.onclick = () => { st.homeTab = b.dataset.ht; saveSettings(); renderHome(); });
@@ -725,7 +727,7 @@ function pcardHTML(live) {
   const st = S.settings, p = cardS(), g = rankProgress(), sub = `<span class="plq">${rankName(st.band)}</span> <span class="small">${st.rating != null ? `rated ${esc(st.rating)}` : `chess.com ${rankCC(st.band)}`}</span>`;
   return `<div class="pwrap"><div class="profile pcard art-${p.a}" ${cardLook(p)}><div class="pc-art" aria-hidden="true" style="opacity:${p.s / 100}">${cardArt(p.a)}</div>
     <div class="av-btn"${live ? ' id="homeAv"' : ''}>${avatarHTML(st.avatar)}</div>
-    <div class="grow"><div class="name-row">${live ? `<h1>${esc(st.name || 'Player')}</h1>` : `<b class="pc-nm">${esc(st.name || 'Player')}</b>`}</div><div class="band">${sub}</div></div></div>
+    <div class="grow"><div class="name-row">${live ? `<h1>${esc(st.name || 'Player')}</h1>` : `<b class="pc-nm">${esc(st.name || 'Player')}</b>`}</div><div class="band">${sub}</div>${live ? `<button class="band pc-xp" id="xpBtn" aria-label="Level ${xpLevel(xpTotal())}, ${xpNum(xpTotal())} XP. See where it came from.">${xpRow()}</button>` : `<div class="band pc-xp">${xpRow()}</div>`}</div></div>
     ${live ? `<button class="pc-rank" id="gradBar" title="${esc(g.txt)}" aria-label="${esc(g.txt)}. Tap to update your rating."><b style="width:${g.pct}%"></b></button>` : `<span class="pc-rank"><b style="width:${g.pct}%"></b></span>`}</div>`;
 }
 /* the controls both sheets share */
@@ -898,9 +900,10 @@ function renderMore() {
   const big = (id, ic, l) => `<a class="card mo-big" href="#${id}"><span class="mo-ci">${icon(ic)}</span><b class="grow">${l}</b>${icon('fwd')}</a>`;
   v.innerHTML = `<section class="mo-me" aria-label="Your profile"><div class="mo-av">${avatarHTML(st.avatar)}${rankMedal()}</div>
       <div class="mo-id"><h1>${esc(st.name || 'Player')}</h1><div class="mo-pills">${st.rating != null ? pill('star', `Rated <b>${esc(st.rating)}</b>`) : pill('star', `<b>${rankCC(st.band)}</b>`)}${pill('cup', `<b>${rankName(st.band)}</b>`)}</div></div>
-      <div class="mo-pills mo-wide">${pill('cal', `Member since: <b>${memberSince()}</b>`)}${pill(k.state === 'frozen' ? 'snow' : 'flame', `<b>${k.count} day${k.count === 1 ? '' : 's'}</b> streak`, 'blue')}</div></section>
+      <div class="mo-pills mo-wide"><button class="mo-pill gold" id="moXp">${icon('spark')}<span><b>Level <span data-xpv="lv">${xpLevel(xpTotal())}</span></b> · <span data-xpv="n">${xpNum(xpTotal())}</span> XP</span></button>${pill('cal', `Member since: <b>${memberSince()}</b>`)}${pill(k.state === 'frozen' ? 'snow' : 'flame', `<b>${k.count} day${k.count === 1 ? '' : 's'}</b> streak`, 'blue')}</div></section>
     <div class="mo-bigs">${big('profile', 'pen', 'Edit profile')}${big('settings', 'gear', 'Account settings')}</div>
     ${moGroup('Add', moRow('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + moRow('moImport', 'upload', '#f2a541', 'Import games', 'chess.com, PGN file or paste') + moRow('moNote', 'note', '#7fb8f0', 'Quick notes', 'Jot down an idea'))}`;
+  $('#moXp').onclick = xpSheet;
   $('#moBook').onclick = () => $('#fileBooks').click();
   $('#moImport').onclick = importSheet;
   $('#moNote').onclick = () => quickNoteSheet();
@@ -997,14 +1000,14 @@ async function importBackup(file) {
     if (d.app !== 'chess-shelf') throw new Error('not a backup');
     const ok = await confirmSheet('Restore backup?', `This adds ${d.books.length} books and ${d.games.length} games and replaces your settings and activity.`, 'Restore');
     if (!ok) return;
-    Object.assign(S.settings, d.settings || {}); if (d.settings && !d.settings.skin) moveToSkins(); applyLook(); S.activity = Object.assign({}, S.activity, d.activity || {});
+    const xp0 = S.settings.xp; Object.assign(S.settings, d.settings || {}); S.settings.xp = xpMerge(xp0, d.settings && d.settings.xp); if (d.settings && !d.settings.skin) moveToSkins(); applyLook(); S.activity = Object.assign({}, S.activity, d.activity || {});
     for (const b of d.books || []) { const ex = S.books.find(x => x.id === b.id); const nb = Object.assign(newBook({}), b, { fileId: ex ? ex.fileId : null }); delete nb.hadFile; if (ex) Object.assign(ex, nb); else S.books.push(nb); await saveBook(ex || nb); }
     for (const t of d.tasks || []) if (!S.tasks.find(x => x.id === t.id)) S.tasks.push(t);
     saveTasks();
     for (const n of d.notes || []) if (!S.notes.find(x => x.id === n.id)) S.notes.push(n);
     saveNotes();
     for (const g of d.games || []) { if (!S.games.find(x => x.id === g.id)) { S.games.push(g); await saveGame(g); } }
-    saveSettings(); DB.put('kv', S.activity, 'activity'); rerender(); toast('Backup restored');
+    xpSweep(true); saveSettings(); DB.put('kv', S.activity, 'activity'); rerender(); toast('Backup restored');
   } catch (e) { toast('That file is not a Chess Shelf backup'); }
 }
 
@@ -2826,17 +2829,151 @@ function setBand(band) {
 /* A new rank gets its own screen. In the middle of a book, game or puzzle it waits until you are back on a tab. */
 let rankWait = null;
 function celebrate(band) { if (layersOpen()) rankWait = band; else rankUp(band); }
-function rankUp(band) {
-  rankWait = null;
+function bigNews(html) {
   let el = $('#rankUp');
   if (!el) { el = document.createElement('div'); el.id = 'rankUp'; el.className = 'rank-up'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ruT'); document.body.appendChild(el); }
-  el.innerHTML = `<div class="ru-in"><div class="ru-av">${avatarHTML(S.settings.avatar)}</div><p class="ru-a">You reached</p><h1 id="ruT">${rankName(band)}</h1><span class="plq">chess.com ${rankCC(band)}</span><p class="mute ru-p">Your new training plan is ready, with fresh books and goals.</p><button class="btn primary" id="ruGo">See my new plan</button><button class="btn ghost" id="ruX">Not now</button></div>`;
+  el.innerHTML = `<div class="ru-in">${html}</div>`;
   el.hidden = false; document.body.classList.add('px-lock'); confetti();
+  return el;
+}
+function rankUp(band) {
+  rankWait = null;
+  const el = bigNews(`<div class="ru-av">${avatarHTML(S.settings.avatar)}</div><p class="ru-a">You reached</p><h1 id="ruT">${rankName(band)}</h1><span class="plq">chess.com ${rankCC(band)}</span><p class="mute ru-p">Your new training plan is ready, with fresh books and goals.</p><button class="btn primary" id="ruGo">See my new plan</button><button class="btn ghost" id="ruX">Not now</button>`);
   $('#ruX', el).onclick = rankUpClose;
   $('#ruGo', el).onclick = () => { S.settings.homeTab = 'plan'; saveSettings(); rankUpClose(); if (S.route === 'home') rerender(); else { tabY.home = 0; setTimeout(() => { location.hash = '#home'; }, 60); } };
   $('#ruGo', el).focus({ preventScroll: true });
 }
 function rankUpClose() { $('#rankUp').hidden = true; document.body.classList.remove('px-lock'); }
+
+/* ---------------- XP AND LEVELS ----------------
+   XP shows how much you have studied and never depends on your rating. Things that pay once (book tenths, opening lines,
+   games, mates, drills) are kept in a ledger, so doing them again adds nothing; the sweep fills it from your progress.
+   Puzzle solves are counted per day in the activity, which sync adds up across devices. */
+const XP_PTS = { dec: 100, first: 5, late: 2, run: 2, daily: 20, line: 5, ch: 100, course: 500, item: 50, week: 100 };
+const XP_READ = 300; // seconds of reading that a tenth of a book needs, so flipping to the end pays nothing; completing it pays the rest
+const XP = { on: false, last: 0, wait: 0, t: 0, pop: 0, sum: 0 };
+const xpAt = l => 50 * l * (l - 1); // XP at which a level starts: 100, 300, 600, 1,000…
+const xpLevel = n => { let l = Math.floor((1 + Math.sqrt(1 + n * .08)) / 2); while (xpAt(l + 1) <= n) l++; while (l > 1 && xpAt(l) > n) l--; return l; };
+const xpNum = n => n.toLocaleString('en-US');
+function xpS() {
+  const st = S.settings; if (!st.xp || typeof st.xp !== 'object') st.xp = {};
+  const x = st.xp;
+  for (const k of ['b', 't', 'k', 'o', 'p0']) if (!x[k] || typeof x[k] !== 'object') x[k] = {};
+  if (!Array.isArray(x.p)) x.p = [];
+  x.s = x.s || 0; x.lv = x.lv || 1;
+  return x;
+}
+function xpDays() { // puzzles, from the activity
+  const r = { w: 0, f: 0, r: 0, d: 0 };
+  for (const k in S.activity) { const a = S.activity[k] && S.activity[k].xp; if (a) { r.w += a.w || 0; r.f += a.f || 0; r.r += a.r || 0; if (a.d) r.d++; } }
+  return r;
+}
+function xpParts() {
+  const x = xpS(), P = XP_PTS, a = xpDays(), z = x.p0, n = {};
+  for (const k in x.k) n[k[0]] = (n[k[0]] || 0) + 1;
+  const g = k => n[k] || 0;
+  return {
+    read: Object.values(x.b).reduce((s, v) => s + v, 0) * P.dec,
+    puz: (a.w + (z.w || 0)) * P.first + (a.f + (z.f || 0)) * P.late + (a.r + (z.r || 0)) * P.run + (a.d + (z.d || 0)) * P.daily,
+    op: g('l') * P.line + g('c') * P.ch + g('o') * P.course,
+    games: g('f') * P.item, mates: (g('m') + g('d')) * P.item, week: x.s * P.week
+  };
+}
+const xpTotal = () => Object.values(xpParts()).reduce((a, b) => a + b, 0);
+function xpWeeks() { // full weeks in every streak so far, by the same rule as the streak itself
+  const first = firstActDay(); if (!first) return 0;
+  const today = addDays(new Date(), 0); let run = 0, miss = 0, n = 0;
+  for (let d = first; d <= today; d = addDays(d, 1)) if (studied(d)) { miss = 0; if (++run % 7 === 0) n++; } else if (dayKey(d) !== dayKey(today) && ++miss >= 2) run = 0;
+  return n;
+}
+function xpFill(past) { // write everything earned so far into the ledger
+  const x = xpS(), k = x.k, ids = new Set(S.books.map(b => b.id)); let secs = null;
+  for (const b of S.books) {
+    const th = hashN((b.title || '').trim().toLowerCase()).toString(36), was = x.t[th];
+    if (!(b.id in x.b) && was && was !== b.id && !ids.has(was) && was in x.b) { x.b[b.id] = x.b[was]; delete x.b[was]; x.t[th] = b.id; } // removed and added again: the same book
+    const have = x.b[b.id] || 0; let d = b.done ? 10 : Math.min(10, Math.floor((b.progress || 0) / 10 + 1e-6));
+    if (!b.done && !past && d > have) {
+      if (!secs) { secs = {}; for (const q in S.activity) { const o = S.activity[q].books; for (const i in o || {}) secs[i] = (secs[i] || 0) + o[i]; } }
+      d = Math.min(d, Math.floor((secs[b.id] || 0) / XP_READ));
+    }
+    if (d > have) { x.b[b.id] = d; x.t[th] = b.id; }
+  }
+  const l = opS().l;
+  for (const id in l) if (opClean(l[id]) && !k['l:' + id] && OPENINGS.some(o => id.startsWith(o.id + ':'))) k['l:' + id] = 1;
+  for (const id in ODB) {
+    const C = ODB[id], full = ls => ls.length && ls.every(opDone); if (!C || !C.lines) continue;
+    for (const ch of C.chapters) { const key = `c:${id}:${hashN(ch.t).toString(36)}`; if (!k[key] && full(C.lines.filter(q => q.ch === ch))) k[key] = 1; }
+    if (!k['o:' + id] && full(C.lines)) k['o:' + id] = 1;
+  }
+  for (const id in fgS()) if (fgS()[id].done) k['f:' + id] = 1;
+  for (const id in mtS()) { const r = mtS()[id]; if (r.done && r.s && r.s.length >= 20) k['m:' + id] = 1; }
+  for (const id in pxS().drills) k['d:' + id] = 1;
+  x.s = Math.max(x.s, xpWeeks());
+}
+function xpSoon() { if (XP.on && !XP.t) XP.t = setTimeout(() => { XP.t = 0; xpSweep(); }, 200); }
+function xpSweep(quiet) { // quiet: after a sync or a restored backup, when nothing was earned just now
+  if (!XP.on) return;
+  const was = hsh(xpS()); xpFill();
+  const x = xpS(), n = xpTotal(), got = n - XP.last, lv = xpLevel(n);
+  XP.last = n;
+  if (lv > x.lv) { x.lv = lv; if (!quiet) XP.wait = lv; }
+  if (hsh(x) !== was) DB.put('kv', S.settings, 'settings');
+  if (got) $$('[data-xpv]').forEach(e => { e.textContent = e.dataset.xpv === 'lv' ? lv : xpNum(n); });
+  if (got > 0 && !quiet) { xpPop(got); if (XP.wait && !layersOpen()) levelUp(); }
+}
+function xpPop(n) {
+  let el = $('#xpPop'); if (!el) { el = document.createElement('div'); el.id = 'xpPop'; el.className = 'xp-pop'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  XP.sum = el.classList.contains('on') ? XP.sum + n : n;
+  el.textContent = `+${xpNum(XP.sum)} XP`; el.classList.add('on');
+  clearTimeout(XP.pop); XP.pop = setTimeout(() => el.classList.remove('on'), 1700);
+}
+function xpCount(k) { const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}), a = d.xp || (d.xp = {}); if (k === 'd') a.d = 1; else a[k] = (a[k] || 0) + 1; saveActivity(); }
+function xpFresh(p) { // is a solve of this puzzle worth XP? New to you, or back for its scheduled review
+  const x = pxS(), s = x.srs[p.id]; if (s && s.due <= Date.now()) return true;
+  if (s || p.id in x.seen) return false;
+  if (pxKind() === 'rated') return true;
+  const m = PX.pat && mtS()[PX.pat]; return !xpS().p.includes(p.id) && !(m && m.s && m.s.includes(p.id));
+}
+function xpMark(id) { const p = xpS().p; if (!p.includes(id)) { p.push(id); if (p.length > 4000) p.splice(0, p.length - 4000); } }
+function xpMerge(a, b) { // two devices earned XP at the same time: keep the most of each
+  a = a || {}; b = b || {};
+  const max = (p, q) => { const o = Object.assign({}, p || {}); for (const k in q || {}) o[k] = Math.max(o[k] || 0, q[k]); return o; };
+  return { v: 1, b: max(a.b, b.b), k: max(a.k, b.k), o: max(a.o, b.o), p0: max(a.p0, b.p0), t: Object.assign({}, a.t, b.t), p: [...new Set([...(a.p || []), ...(b.p || [])])].slice(-4000), s: Math.max(a.s || 0, b.s || 0), lv: Math.max(a.lv || 1, b.lv || 1) };
+}
+async function xpStart() { // the first time, everything you did before XP existed is counted
+  const x = xpS(), isNew = !x.v;
+  if (isNew) {
+    const a = xpDays(), px = pxS(), q = mqS().ok, pz = Object.values(S.settings.pz || {});
+    x.p0 = { w: Math.max(0, px.w + Object.values(mtS()).reduce((n, r) => n + (r.s ? r.s.length : 0), 0) + pz.filter(r => r.s && r.f).length - a.w), f: Math.max(0, pz.filter(r => r.s && !r.f).length - a.f), r: Math.max(0, q.length - a.r), d: Math.max(0, Object.values(S.activity).filter(d => d.daily).length - a.d) };
+    q.forEach(id => xpMark('q' + id));
+  }
+  for (const o of OPENINGS) if (!x.o[o.id] && Object.keys(opS().l).some(k => k.startsWith(o.id + ':') && opClean(opS().l[k]))) try { await opLoad(o.id); xpS().o[o.id] = 1; } catch (e) { /* offline: checked again next time */ }
+  const y = xpS(); xpFill(!y.v); y.v = 1; XP.last = xpTotal(); XP.on = true;
+  const lv = xpLevel(XP.last); if (lv > y.lv) { y.lv = lv; XP.wait = lv; XP.past = isNew; }
+  DB.put('kv', S.settings, 'settings');
+  rerenderQuiet(); if (S.route === 'more') rerender();
+  if (XP.wait && !layersOpen()) levelUp();
+}
+function levelUp() {
+  const lv = XP.wait, past = XP.past, n = XP.last; XP.wait = 0; XP.past = false;
+  const el = bigNews(`<div class="ru-av">${avatarHTML(S.settings.avatar)}</div><p class="ru-a">${past ? 'You start at' : 'You reached'}</p><h1 id="ruT">Level ${lv}</h1><span class="plq">${xpNum(n)} XP</span><p class="mute ru-p">${past ? 'Everything you have read, solved and learned so far counts.' : `${xpNum(xpAt(lv + 1) - n)} XP to level ${lv + 1}.`}</p><button class="btn primary" id="ruX">Keep going</button><button class="btn ghost" id="ruGo">See your XP</button>`);
+  $('#ruX', el).onclick = rankUpClose;
+  $('#ruGo', el).onclick = () => { rankUpClose(); xpSheet(); };
+  $('#ruX', el).focus({ preventScroll: true });
+}
+function xpRow() { const n = xpTotal(); return `<span class="xp-lv">Level <span data-xpv="lv">${xpLevel(n)}</span></span><span class="small"><span data-xpv="n">${xpNum(n)}</span> XP</span>`; }
+function xpSheet() {
+  const n = xpTotal(), lv = xpLevel(n), a = xpAt(lv), b = xpAt(lv + 1), p = xpParts(), P = XP_PTS;
+  const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks']].sort((x, y) => p[y[0]] - p[x[0]]);
+  const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week]];
+  openSheet(`<div class="xp-top"><h3>Level ${lv}</h3><b>${xpNum(n)} XP</b></div>
+    <div class="xp-bar" role="progressbar" aria-valuemin="${a}" aria-valuemax="${b}" aria-valuenow="${n}" aria-label="Progress to level ${lv + 1}"><b style="width:${((n - a) / (b - a) * 100).toFixed(1)}%"></b></div>
+    <p class="mute small xp-nx">${xpNum(b - n)} XP to level ${lv + 1}</p>
+    ${rows.map(([k, ic, c, l]) => `<div class="xp-r${p[k] ? '' : ' no'}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow">${l}</span><b>${xpNum(p[k])}</b></div>`).join('')}
+    <details class="xp-how"><summary>How you earn XP</summary>${earn.map(([l, v]) => `<div class="xp-e"><span class="grow">${l}</span><b>+${v}</b></div>`).join('')}
+      <p class="mute small">Each thing pays once, and a solved puzzle pays again only when it comes back for review. Your rank still follows your chess.com rating.</p></details>
+    <div class="acts"><button class="btn primary" id="xpX">Done</button></div>`, s => { $('#xpX', s).onclick = closeSheet; });
+}
 
 /* ---------------- CUSTOM TASKS ---------------- */
 const TCATS = { games: 'Games/Analysis', tactics: 'Tactics', openings: 'Openings', middlegame: 'Middlegame', endgame: 'Endgame' };
@@ -4191,6 +4328,7 @@ function exitPuzzle() {
 }
 function pzMark(solved) {
   const all = S.settings.pz || (S.settings.pz = {}), p = PZ.p, prev = all[p.id] || {};
+  if (solved && !prev.s) xpCount(PZ.tries === 1 && !PZ.hint ? 'w' : 'f');
   all[p.id] = { s: prev.s || solved ? 1 : 0, t: (prev.t || 0) + PZ.tries, f: prev.f || (solved && PZ.tries === 1 && !PZ.hint) ? 1 : 0, at: Date.now() };
   saveSettings();
 }
@@ -4700,7 +4838,7 @@ function pxNextFor(mode, cur) {
 function pxLoad(p, retry) {
   const bd = PX.board; if (!p || !bd) return;
   pxClear();
-  Object.assign(PX, { p, step: 0, fail: false, done: false, busy: true, delta: null, t0: Date.now(), fb: null, retry: !!retry, shown: false, alt: false, recorded: false, mileHit: null, hint: 0 });
+  Object.assign(PX, { p, step: 0, fail: false, done: false, busy: true, delta: null, t0: Date.now(), fb: null, retry: !!retry, shown: false, alt: false, recorded: false, mileHit: null, hint: 0, pay: xpFresh(p) });
   pxHist(p);
   bd.intercept = null; bd.setArrows([]);
   bd.restore({ startFen: p.fen, moves: [], ply: 0, flipped: pxSolver(p) === 'b' });
@@ -4769,6 +4907,10 @@ function pxFinish(win) {
   const secs = Math.round((Date.now() - PX.t0) / 1000), clean = !PX.fail;
   if (clean) pxOutcome(true);
   if (PX.mode === 'daily' && !PX.retry) { const x = pxS(); x.daily[dayKey()] = clean ? 1 : 0; const ks = Object.keys(x.daily).sort(); while (ks.length > 60) delete x.daily[ks.shift()]; const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}); d.daily = 1; saveActivity(); }
+  if (PX.pay && !PX.shown) xpCount(clean ? 'w' : 'f');
+  if (PX.mode === 'daily' && !PX.retry && !PX.shown) xpCount('d');
+  if (pxKind() !== 'rated') xpMark(p.id);
+  PX.pay = false;
   if (PX.pat && clean) mtSolved(PX.pat, p.id);
   saveSettings(); if (!PX.retry) PX.count = (PX.count || 0) + 1;
   if (clean) Sound.play('correct');
@@ -4956,6 +5098,7 @@ function rushTick() {
 }
 function runResult(win) {
   const R0 = PX.rush; if (!R0 || R0.over) return;
+  if (win && PX.pay) { PX.pay = false; xpMark(PX.p.id); xpCount('r'); }
   if (win) { R0.score++; Sound.play('correct'); } else R0.strikes++;
   R0.trail.push(win ? 1 : 0);
   PX.done = true; PX.busy = true;
@@ -5264,6 +5407,7 @@ function mqAnswer(id) {
   const q = mqS(), p = PX.p, ok = id === MQ.c.id;
   MQ.pick = id; MQ.secs = (Date.now() - MQ.t0) / 1000; MQ.ms += MQ.secs; MQ.res.push(ok); PX.done = true;
   if (ok) {
+    if (!xpS().p.includes('q' + p.id)) { xpMark('q' + p.id); xpCount('r'); }
     MQ.good++; if (!q.ok.includes(p.id)) q.ok.push(p.id);
     if (p.id in q.miss && ++q.miss[p.id] >= MQ_OUT) { delete q.miss[p.id]; MQ.out = true; } else MQ.out = false;
   } else { q.miss[p.id] = 0; q.ok = q.ok.filter(x => x !== p.id); }
@@ -6058,6 +6202,7 @@ async function start() {
   bind();
   route();
   bindBack();
+  xpStart();
   bootSync();
   bootCC();
 }
@@ -6146,8 +6291,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks'];
-const SYNC_DEF = { skin: 'study', looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['xp', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks'];
+const SYNC_DEF = { xp: null, skin: 'study', looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -6221,7 +6366,7 @@ async function syncNow(opts = {}) {
       const st = {}, bs = base.settings || {}, rs = rem.settings || {};
       for (const k of SYNC_KEYS) {
         const lv = S.settings[k] ?? null, rv = k in rs ? rs[k] : lv, hl = hsh(lv), hr = hsh(rv);
-        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && hl === hsh(SYNC_DEF[k] ?? null)) ? rv : lv;
+        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && hl === hsh(SYNC_DEF[k] ?? null)) ? rv : k === 'xp' ? xpMerge(lv, rv) : lv;
       }
       // activity: mine + everyone else's
       const mine = actOp(S.activity, c.others || {}, -1);
@@ -6245,6 +6390,7 @@ async function syncNow(opts = {}) {
         await saveSettings();
         const act = actOp(mine, others, 1);
         if (hsh(act) !== hsh(S.activity)) { S.activity = act; changedHere = true; }
+        xpSweep(true);
         await DB.put('kv', S.activity, 'activity');
       } finally { SY.quiet = false; }
       // write back
@@ -6981,6 +7127,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { XP, XP_PTS, xpS, xpAt, xpLevel, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
