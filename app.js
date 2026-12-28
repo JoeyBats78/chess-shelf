@@ -182,33 +182,10 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
-/* Notes under a board. On a phone they are a sheet that rests below the buttons and pulls up over the board; anywhere bigger they are just part of the page.
-   main = what stays visible above it, scr = the screen that scrolls. */
-const PULL_MQ = matchMedia('(max-width:859px) and (min-height:560px)');
-function bindPull(p, main, scr) {
-  const MIN = 84, h = document.createElement('button'); let up = false, on = p.classList.contains('pull');
-  h.type = 'button'; h.className = 'pull-h'; h.innerHTML = '<i></i>'; p.prepend(h);
-  const top = () => { const t = $('.px-top,.rd-top', scr); return t ? t.offsetHeight : 0; };
-  const low = () => { const box = $('.bv-body', scr) || scr; return Math.max(MIN, scr.clientHeight - (main.getBoundingClientRect().bottom - scr.getBoundingClientRect().top + box.scrollTop) - 10); };
-  const high = () => scr.clientHeight - top() - 10;
-  const act = () => on && PULL_MQ.matches;
-  function fit() {
-    const a = act(); p.classList.toggle('pull', on); scr.classList.toggle('has-pull', a);
-    h.hidden = !a; h.setAttribute('aria-expanded', String(up)); h.setAttribute('aria-label', up ? 'Lower the notes' : 'Pull up the notes');
-    if (!a) { p.style.height = ''; return; }
-    if (scr.hidden) return;
-    p.style.height = Math.round(up ? high() : low()) + 'px';
-  }
-  const set = v => { if (up !== v) { up = v; if (!v) p.scrollTop = 0; } fit(); };
-  let d = null;
-  h.onpointerdown = e => { d = { y: e.clientY, h: p.offsetHeight, m: 0 }; try { h.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } };
-  h.onpointermove = e => { if (!d) return; d.m = d.y - e.clientY; if (Math.abs(d.m) > 4) { p.classList.add('drag'); p.style.height = clamp(d.h + d.m, MIN, high()) + 'px'; } };
-  const end = () => { if (!d) return; const m = d.m; d = null; p.classList.remove('drag'); if (Math.abs(m) > 4) { h.dragged = true; set(Math.abs(m) > 40 ? m > 0 : up); } };
-  h.onpointerup = end; h.onpointercancel = end;
-  h.onclick = () => { if (h.dragged) { h.dragged = false; return; } set(!up); };
-  try { new ResizeObserver(() => { if (!d) fit(); }).observe(main); } catch (e) { /* old browser */ }
-  addEventListener('resize', fit); fit();
-  return { fit, up: () => set(true), down: () => set(false), use: v => { on = v; fit(); }, isUp: () => up };
+/* Notes, moves and reviews are part of the page under the board. A move tapped down there brings the board back into view; while most of it shows, nothing scrolls. */
+function seeBoard(cb) {
+  if (!cb || !cb.offsetHeight) return; const q = cb.getBoundingClientRect(), t = cb.closest('.overlay,.px-screen'), bar = t && $('.px-top,.rd-top', t), top = bar ? bar.getBoundingClientRect().bottom : 0;
+  if (Math.min(q.bottom, innerHeight) - Math.max(q.top, top) < q.height * .7) (cb.closest('.bv-board,.px-main') || cb).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 let sheetClose = null;
 function openSheet(html, mount, onClose) {
@@ -2971,7 +2948,7 @@ function openBoardView(state, opts = {}) {
   $('#boardView').hidden = false; lockScroll();
   const body = $('#bvBody');
   body.innerHTML = `<div><div class="bv-board"><div class="eng" id="bvEng"></div><div id="bvBoardHost"></div></div></div><div id="bvSide"></div>`;
-  $('#boardView').classList.remove('has-pull');
+  BV.at = null;
   body.scrollTop = 0; $('#boardView').scrollTop = 0;
   AN.review = null; AN.running = false; Object.assign(GM, { on: false });
   BV.board = new K.BoardUI($('#bvBoardHost'), {
@@ -2985,13 +2962,13 @@ function openBoardView(state, opts = {}) {
       <button class="btn sm" data-bv="pgn">${icon('copy')} Copy PGN</button>
       <button class="btn sm" data-bv="book" hidden>${icon('book')} Back to book</button></div>`,
     onChange: () => { if (AN.review && AN.review.key !== reviewKey(BV.board)) { AN.review = null; BV.board.marks = null; } renderBVSide(); },
-    onPos: bd => { drawPlayers(bd); anPos(bd); if (BV.pull && BV.board === bd) BV.pull.down(); }
+    onPos: bd => { drawPlayers(bd); anPos(bd); const at = bd.ply + bd.curFen(); if (BV.board === bd && BV.at && BV.at !== at) seeBoard($('.bv-main .cb')); BV.at = at; }
   });
-  { // the moves, the actions and the review go into the pull-up notes; the board and its arrows stay put
-    const host = $('#bvBoardHost'), pl = document.createElement('div'), mn = document.createElement('div'); pl.className = 'pull bv-pull'; mn.className = 'bv-main'; $$('.pl-bar', host).forEach(x => x.remove());
+  { // the moves, the actions and the review follow under the board
+    const host = $('#bvBoardHost'), pl = document.createElement('div'), mn = document.createElement('div'); pl.className = 'bv-notes'; mn.className = 'bv-main'; $$('.pl-bar', host).forEach(x => x.remove());
     ['.cb', '.status-line', '.ctrl', '.explore'].forEach(q => mn.appendChild($(q, host)));
     ['.bv-actions', '.ann', '.moves'].forEach(q => pl.appendChild($(q, host)));
-    host.append(mn, pl); BV.pull = bindPull(pl, $('.bv-board', body), $('#boardView')); bvPlace();
+    host.append(mn, pl);
   }
   BV.board.restore(Object.assign({ line: null, branch: -1 }, state)); BV.saved = bvKey();
   if (BV.game && BV.game.review && BV.game.review.key === reviewKey(BV.board)) applyReview(BV.game.review);
@@ -2999,7 +2976,7 @@ function openBoardView(state, opts = {}) {
     const b = e.target.closest('[data-bv]'); if (!b) return;
     const a = b.dataset.bv, bd = BV.board;
     if (a === 'save') saveBoardGame(bd).then(g => { if (g) { BV.game = g; keepReview(g); renderBVSide(); } });
-    else if (a === 'review') { const c = $('#bvReview'); if (BV.pull) BV.pull.up(); if (c) setTimeout(() => c.scrollIntoView({ behavior: 'smooth', block: 'start' }), BV.pull && PULL_MQ.matches ? 260 : 0); if (!AN.review && !AN.running && bd.main.length) runReview(S.settings.revDepth || 14); }
+    else if (a === 'review') { const c = $('#bvReview'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!AN.review && !AN.running && bd.main.length) runReview(S.settings.revDepth || 14); }
     else if (a === 'guess') { if (PZ.on) { toast('Finish or stop the puzzle first'); return; } if (GM.on) exitGuess(); guessSheet(); }
     else if (a === 'type') typeMovesSheet(bd);
     else if (a === 'fen') fenSheet(bd);
@@ -3009,9 +2986,6 @@ function openBoardView(state, opts = {}) {
   });
   renderBVSide();
 }
-// on a phone the game's card and review live in the notes too; on a wide screen they stand beside the board
-function bvPlace() { const s = $('#bvSide'), pl = $('.bv-pull'); if (!s || !pl) return; if (PULL_MQ.matches) pl.appendChild(s); else $('#bvBody').appendChild(s); if (BV.pull) BV.pull.fit(); }
-try { PULL_MQ.addEventListener('change', bvPlace); } catch (e) { /* old browsers */ }
 function renderBVSide() {
   const g = BV.game, bd = BV.board; if (!bd) return;
   const h = g ? g.headers || {} : {};
@@ -4667,7 +4641,7 @@ function pxScreen() {
   $('#pxBack', el).onclick = () => pxClose();
   $('#pxFav', el).onclick = pxFavToggle;
   PX.board = new K.BoardUI($('#pxBoardHost', el), { noExplore: true });
-  PX.board.premove = pxPreSide; PX.pull = bindPull($('#pxSide', el), $('.px-main', el), el);
+  PX.board.premove = pxPreSide;
   return el;
 }
 // whose pre-moves count right now: yours, while a puzzle, drill or opening line is running
@@ -4937,10 +4911,9 @@ function pxDraw() {
   fav.hidden = !canFav; if (canFav) { const on = !!x.fav[p.id]; fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', on); fav.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); }
   const good = PX.done && (run ? !PX.rush.over && PX.rush.trail[PX.rush.trail.length - 1] === 1 : ['drill', 'op', 'quiz'].indexOf(kind) < 0 && !PX.fail && !PX.shown);
   el.classList.toggle('px-won', !!good); // the board glows green
-  PX.pull.use(kind === 'op'); PX.pull.down();
   pxMovesDraw();
   if (kind === 'drill') return drillDraw(el);
-  if (kind === 'op') { opDraw(el); PX.pull.fit(); return; }
+  if (kind === 'op') { opDraw(el); return; }
   if (kind === 'quiz') return mqDraw(el);
   const solver = p ? pxSolver(p) : 'w', name = solver === 'w' ? 'White' : 'Black';
   $('#pxTurn', el).innerHTML = !p ? '' : `<i class="px-dot ${solver}"></i><span>${PX.done && run ? (PX.rush.over ? 'Run over' : PX.rush.trail[PX.rush.trail.length - 1] ? 'Solved!' : 'Not the best move') : PX.done ? (PX.fail ? 'Puzzle over' : 'Solved!') : PX.step === 0 && !p.self ? 'Your opponent moves first…' : `${name} to play${PX.step > 1 ? '' : ' · find the best move'}`}</span>`;
@@ -5857,7 +5830,7 @@ function fgScreen() {
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'fgTitle');
   el.innerHTML = `<div class="px-top"><button class="icon-btn" id="fgClose" aria-label="Close">${icon('back')}</button><div class="grow px-tt"><b id="fgTitle"></b><small id="fgSub"></small></div></div>
     <div class="px-body"><div class="px-main"><div class="px-turn" id="fgTurn" aria-live="polite"></div><div class="px-board" id="fgBoard"></div><div class="px-acts" id="fgActs"></div></div>
-    <div class="px-side pull" id="fgSide"><div id="fgText" aria-live="polite"></div><div class="px-moves fg-moves" id="fgMoves" aria-label="Moves"></div><div id="fgMate"></div><p class="mute small op-foot" id="fgFoot"></p></div></div>`;
+    <div class="px-side" id="fgSide"><div id="fgText" aria-live="polite"></div><div class="px-moves fg-moves" id="fgMoves" aria-label="Moves"></div><div id="fgMate"></div><p class="mute small op-foot" id="fgFoot"></p></div></div>`;
   document.body.appendChild(el);
   $('#fgClose', el).onclick = fgClose;
   $('#fgActs', el).onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) ({ start: () => fgGo(FG.d.root), flip: () => { FG.flip = !FG.flip; FG.board.flip(); }, back: fgBack, next: fgNext, game: fgGame, done: fgClose, practise: matePractise })[b.dataset.f](); };
@@ -5865,7 +5838,6 @@ function fgScreen() {
   $('#fgMoves', el).onclick = e => { const b = e.target.closest('[data-p]'); if (b) { let n = FG.d.root; for (let i = 0; i < +b.dataset.p; i++) n = n.k[0]; fgGo(n); } };
   $('#fgMate', el).onclick = e => { if (e.target.closest('#mtGo')) matePractise(); else { const b = e.target.closest('[data-mn]'), g = e.target.closest('[data-bn]'); if (b) mateOpen(b.dataset.mn); else if (g) bookOpen(FG.book.id, g.dataset.bn); } };
   FG.board = new K.BoardUI($('#fgBoard', el), { noExplore: true, noAnn: true, onPos: b => b.setArrows(b.arrows) }); // tapping a piece redraws the board: keep the arrows
-  FG.pull = bindPull($('#fgSide', el), $('.px-main', el), el);
   return el;
 }
 async function fgOpen(id) {
@@ -5885,7 +5857,7 @@ const fgPath = n => { const p = []; for (; n.par; n = n.par) p.unshift(n); retur
 const fgAlts = () => { const n = FG.cur; return n.par && n === n.par.k[0] ? n.par.k.slice(1) : []; }; // side lines: what else could have been played instead of this move
 const fgLbl = n => `${opMoveNo(n.ply - 1 + (FG.d.off || 0))}${n.m}${n.g || ''}`;
 function fgGo(n) {
-  const was = FG.cur, bd = FG.board, p = fgPath(n).map(x => x.m); FG.cur = n; if (!was) FG.flip = !!FG.d.flip; FG.pull.down();
+  const was = FG.cur, bd = FG.board, p = fgPath(n).map(x => x.m); FG.cur = n; if (!was) FG.flip = !!FG.d.flip; if (was && was !== n) seeBoard($('#fgBoard .cb'));
   bd.intercept = null;
   bd.restore({ startFen: FG.d.fen || K.START, moves: p, ply: Math.max(0, p.length - 1), flipped: !!FG.flip });
   bd.setArrows([]);
@@ -5928,7 +5900,7 @@ function fgDraw() {
       ${nx ? `<button class="op-rep" data-mn="${esc(nx.id)}"><span class="grow"><small class="mute">Chapter ${MT.d.ch.indexOf(nx) + 1}</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>` : `<div class="op-info op-text"><div class="op-tx"><p>${opTextHTML(MT.d.outro)}</p></div></div>`}`;
   }
   if (FG.book && end && !side) { const all = BDB[FG.book.id].all, nx = all[all.findIndex(g => g.id === FG.g.gid) + 1]; if (nx) h = `<button class="op-rep" data-bn="${esc(nx.id)}"><span class="grow"><small class="mute">Next${nx.ex ? ` · ${esc(nx.ex)}` : ''}</small><br><b>${esc(nx.t)}</b></span>${icon('fwd')}</button>`; }
-  $('#fgMate').innerHTML = h; FG.pull.fit();
+  $('#fgMate').innerHTML = h;
 }
 
 /* ---------------- GAMES ---------------- */

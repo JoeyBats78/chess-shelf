@@ -1265,24 +1265,10 @@ span.pc-rank{cursor:default}
 .sk-bd{position:absolute;right:9px;bottom:10px;width:28px;height:28px;border-radius:3px}
 .lo-rows{border-bottom:1px solid var(--line)}.lo-r{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:54px;border-top:1px solid var(--line);cursor:pointer}.lo-r:focus-visible{outline:3px solid var(--blue)}.lo-r svg{width:18px;height:18px;color:var(--dim);flex:none}.lo-r .mute{font-size:14px;text-align:right}
 .lo-n{margin:12px 0}
-/* ---------- boards: edge to edge on a phone, one row of buttons, notes that pull up ---------- */
+/* ---------- boards: edge to edge on a phone, one row of buttons, notes below ---------- */
 @media (max-width:899px){.px-main>.px-board,.co-board{margin-inline:-14px}.co-board{width:calc(100% + 28px)}.px-main>.px-board .cb,.co-board{border-radius:0;box-shadow:none}}
 @media (max-width:859px) and (min-height:560px){.bv-board{width:100%}.bv-main>.cb{width:calc(100% + 24px);margin-inline:-12px;border-radius:0;box-shadow:none}}
 .px-acts.nav4{display:grid;grid-template-columns:52px 52px 52px 1fr;gap:8px}.px-acts.nav4:has([data-f=game]){grid-template-columns:auto 52px 52px 1fr}.px-acts .ib{padding:0}
-.pull-h{all:unset;box-sizing:border-box;display:none}
-.pull-h i{width:44px;height:5px;border-radius:9px;background:currentColor;opacity:.4}
-.has-pull .pull{position:fixed;left:0;right:0;bottom:0;z-index:4;margin:0 auto;max-width:700px;overflow-y:auto;overscroll-behavior:contain;padding:0 18px calc(18px + var(--safe-b));border-radius:20px 20px 0 0;background:var(--sheet,var(--bg2));border-top:1px solid var(--line);box-shadow:0 -10px 28px #0005;transition:height .25s ease}
-.has-pull .pull.drag{transition:none}
-.has-pull .pull-h{display:grid;place-items:center;position:sticky;top:0;z-index:2;flex:none;height:28px;margin:0 -18px;width:calc(100% + 36px);cursor:grab;touch-action:none;background:var(--sheet,var(--bg2))}
-.pull-h:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
-.has-pull .px-body,.has-pull .bv-body{padding-bottom:110px}
-.has-pull .bv-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -18px 10px;padding:4px 18px}.has-pull .bv-actions .btn{flex:none}
-.has-pull .bv-pull .moves{max-height:none}.has-pull #bvSide{margin-top:14px}
-.has-pull .fg-moves{max-height:none}
-/* the notes are a cream page in The Study */
-:root[data-skin=study]:not([data-theme=light]) .has-pull .pull,:root[data-skin=study]:not([data-theme=light]) .has-pull .pull :is(.tr-card,.qn,.gm-fb,.px-daily,.px-mode,.px-fb,.px-rush,.px-bookhint,.px-row,.op-hero,.op-ch,.op-info,.op-side,.px-moves,.fab-act,.sr-hit,.px-th,.px-stat-grid div,.px-chart,.px-hist,.op-st,.op-line,.op-g,.op-x,.op-rep,.op-rep2,.card,.stat,details.plan,.rec,.game-card){--ink:#2d2115;--mute:#665238;--dim:#7d684c;--hc:#2d2115;--line:#cbb68f;--box:#cbb68f;--track:#d6c49d;--card:#e2d1ab;--card2:#dcc99f;--btn-h:#d2bd8f;--field:#f8efdc;--hov:#e2d1ab;--chip:#e2d1ab;--num:#e6d7b5;--cur:#cfe0ae;--cur-ink:#1e2a10;--blue:#1f5a94;--gold:#805a10;--green:#4d8420;--pink:#8a2f6a;--err:#9c2413;--bg2:#f0e3c8;--sheet:#f0e3c8;--tile:#e9dab8;--tile2:#e9dab8;--tile2s:#e9dab8;color:var(--ink);color-scheme:light}
-:root[data-skin=study]:not([data-theme=light]) .has-pull .pull .btn.ghost{border-color:#a98f62}
-:root[data-skin=study]:not([data-theme=light]) .has-pull .pull .btn.primary{color:var(--btn-i)}
 /* ---------- a solved puzzle: green glow ---------- */
 .px-won .px-board .cb{z-index:1;box-shadow:0 0 0 4px #8bd450,0 0 46px 10px #81b64ccc;animation:won .9s ease-out}
 .px-won .px-top{background:linear-gradient(transparent,#81b64c38),var(--bg2)}
@@ -1303,15 +1289,12 @@ span.pc-rank{cursor:default}
 .plan-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}.plan-top select.input{flex:1}.plan-top span{flex:none;font-size:14px}
 .sh-pills{gap:6px;overflow:visible}.sh-pills .pill{flex:1 1 auto;padding:0 clamp(3px,2.2vw,16px);font-size:clamp(12px,3.7vw,16px)} /* all three always fit */
 @media (min-width:600px){.sh-pills .pill{flex:none}}
-.has-pull .pull>*{flex-shrink:0}
-.has-pull .px-side .pull-h{margin-bottom:-10px}
-.has-pull #bvSide{display:grid;gap:10px}
-:root[data-skin=study]:not([data-theme=light]) .has-pull .pull .op-info:not(:has(b)){background:none;box-shadow:none;padding:0;font-size:16px}
-@media (max-width:859px) and (min-height:560px){.bv-body{padding-top:0}.bv-board{display:flex;flex-direction:column}.eng:is([data-mode=on],[data-mode=off],[data-mode=failed]){order:2;margin:10px 0 0}.bv-main .status-line{display:none}.bv-main .pl-bar{min-height:36px;padding:2px}}
+@media (max-width:859px) and (min-height:560px){.bv-body{padding-top:0}.bv-board{display:flex;flex-direction:column}.bv-board>.eng{margin:4px 0}.bv-board .eng-top{min-height:40px}.bv-board .eng-tog{height:40px}.bv-board .eng-lines{margin-top:2px}.bv-board .eng-line{min-height:34px}.bv-main .status-line{display:none}.bv-main .pl-bar{min-height:36px;padding:2px}}
 .bv-board{scroll-margin-top:12px}
 :root[data-skin=night] .px-h{font-size:17px}
-@media (min-width:860px){.bv-board{display:flex;flex-direction:column}.eng:is([data-mode=on],[data-mode=off],[data-mode=failed]){order:2;margin:14px 0 0}.bv-board,.bv-board:has(.pl-bar){max-width:calc(100vh - 262px)}}
-.bv-board{display:flex;flex-direction:column}#bvBoardHost{display:contents}.bv-board>.eng{order:0}.bv-main{order:1}.bv-board>.eng:is([data-mode=on],[data-mode=off],[data-mode=failed]){order:2}.bv-pull{order:3}.bv-pull .bv-actions{margin-top:12px}.has-pull .bv-pull .bv-actions{margin-top:0}
+@media (min-width:860px){.bv-board{display:flex;flex-direction:column}/* Stockfish's two lines side by side leave more room for the board */.bv-board .eng-lines{grid-template-columns:1fr 1fr}.bv-board,.bv-board:has(.pl-bar){max-width:calc(100vh - 352px)}}
+.bv-board{display:flex;flex-direction:column}#bvBoardHost{display:contents}.bv-notes .bv-actions{margin-top:12px}
+@media (max-width:859px){.bv-notes .moves,.fg-moves{max-height:none}}
 #bvSide{display:grid;gap:10px;align-content:start}
 
 /* ---------------- v54: the reader ---------------- */
