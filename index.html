@@ -30,26 +30,34 @@
 </div>
 
 <section id="reader" class="overlay" hidden aria-label="Book reader">
+  <div class="rd-body" id="rdBody">
+    <div class="rd-content" id="rdContent"></div>
+    <div class="rd-foot" id="rdFoot" aria-hidden="true"><span id="rdFootL"></span><span id="rdFootR"></span></div>
+    <span class="rd-rib" id="rdRib" hidden></span>
+    <div class="rd-board" id="rdBoard" hidden></div>
+  </div>
   <div class="rd-top">
     <button class="icon-btn" id="rdBack" aria-label="Close book"></button>
     <div class="rd-title"><b id="rdTitle"></b><span id="rdPos"></span></div>
-    <button class="icon-btn" id="rdTheme" aria-label="Page color"></button>
-    <button class="icon-btn" id="rdNotes" aria-label="Notes and highlights"></button>
-    <button class="icon-btn" id="rdToc" aria-label="Contents and go to page"></button>
+    <button class="icon-btn" id="rdMark" aria-label="Bookmark this page"></button>
+    <button class="icon-btn rd-aa" id="rdAa" aria-label="Page and text">Aa</button>
+    <button class="icon-btn" id="rdToc" aria-label="Contents, bookmarks and notes"></button>
     <button class="board-toggle" id="rdBoardBtn" aria-label="Show chessboard"><i data-icon="board"></i><span>Board</span></button>
   </div>
-  <div class="rd-body" id="rdBody">
-    <div class="rd-content" id="rdContent"></div>
-    <div class="rd-board" id="rdBoard" hidden></div>
+  <button class="rd-ret" id="rdRet" hidden></button>
+  <div class="rd-low">
+    <div class="rd-games" id="rdGames"></div>
+    <div class="rd-tts" id="rdTts" role="toolbar" aria-label="Read aloud" hidden>
+      <button class="icon-btn" id="ttsB" aria-label="Previous sentence"></button><button class="icon-btn" id="ttsP" aria-label="Pause"></button><button class="icon-btn" id="ttsF" aria-label="Next sentence"></button>
+      <span class="grow"></span><button class="btn sm" id="ttsR" aria-label="Speed"></button><button class="icon-btn" id="ttsX" aria-label="Stop reading aloud"></button></div>
+    <div class="rd-bottom" id="rdBottom">
+      <button class="icon-btn" id="rdPrev" aria-label="Previous page"></button>
+      <input type="range" id="rdSlider" min="1" max="1" value="1" aria-label="Page">
+      <button class="icon-btn" id="rdNext" aria-label="Next page"></button>
+      <button class="icon-btn" id="rdTtsBtn" aria-label="Read aloud"></button>
+    </div>
   </div>
-  <div class="rd-games" id="rdGames"></div>
-  <div class="rd-bottom" id="rdBottom">
-    <button class="icon-btn" id="rdPrev" aria-label="Previous page"></button>
-    <input type="range" id="rdSlider" min="1" max="1" value="1" aria-label="Page">
-    <button class="icon-btn" id="rdNext" aria-label="Next page"></button>
-    <button class="icon-btn" id="rdZoomOut" aria-label="Zoom out"></button>
-    <button class="icon-btn" id="rdZoomIn" aria-label="Zoom in"></button>
-  </div>
+  <div class="rd-dim" id="rdDim" aria-hidden="true"></div>
 </section>
 
 <section id="boardView" class="overlay" hidden aria-label="Game viewer">

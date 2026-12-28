@@ -40,12 +40,13 @@ const P = {
   grid: '<path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', engine: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M7 13h10"/><path d="M9.5 16.5h5" opacity=".6"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 10h6M9 14h6M9 18h3"/>',
   sliders: '<path d="M4 8h9M19 8h1M4 16h2M12 16h8"/><circle cx="16" cy="8" r="2.6"/><circle cx="9" cy="16" r="2.6"/>', first: '<path d="M19 6l-8 6 8 6zM6 5v14"/>', flip: '<path d="M17 3l4 4-4 4"/><path d="M3 11V9a2 2 0 0 1 2-2h16"/><path d="M7 21l-4-4 4-4"/><path d="M21 13v2a2 2 0 0 1-2 2H3"/>', palette: '<path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.600-2.200-.6-1.700.4-3.300 2.200-3.300H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.500" cy="11" r=".8"/><circle cx="11" cy="7.500" r=".8"/><circle cx="15.500" cy="8.500" r=".8"/>',
-  play: '<path d="M7 4l13 8-13 8z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+  cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3.500a4 4 0 0 0 4 5M17 5h3.500a4 4 0 0 1-4 5M12 14v4M8 21h8M9.500 21l.5-3h4l.5 3"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2.500v4M16 2.500v4M8 14h.01M12 14h.01M16 14h.01M8 17.500h.01M12 17.500h.01"/>', pen: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M18.500 2.500a2.100 2.100 0 0 1 3 3L12 15l-4 1 1-4z"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>', mark: '<path d="M6 3h12v18l-6-5-6 5z"/>', speak: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 function paintIcons(root = document) {
   $$('i[data-icon]', root).forEach(i => { if (!i.firstChild) i.innerHTML = icon(i.dataset.icon); });
-  const map = { rdBack: 'back', rdTheme: 'sun', rdToc: 'toc', rdNotes: 'note', rdPrev: 'back', rdNext: 'fwd', rdZoomOut: 'zout', rdZoomIn: 'zin', bvBack: 'back', bvMenu: 'more' };
+  const map = { rdBack: 'back', rdToc: 'toc', rdMark: 'mark', rdPrev: 'back', rdNext: 'fwd', rdTtsBtn: 'speak', ttsB: 'back', ttsF: 'fwd', ttsX: 'close', bvBack: 'back', bvMenu: 'more' };
   for (const id in map) { const el = document.getElementById(id); if (el && !el.firstChild) el.innerHTML = icon(map[id]); }
 }
 
@@ -137,11 +138,11 @@ const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCo
 const pal = s => PAL[hash(s) % PAL.length];
 const bookState = b => b.done ? 'done' : (b.progress > 0 ? 'reading' : 'unread');
 const pctLabel = b => Math.max(1, Math.floor(b.progress || 0)) + '%';
-function coverHTML(b, small) {
+function coverHTML(b) {
   if (b.cover) return `<div class="cover"><img src="${esc(b.cover)}" alt=""></div>`;
-  return `<div class="cover" style="background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(0,0,0,.25)),${esc(b.color || pal(b.title))}">
-    <span class="ct">${esc(b.title)}</span>${small ? '' : `<svg class="cp" viewBox="0 0 24 24" fill="#fff"><path d="M7 21h11v-2H7zm1-3h9c0-3-1.6-4.4-1.6-7.3 0-1.3.6-2.2 1.6-3l-1.2-2.4C14 4.1 12 3 9.6 3L9 5.2 7 6l.6 2.2L6 9.6l1.2 2c1.8-.9 3-.8 4.6-1.8C10.5 13 8 14.4 8 18z"/></svg>`}
-    <span class="ca">${esc(b.author || '')}</span></div>`;
+  const p = cvS(b);
+  return `<div class="cover${b.cv ? ' own' : ''}${p.a === 'frame' ? ' framed' : ''}" style="background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(0,0,0,.25)),${esc(b.color || pal(b.title))};color:${esc(p.i)}">${cvArt(p.a)}
+    <span class="ct" style="font-family:${esc(CV_FONT[p.f] || CV_FONT.theme)}">${esc(p.t)}</span><span class="ca">${esc(p.s)}</span></div>`;
 }
 function ribbonHTML(b) {
   const st = bookState(b);
@@ -243,8 +244,8 @@ async function copyText(t, msg) {
 function lockScroll() { document.body.style.overflow = (!$('#reader').hidden || !$('#boardView').hidden) ? 'hidden' : ''; }
 
 /* ---------------- router ---------------- */
-const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore, look: renderLook };
-const TAB_OF = { books: 'shelf', games: 'train', look: 'more' };
+const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore, look: renderLook, profile: renderProfile, settings: renderSettings };
+const TAB_OF = { books: 'shelf', games: 'train', look: 'more', profile: 'more', settings: 'more' };
 const tabY = {}; // each page keeps its place while you are on another one
 function route() {
   $('#toast').classList.remove('on');
@@ -427,7 +428,7 @@ function ratingPoints() {
 const fmtDay = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' });
 function ratingChartHTML() {
   const pts = ratingPoints();
-  if (pts.length < 2) return `<div class="card rc"><b>Rating history</b><p class="mute small" style="margin:6px 0 0">Your rating line appears here once there are two ratings on different days. Link chess.com in Settings, or update your rating from the bar at the top.</p></div>`;
+  if (pts.length < 2) return `<div class="card rc"><b>Rating history</b><p class="mute small" style="margin:6px 0 0">Your rating line appears here once there are two ratings on different days. Link chess.com in More → Edit profile, or update your rating from the bar at the top.</p></div>`;
   const W = 340, H = 160, L = 38, Rr = 10, T = 12, B = 26;
   const t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
   let lo = Math.min(...pts.map(p => p.r)), hi = Math.max(...pts.map(p => p.r));
@@ -662,14 +663,15 @@ function bindLookTabs(s, key, draw) {
 const lookDone = () => { lookTab = null; applyLook(); rerender(); };
 /* tiles: c = colour (none: the theme's own), d = how much darker, o = opacity. Untouched tiles are 35% darker than the theme's (10% in the light theme, where more would swallow the text). */
 const TILE_D = () => lightNow() ? 10 : skin().tile ? 0 : 35;
+const GLASS_O = 30; // how solid liquid glass is until you change it
 function applyTiles() {
-  const mt = bgMatch(), tl = lookOf('tiles'), mine = !!(tl.c || tl.d != null || tl.o != null), t = mine || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, sk = !lightNow() && skin().tile, plain = !!sk && !mine && !mt, o = pct(t.o, sk && !own && t.d == null ? sk[1] : 100) / 100;
+  const mt = bgMatch(), tl = lookOf('tiles'), mine = !!(tl.c || tl.d != null || tl.o != null), t = mine || !mt ? tl : { c: mt.ti, d: 0, o: 88 }, glass = !!tl.g, root = document.documentElement, own = isHex(t.c), d = pct(t.d, own ? 0 : TILE_D()) / 100, sk = !lightNow() && skin().tile, plain = !!sk && !mine && !mt, o = glass ? pct(tl.o, GLASS_O) / 100 : pct(t.o, sk && !own && t.d == null ? sk[1] : 100) / 100;
   const [a, b] = (own ? [t.c, t.c] : lightNow() ? ['#fffcf6', '#fffcf6'] : sk ? [sk[0], sk[0]] : ['#3c3a37', '#262421']).map(x => mixRgb(hexRgb(x), [0, 0, 0], d));
   const solid = mixRgb(appBg(), b, o);
   root.style.setProperty('--tile', rgba(a, o)); root.style.setProperty('--tile2', rgba(b, o)); root.style.setProperty('--tile2s', rgba(solid, 1)); root.style.setProperty('--td', Math.round(d * 100) + '%');
-  if (!plain && (own || t.d != null || o < 1)) root.dataset.tileInk = inkFor(solid); else delete root.dataset.tileInk;
-  if (!plain && (own || o < 1)) root.dataset.tileC = '1'; else delete root.dataset.tileC;
-  root.classList.toggle('flat-tiles', plain && o === 0);
+  if ((!plain || glass) && (own || t.d != null || o < 1)) root.dataset.tileInk = inkFor(solid); else delete root.dataset.tileInk;
+  if ((!plain || glass) && (own || o < 1)) root.dataset.tileC = '1'; else delete root.dataset.tileC;
+  root.classList.toggle('flat-tiles', plain && o === 0 && !glass); root.classList.toggle('glass', glass);
 }
 /* card designs: pictures drawn once, 1100 x 120, held to the right edge of the card */
 const artRnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -763,13 +765,15 @@ function tileSheet() {
   lookTab = '';
   openSheet(`<h3>Tiles</h3>${lookTabsHTML()}
     <div class="cz-prev"><div class="stats"><div class="stat"><b>12</b><span>Books</span></div><div class="stat"><b>4</b><span>Completed</span></div><div class="stat"><b>9h</b><span>Studied</span></div></div><div class="px-row"><span class="fa-ic" style="background:#f2a541">${icon('clock')}</span><span class="grow"><b>Puzzle Rush</b><small>3 or 5 minutes, 3 strikes</small></span></div></div>
+    <div class="field"><span>Material</span><div class="seg" role="radiogroup" aria-label="Material"><button type="button" role="radio" data-tg="">Solid</button><button type="button" role="radio" data-tg="1">Liquid glass</button></div></div>
     ${swatchHTML(lookOf('tiles').c, '<button type="button" role="radio" class="sw-c sw-th" data-sw="" aria-label="Theme colour" title="Theme colour"></button>')}${rangeHTML('tzD', 'Darkness')}${rangeHTML('tzO', 'Opacity')}
     <div class="acts"><button class="btn ghost" id="tzReset">Reset</button><button class="btn primary" id="tzDone">Done</button></div>`, s => {
-    const draw = () => { const t = lookOf('tiles'); applyLook(); tabs(); paintControls(s, t.c || '', [['tzD', pct(t.d, t.c ? 0 : TILE_D())], ['tzO', pct(t.o, 100)]]); };
+    const draw = () => { const t = lookOf('tiles'); applyLook(); tabs(); paintControls(s, t.c || '', [['tzD', pct(t.d, t.c ? 0 : TILE_D())], ['tzO', pct(t.o, t.g ? GLASS_O : 100)]]); $$('[data-tg]', s).forEach(b => { const on = !!b.dataset.tg === !!t.g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
     const tabs = bindLookTabs(s, 'tiles', () => draw());
-    const set = o => { const { c, d, o: op } = lookOf('tiles'); setLook('tiles', lookTab, Object.assign({ c, d, o: op }, o)); saveSettings(); draw(); };
+    const set = o => { const { c, d, o: op, g } = lookOf('tiles'); setLook('tiles', lookTab, Object.assign({ c, d, o: op, g }, o)); saveSettings(); draw(); };
     $$('[data-sw]', s).forEach(b => b.onclick = () => set({ c: b.dataset.sw || null, d: null }));
     $('#swAny', s).oninput = e => set({ c: e.target.value, d: null });
+    $$('[data-tg]', s).forEach(b => b.onclick = () => set({ g: !!b.dataset.tg, o: null }));
     $('#tzD', s).oninput = e => set({ d: +e.target.value }); $('#tzO', s).oninput = e => set({ o: +e.target.value });
     $('#tzReset', s).onclick = () => { setLook('tiles', lookTab, null); saveSettings(); draw(); };
     $('#tzDone', s).onclick = closeSheet;
@@ -859,29 +863,55 @@ function bgSheet() {
   }, lookDone);
 }
 /* ---------------- MORE: add things, and every setting ---------------- */
-function openSettings() { if (S.route === 'more') rerender(); else location.hash = '#more'; }
+function openSettings() { if (['more', 'profile', 'settings', 'look'].includes(S.route)) rerender(); else location.hash = '#settings'; }
+const moRow = (id, ic, c, l, sub, o = {}) => `<button class="mo-r" id="${id}">${o.lead || `<span class="fa-ic" style="background:${c}">${icon(ic)}</span>`}<span class="grow"><b>${l}</b><small${o.subId ? ` id="${o.subId}"` : ''}>${sub}</small></span>${o.end || icon('fwd')}</button>`;
+const moGroup = (t, h) => `<section class="mo-g"><h2>${t}</h2><div class="card mo-c">${h}</div></section>`;
+const backHead = (to, l, t, sub) => `<div class="lo-top"><a class="icon-btn" href="#${to}" aria-label="Back to ${l}">${icon('back')}</a><div><h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div></div>`;
+function memberSince() { // the first day anything was done or added here, kept once known
+  const st = S.settings, all = [...Object.keys(S.activity).map(k => new Date(k + 'T12:00').getTime()), ...S.books.map(b => b.addedAt)].filter(t => t > 1.6e12), t = Math.min(st.since || Date.now(), ...all);
+  if (t !== st.since) { st.since = t; saveSettings(); }
+  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function rankMedal() { // the rank's tier as a medal on the profile picture
+  const n = rankNo(S.settings.band), t = TIERS.find(x => n <= x[0]);
+  return `<span class="mo-medal" title="${t[1]}" style="--a:${t[2]};--b:${t[3]}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${CV_KNIGHT}"/></svg></span>`;
+}
+/* More: who you are, the two settings pages, and adding things */
 function renderMore() {
-  if (document.activeElement && document.activeElement.id === 'setName') return; // never redraw under your typing
-  const st = S.settings, v = $('#view');
-  const row = (id, ic, c, l, sub, o = {}) => `<button class="mo-r" id="${id}">${o.lead || `<span class="fa-ic" style="background:${c}">${icon(ic)}</span>`}<span class="grow"><b>${l}</b><small${o.subId ? ` id="${o.subId}"` : ''}>${sub}</small></span>${o.end || icon('fwd')}</button>`;
-  const group = (t, h) => `<section class="mo-g"><h2>${t}</h2><div class="card mo-c">${h}</div></section>`;
-  v.innerHTML = `<h1>More</h1><p class="sub">Add to your library and set up the app.</p><div class="mo">
-    ${group('Add', row('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + row('moImport', 'upload', '#f2a541', 'Import a game', 'chess.com, PGN file or paste') + row('moNote', 'note', '#7fb8f0', 'Quick note', 'Jot down an idea'))}
-    ${group('Profile', `<label class="mo-r mo-in"><span class="fa-ic" style="background:#9a958d">${icon('note')}</span><b>Name</b><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>`
-      + row('setAv', '', '', 'Profile picture', 'A chess avatar or your own photo', { lead: avatarHTML(st.avatar) })
-      + `<div class="mo-cc"><small class="mute">chess.com account</small><div id="setCcBox">${ccBoxHTML()}</div></div>`)}
-    ${group('Look', row('setLook', 'palette', '#d99bea', 'Themes and colours', `${esc(skin().l)} · background, tiles, profile card, board, pieces and sounds`))}
-    ${group('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
-      <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
-    ${group('Sync and backup', row('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync across devices' : 'Set up sync', syncStatusHTML(), { subId: 'setSyncSt' }) + row('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + row('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + row('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
-    ${group('About', `<p class="small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'} <span id="moEst"></span></p>
-      <details><summary>Credits</summary><p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Book list grouped by rank (chess.com rapid rating) as you provided it.</p></details>`)}</div>`;
+  const st = S.settings, v = $('#view'), k = streakInfo();
+  const pill = (ic, h, c = '') => `<span class="mo-pill ${c}">${icon(ic)}<span>${h}</span></span>`;
+  const big = (id, ic, l) => `<a class="card mo-big" href="#${id}"><span class="mo-ci">${icon(ic)}</span><b class="grow">${l}</b>${icon('fwd')}</a>`;
+  v.innerHTML = `<section class="mo-me" aria-label="Your profile"><div class="mo-av">${avatarHTML(st.avatar)}${rankMedal()}</div>
+      <div class="mo-id"><h1>${esc(st.name || 'Player')}</h1><div class="mo-pills">${st.rating != null ? pill('star', `Rated <b>${esc(st.rating)}</b>`) : pill('star', `<b>${rankCC(st.band)}</b>`)}${pill('cup', `<b>${rankName(st.band)}</b>`)}</div></div>
+      <div class="mo-pills mo-wide">${pill('cal', `Member since: <b>${memberSince()}</b>`)}${pill(k.state === 'frozen' ? 'snow' : 'flame', `<b>${k.count} day${k.count === 1 ? '' : 's'}</b> streak`, 'blue')}</div></section>
+    <div class="mo-bigs">${big('profile', 'pen', 'Edit profile')}${big('settings', 'gear', 'Account settings')}</div>
+    ${moGroup('Add', moRow('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + moRow('moImport', 'upload', '#f2a541', 'Import games', 'chess.com, PGN file or paste') + moRow('moNote', 'note', '#7fb8f0', 'Quick notes', 'Jot down an idea'))}`;
   $('#moBook').onclick = () => $('#fileBooks').click();
   $('#moImport').onclick = importSheet;
   $('#moNote').onclick = () => quickNoteSheet();
+}
+function renderProfile() {
+  if (document.activeElement && document.activeElement.id === 'setName') return; // never redraw under your typing
+  const st = S.settings, v = $('#view');
+  v.innerHTML = `${backHead('more', 'More', 'Edit profile')}<div class="mo one">
+    <section class="mo-g"><div class="card mo-c"><label class="mo-r mo-in"><span class="fa-ic" style="background:#9a958d">${icon('note')}</span><b>Username</b><input class="input" id="setName" value="${esc(st.name)}" maxlength="40" autocomplete="nickname"></label>
+      ${moRow('setAv', '', '', 'Profile picture', 'A chess avatar or your own photo', { lead: avatarHTML(st.avatar) })}
+      ${moRow('setCard', '', '', 'Profile card', st.pcard ? esc((CARD_ART.find(x => x[0] === cardS().a) || CARD_ART[0])[1]) : 'Theme colour', { lead: `<span class="mo-card" style="background:${esc(cardS().c || 'var(--tile2)')}">${cardArt(cardS().a)}</span>` })}</div></section>
+    ${moGroup('chess.com account', `<div class="mo-cc"><div id="setCcBox">${ccBoxHTML()}</div></div>`)}</div>`;
   $('#setName').oninput = e => { st.name = e.target.value.trim() || 'Player'; saveSettings(); };
   $('#setAv').onclick = () => avatarSheet(true);
+  $('#setCard').onclick = cardSheet;
   bindCcBox($('#setCcBox'));
+}
+function renderSettings() {
+  const st = S.settings, v = $('#view');
+  v.innerHTML = `${backHead('more', 'More', 'Account settings')}<div class="mo">
+    ${moGroup('Look', moRow('setLook', 'palette', '#d99bea', 'Themes and colours', `${esc(skin().l)} · background, tiles, board, pieces and sounds`))}
+    ${moGroup('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
+      <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
+    ${moGroup('Sync and backup', moRow('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync across devices' : 'Set up sync', syncStatusHTML(), { subId: 'setSyncSt' }) + moRow('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + moRow('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + moRow('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
+    ${moGroup('About', `<p class="small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'} <span id="moEst"></span></p>
+      <details><summary>Credits</summary><p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Dictionary from <a href="https://wordnet.princeton.edu" target="_blank" rel="noopener">WordNet 3.1</a>, © 2011 Princeton University. Fonts under the SIL Open Font License. Book list grouped by rank (chess.com rapid rating) as you provided it.</p></details>`)}</div>`;
   $('#setLook').onclick = () => { location.hash = '#look'; };
   $('#setPzAuto').onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
   $('#setPzXl').onclick = e => pxXlToggle(e.currentTarget);
@@ -898,21 +928,20 @@ function skinThumb(k) {
   return `<span class="sk-th" style="background-color:${w};background-image:${a}"><i class="sk-bar sk-${k.k}"></i><i class="sk-bd" style="background:conic-gradient(${b[3]} 0 25%,${b[2]} 0 50%,${b[3]} 0 75%,${b[2]} 0) 0 0/50% 50%"></i></span>`;
 }
 function renderLook() {
-  const st = S.settings, v = $('#view'), cur = skin(), bg = bgS(''), tl = lookOf('tiles', ''), p = cardS(), nm = (L, k) => esc((L.find(x => x[0] === k) || L[0])[1]);
+  const st = S.settings, v = $('#view'), cur = skin(), bg = bgS(''), tl = lookOf('tiles', ''), nm = (L, k) => esc((L.find(x => x[0] === k) || L[0])[1]);
   const row = (id, l, val) => `<button class="lo-r" id="${id}"><b class="grow">${l}</b><span class="mute">${val}</span>${icon('fwd')}</button>`;
-  v.innerHTML = `<div class="lo-top"><a class="icon-btn" href="#more" aria-label="Back to More">${icon('back')}</a><div><h1>Look</h1><p class="sub">Changes show right away</p></div></div>
+  v.innerHTML = `${backHead('settings', 'Account settings', 'Look', 'Changes show right away')}
     <div class="card lo-prev" aria-hidden="true"><div class="row"><div class="grow lo-me">${avatarHTML(st.avatar)}<div><b class="pc-nm">${esc(st.name || 'Player')}</b><div class="band"><span class="plq">${rankName(st.band)}</span></div></div></div><div class="lo-mb">${K.miniBoardHTML(PREV_FEN)}</div></div>
       <div class="bar"><b style="width:62%"></b></div><span class="btn primary">Keep reading</span></div>
     <h2>Themes</h2><div class="sk-grid" role="radiogroup" aria-label="Theme">${SKINS.map(k => `<button type="button" role="radio" class="sk-o${k === cur ? ' on' : ''}" aria-checked="${k === cur}" data-skin-k="${k.k}">${skinThumb(k)}<span>${k.l}</span></button>`).join('')}</div>
     <h2>Make it yours</h2><div class="lo-rows">
       ${row('setBg', 'Background', ownTabs('bg').length ? 'Different on each tab' : esc(bgArt(bg.a)[1]))}
       ${row('setTiles', 'Tiles', tl.c ? 'Your colour' : tl.d != null || tl.o != null ? 'Adjusted' : ownTabs('tiles').length ? 'Different on each tab' : 'Theme colour')}
-      ${row('setCard', 'Profile card', st.pcard ? nm(CARD_ART, p.a) : 'Theme colour')}
       ${row('setBoard', 'Board, pieces and sounds', st.boardTheme ? nm(BOARDS, st.boardTheme) : 'Match theme')}
       ${row('setWood', 'Shelf wood', esc(woodOf()[1]))}</div>
     <p class="mute small lo-n">Each theme remembers your own background and tiles. A board or profile card you pick yourself stays the same in every theme. The background and tiles you had before are under Classic.</p>`;
   $$('[data-skin-k]', v).forEach(b => b.onclick = () => { const k = b.dataset.skinK, y = scrollY; if (k === skin().k) return; setSkin(k); rerender(); scrollTo(0, y); const f = $(`[data-skin-k="${k}"]`); if (f) f.focus({ preventScroll: true }); });
-  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setCard').onclick = cardSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet;
+  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet;
 }
 // your username with the capitals chess.com shows, once a game of yours is here
 function ccShown() {
@@ -1021,7 +1050,7 @@ function renderShelf() {
   const so = shelfSort(), gold = shelfView() === 'gold';
   const list = sortBooks(S.books.filter(b => !!b.done === gold), so, gold);
   const v = $('#view');
-  const sub = so === 'custom' && list.length > 1 ? 'Hold a book, then drag it where you want it.' : '';
+  const sub = so === 'custom' && list.length > 1 ? 'Hold a book and drag it where you want it. Hold and let go to design its cover.' : '';
   v.innerHTML = `${shelfHead(gold ? 'gold' : '3d', gold ? '' : readingNow())}${sub ? `<p class="sub sh-sub">${sub}</p>` : ''}
     <div class="bookcase ${gold ? 'rc' : 'wood-' + esc(woodOf()[0])}${so === 'custom' ? ' arrange' : ''}" id="bookcase"></div>
     ${gold ? '' : '<div class="dropzone" id="drop">Drop chess books here: PDF, EPUB, TXT, HTML, Word (.docx), comic archives (.cbz) or any other file. PGN files go to Games.</div>'}`;
@@ -1029,7 +1058,7 @@ function renderShelf() {
   const nw = $('#nowOpen'); if (nw) nw.onclick = () => openReader(nw.dataset.id);
   bindDrop($('#drop'));
   layoutShelf(list);
-  if (so === 'custom') bindShelfDrag($('#bookcase'));
+  bindShelfDrag($('#bookcase'), so === 'custom');
 }
 let shelfList = [];
 const hashN = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -1088,9 +1117,10 @@ function pullBook(el) {
   el.classList.add('out');
   setTimeout(() => { if (S.route === 'shelf' && $('#sheetWrap').hidden && !layersOpen()) openBookSheet(id); setTimeout(() => el.classList.remove('out'), 500); }, 300);
 }
-/* Custom order: hold (touch) or drag (mouse) to lift a book. The others slide aside, and it snaps into the nearest place.
+/* Hold a book without a cover picture and let go: design its cover.
+   Custom order: hold (touch) or drag (mouse) to lift a book. The others slide aside, and it snaps into the nearest place.
    Books only shift with CSS translate while you drag; the shelf is laid out again once, when you let go. */
-function bindShelfDrag(bc) {
+function bindShelfDrag(bc, sort) {
   let p = null, d = null, quiet = 0;
   const at = el => { let x = 0, y = 0, e = el; while (e && e !== bc) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
   const lift = () => {
@@ -1114,6 +1144,7 @@ function bindShelfDrag(bc) {
     const s = d.slots[to]; d.mark.style.cssText = `width:${s.w + 8}px;height:${s.h + 8}px;transform:translate(${s.x - 4}px,${s.y - 8}px)`;
   };
   const follow = () => {
+    if (!sort) return;
     const s = d.slots[d.from], dx = p.x - d.x0, dy = p.y - d.y0, r = bc.getBoundingClientRect();
     d.ghost.style.transform = `translate(${dx}px,${dy}px)`;
     // the lifted book's centre, measured inside the bookcase (which may have scrolled)
@@ -1136,15 +1167,17 @@ function bindShelfDrag(bc) {
     if (!p || e.pointerId !== p.id) return;
     p.x = e.clientX; p.y = e.clientY;
     if (!bc.isConnected) return drop();
-    if (d) { follow(); return; }
+    if (d) { if (Math.hypot(p.x - p.x0, p.y - p.y0) > 9) d.moved = true; follow(); return; }
     const far = Math.hypot(p.x - p.x0, p.y - p.y0);
-    if (p.touch ? far > 9 : far > 5) { if (p.touch) drop(); else lift(); }
+    if (p.touch ? far > 9 : far > 5) { if (p.touch || !sort) drop(); else lift(); }
   };
   const up = e => {
     if (!p || e.pointerId !== p.id) return;
     clearTimeout(p.t); off();
     if (!d) { p = null; return; }
     d.end = true; quiet = Date.now() + 500;
+    if (!d.moved) { const id = p.el.dataset.book, b = S.books.find(x => x.id === id); p = null; clean(); if (b && !b.cover) coverSheet(id); else if (b && !sort) openBookSheet(id); return; }
+    if (!sort) { p = null; clean(); return; }
     const s = d.slots[d.to], h = d.slots[d.from], r = bc.getBoundingClientRect(), to = d.to, from = d.from, ids = d.ids.slice();
     d.ghost.classList.add('snap'); d.ghost.style.transform = `translate(${r.left - d.left + s.x - h.x}px,${r.top - d.top + s.y - h.y}px)`;
     setTimeout(() => {
@@ -1156,14 +1189,14 @@ function bindShelfDrag(bc) {
   bc.addEventListener('pointerdown', e => {
     const el = e.target.closest('[data-book]'); if (!el || p || e.button) return;
     const touch = e.pointerType !== 'mouse';
-    p = { el, id: e.pointerId, touch, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: touch ? setTimeout(lift, 240) : 0 };
+    p = { el, id: e.pointerId, touch, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: setTimeout(lift, touch ? (sort ? 240 : 420) : 450) };
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', drop); document.addEventListener('keydown', key, true);
   });
   bc.addEventListener('touchmove', e => { if (d) e.preventDefault(); }, { passive: false });
   bc.addEventListener('contextmenu', e => e.preventDefault());
   bc.addEventListener('dragstart', e => e.preventDefault());
   bc.addEventListener('click', e => { if (d || Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
-  bc.addEventListener('keydown', e => { // with a keyboard: left and right arrows move the focused book
+  if (sort) bc.addEventListener('keydown', e => { // with a keyboard: left and right arrows move the focused book
     const el = e.target.closest('[data-book]'), k = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (!el || !k || d) return;
     const ids = $$('[data-book]', bc).map(x => x.dataset.book), i = ids.indexOf(el.dataset.book), j = i + k; e.preventDefault(); if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]]; applyOrder(ids); $$('[data-book]', bc)[j].focus();
@@ -1207,7 +1240,7 @@ async function importFiles(files, target) {
     const rec = matchRec(`${f.name} ${meta.title || ''} ${meta.author || ''}`);
     if (!b && rec) { const ex = shelfFor(rec.key); if (ex && !ex.fileId) b = ex; }
     if (b) {
-      if (b.fileId && b.fileId !== fileId) { await DB.del('files', b.fileId); DB.del('kv', 'txt:' + b.fileId); }
+      if (b.fileId && b.fileId !== fileId) { await DB.del('files', b.fileId); DB.del('kv', 'txt:' + b.fileId); DB.del('kv', 'len:' + b.fileId); }
       Object.assign(b, { fileId, fileName: f.name, format: kind, size: f.size, cover: meta.cover || b.cover, total: meta.total || 0, pos: null });
     } else {
       b = newBook({ title: rec ? rec.title : guess, author: rec ? rec.author : (meta.author || ''), category: rec ? rec.cat : 'other', recKey: rec ? rec.key : null, fileId, fileName: f.name, format: kind, size: f.size, cover: meta.cover || null, total: meta.total || 0 });
@@ -1292,7 +1325,7 @@ const Epub = {
         $$('navPoint', d).forEach(np => { const t = np.querySelector('text'), c = np.querySelector('content'); if (t && c) toc.push({ label: t.textContent.trim(), href: resolvePath(c.getAttribute('src'), man[ncxId].href) }); });
       }
     } catch (e) { /* ignore */ }
-    return { zip, spine, title: by('title'), author: by('creator'), coverPath: coverPath ? resolvePath(coverPath, '') : null, toc: toc.filter(t => t.label) };
+    return { zip, spine, title: by('title'), author: by('creator'), coverPath: coverPath ? resolvePath(coverPath, '') : null, toc: toc.filter(t => t.label), lang: by('language') };
   }
 };
 function resolvePath(href, from) {
@@ -1344,11 +1377,11 @@ async function openReader(id, opts = {}) {
   if (!$('#reader').hidden) saveBoardToBook();
   cleanupReader();
   R.board = null; $('#rdBoard').innerHTML = '';
-  Object.assign(R, { book: b, kind: kindOf(f.name, f.type), page: 1, total: 1, zoom: 1, ch: 0, pages: [], found: [], token: R.token + 1 });
+  Object.assign(R, { book: b, kind: kindOf(f.name, f.type), page: 1, total: 1, zoom: b.pz || 1, ch: 0, pages: [], found: [], token: R.token + 1, sp: 0, sn: 1, at: null, ret: null, cum: null, tix: null, tn: null, tl: 0, toc: [], busy: false, text: '' });
   b.lastOpened = Date.now(); saveBook(b);
   $('#reader').hidden = false; lockScroll();
   $('#rdTitle').textContent = b.title; $('#rdPos').textContent = 'Opening…';
-  $('#rdContent').classList.toggle('paper', !!S.settings.paper);
+  $('#rdContent').classList.remove('flowing'); $('#rdTtsBtn').hidden = !ttsCan(); rdClean(false); rdLook(); retDraw(); markDraw(); updateBottom();
   $('#rdContent').innerHTML = '<p class="pdf-msg">Opening book…</p>';
   $('#rdGames').innerHTML = '';
   setBoardOpen(!!opts.game || R.boardOpen);
@@ -1362,24 +1395,25 @@ async function openReader(id, opts = {}) {
       R.pdf = await task.promise;
       R.total = R.pdf.numPages; b.total = R.total;
       try { R.toc = await pdfToc(R.pdf); } catch (e) { R.toc = []; }
-      await goPage(pos.page || 1);
+      await goPage(pos.page || 1, 'open');
     } else if (R.kind === 'epub') {
       R.epub = await Epub.open(blob);
       R.spine = R.epub.spine; R.total = R.spine.length; b.total = R.total; R.toc = R.epub.toc;
-      await goChapter(pos.ch || 0, pos.frac || 0);
+      await weigh(b);
+      await goUnit(pos.ch || 0, pos, 'open');
     } else if (R.kind === 'cbz') {
       const z = await JSZip.loadAsync(blob);
       R.zipImgs = { zip: z, names: Object.keys(z.files).filter(n => /\.(jpe?g|png|gif|webp)$/i.test(n)).sort((a, c) => a.localeCompare(c, undefined, { numeric: true })) };
       R.total = R.zipImgs.names.length; b.total = R.total; R.toc = [];
-      await goPage(pos.page || 1);
+      await goPage(pos.page || 1, 'open');
     } else if (['txt', 'pgn', 'docx', 'md'].includes(R.kind)) {
       let text = R.kind === 'docx' ? await docxText(blob) : await blob.text();
       R.pages = paginate(text); R.total = R.pages.length; b.total = R.total; R.toc = [];
-      R.kind = 'text';
-      await goPage(pos.page || 1);
+      R.kind = 'text'; await weigh(b);
+      await goUnit((pos.page || 1) - 1, pos, 'open');
     } else if (R.kind === 'html') {
-      R.htmlDoc = await blob.text(); R.total = 1; b.total = 1; R.toc = []; R.spine = ['__single'];
-      await goChapter(0, pos.frac || 0);
+      R.htmlDoc = await blob.text(); R.total = 1; b.total = 1; R.toc = []; R.spine = ['__single']; await weigh(b);
+      await goUnit(0, pos, 'open');
     } else {
       R.total = 1; R.toc = [];
       $('#rdContent').innerHTML = `<div class="unsupported"><b>This file type can't be shown in the browser</b>${esc(b.fileName || '')} (${esc(extOf(b.fileName || '').toUpperCase() || 'unknown')}) is stored on your shelf. You can still track progress with your bookmark and use the board below to play through games from the paper or e-reader copy.
@@ -1391,6 +1425,7 @@ async function openReader(id, opts = {}) {
       updateBottom();
     }
     saveBook(b);
+    if ((isPaged() || isFlow()) && !S.settings.rdHint) { S.settings.rdHint = 1; saveSettings(); toast('Tap the sides or swipe to turn the page. Tap the middle for the menu.'); }
     if (opts.game) loadIntoPanel(opts.game);
     if (opts.seek) setTimeout(() => seekText(opts.seek), 150);
   } catch (e) {
@@ -1405,9 +1440,10 @@ function cleanupReader() {
   R.epub = null; R.zipImgs = null; R.htmlDoc = null;
 }
 function closeReader() {
+  ttsStop(); clearTimeout(tapT);
   rdEngStop();
   saveBoardToBook(); hideHlBar();
-  $('#reader').hidden = true; clearTimeout(scrollT); R.token++; cleanupReader(); R.book = null; lockScroll(); rerender();
+  $('#reader').hidden = true; R.token++; cleanupReader(); R.book = null; lockScroll(); rerender();
 }
 async function pdfToc(pdf) {
   const ol = await pdf.getOutline(); if (!ol) return [];
@@ -1445,14 +1481,138 @@ async function docxText(blob) {
   const d = new DOMParser().parseFromString(x, 'application/xml');
   return $$('*', d).filter(n => n.localName === 'p').map(p => [...p.getElementsByTagNameNS('*', 't')].map(t => t.textContent).join('')).join('\n\n');
 }
-const isPaged = () => R.kind === 'pdf' || R.kind === 'cbz' || R.kind === 'text';
-function goPage(n) { return goPage_(n).catch(e => { if (R.book) console.warn(e); }); }
-async function goPage_(n) {
-  if (!R.book || (R.kind === 'pdf' && !R.pdf) || (R.kind === 'cbz' && !R.zipImgs) || (R.kind === 'text' && !R.pages.length)) return;
+const isPaged = () => R.kind === 'pdf' || R.kind === 'cbz';          // fixed pages: one page of the file at a time
+const isFlow = () => R.kind === 'epub' || R.kind === 'html' || R.kind === 'text'; // running text, laid out in pages that fit the screen
+/* Running text is laid out in columns as wide as the screen, and one column is one page. R.sp is the page on screen, R.sn how many this
+   part of the book has. Your place is kept as the first letter on the page (R.at.off), so it survives another text size, font or screen;
+   `plus` counts pages from there when a page holds only pictures. */
+const RD_DEF = { pg: 'theme', size: 100, font: 'serif', lh: 1.65, br: 100 };
+const rdS = () => Object.assign({}, RD_DEF, S.settings.paper ? { pg: 'paper' } : null, S.settings.rd);
+const RD_FONT = { serif: 'Literata,Georgia,"Iowan Old Style",serif', sans: 'Figtree,system-ui,sans-serif', book: '"Young Serif",Georgia,serif' };
+const RD_PAGES = [['theme', 'Theme'], ['white', 'White'], ['paper', 'Paper'], ['sepia', 'Sepia'], ['black', 'Black']];
+const units = () => R.kind === 'text' ? R.pages.length : R.spine.length;
+const unitNow = () => R.kind === 'text' ? R.page - 1 : R.ch;
+function rdLook() { // colours, letters and brightness from the Aa menu
+  const o = rdS(), box = $('#rdContent'), d = $('.doc', box);
+  for (const [k] of RD_PAGES) box.classList.toggle('pg-' + k, k === o.pg);
+  box.classList.toggle('paper', ['white', 'paper', 'sepia'].includes(o.pg)); $('#reader').dataset.pg = o.pg;
+  $('#rdDim').style.opacity = (100 - o.br) / 100 * .85;
+  if (d) { d.style.fontSize = 18 * o.size / 100 + 'px'; d.style.lineHeight = o.lh; d.style.fontFamily = RD_FONT[o.font] || RD_FONT.serif; }
+}
+function rdClean(on) { // hide the bars while reading
+  const el = $('#reader'); if (el.classList.contains('clean') === on) return;
+  el.classList.toggle('clean', on); if (R.boardOpen) fbPlace();
+}
+const rdDoc = () => $('#rdContent .doc');
+function flowLay() {
+  const box = $('#rdContent'), d = rdDoc(); if (!d || !isFlow()) return;
+  const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  const pad = Math.max(20, Math.round((W - 700) / 2)), st = d.style; $$('.rd-sp', box).forEach(x => x.remove());
+  R.W = W; st.width = W + 'px'; st.height = H + 'px'; st.padding = `16px ${pad}px 8px`; st.columnWidth = W - 2 * pad + 'px'; st.columnGap = 2 * pad + 'px'; st.setProperty('--ph', H - 48 + 'px');
+  const cw = W - 2 * pad; $$('table', d).forEach(t => { t.style.zoom = ''; const x = t.offsetWidth; if (x > cw + 1) t.style.zoom = Math.max(.45, cw / x); }); // a wide table is made to fit
+  R.sn = Math.max(1, Math.ceil((d.scrollWidth - pad - 2) / W));
+  const sp = document.createElement('i'); sp.className = 'rd-sp'; sp.style.left = R.sn * W - 1 + 'px'; box.appendChild(sp); // room for the last page
+  R.tn = null;
+}
+function flowText() { // the text pieces of this part with where each one starts
+  if (!R.tn) { let n = 0; const d = rdDoc(); R.tn = d ? textNodesOf(d).map(t => { const o = { t, s: n }; n += t.data.length; return o; }) : []; R.tl = n; }
+  return R.tn;
+}
+function nodeAt(off) { const a = flowText(); let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m].s <= off) lo = m; else hi = m - 1; } return lo; }
+const xPage = r => clamp(Math.floor((r.left - rdDoc().getBoundingClientRect().left + 1) / R.W), 0, R.sn - 1);
+function pageOf(off) { // the page a letter is on
+  const a = flowText(); if (!a.length) return 0;
+  const g = document.createRange();
+  for (let i = nodeAt(clamp(off, 0, Math.max(0, R.tl - 1))), j = Math.max(0, off - a[i].s); i < a.length; i++, j = 0) {
+    const s = a[i].t.data; for (; j < s.length; j++) { if (/\s/.test(s[j])) continue; g.setStart(a[i].t, j); g.setEnd(a[i].t, j + 1); const r = g.getClientRects()[0]; if (r) return xPage(r); break; }
+  }
+  return R.sn - 1;
+}
+function firstOff(pg) { // the first letter on a page, or the first one after it
+  flowText(); let lo = 0, hi = R.tl; while (lo < hi) { const m = (lo + hi) >> 1; if (pageOf(m) >= pg) hi = m; else lo = m + 1; }
+  return lo;
+}
+const elPage = el => xPage(el.getClientRects()[0] || el.getBoundingClientRect());
+function anchorNow() { // where you are, as the book and its notes keep it
+  if (!isFlow()) return { page: R.page };
+  const off = firstOff(R.sp), at = off < R.tl ? pageOf(off) : -1, u = R.kind === 'text' ? { page: R.page } : { ch: R.ch };
+  const a = at >= 0 ? { off, plus: R.sp - at } : { off: Math.max(0, R.tl - 1), plus: R.sp - (R.tl ? pageOf(R.tl - 1) : 0) };
+  return Object.assign(u, a, { frac: R.sn > 1 ? Math.round(R.sp / (R.sn - 1) * 1e4) / 1e4 : 0 });
+}
+function show(sp) { R.sp = clamp(sp, 0, R.sn - 1); const box = $('#rdContent'); box.scrollLeft = R.sp * R.W; box.scrollTop = 0; }
+function reflow() { // the letters, the screen or a picture changed: lay out again and stay on the same words
+  if (!isFlow() || !rdDoc() || $('#reader').hidden) return;
+  const a = R.at; flowLay(); show(a && a.off != null ? pageOf(a.off) + (a.plus || 0) : R.sp); updateBottom();
+}
+const slide = d => { const el = $('#rdContent').firstElementChild; if (el && el.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) el.animate([{ transform: `translateX(${d * 100 * (isFlow() ? 1 / R.sn : .3)}%)`, opacity: isFlow() ? 1 : .4 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'ease-out' }); };
+/* how: 'open' (your place, as saved), 'turn' (you read on, so your progress moves), 'jump' (contents, slider, a note: the place moves, progress waits
+   until you turn a page there), 'link' (a link in the text: your place stays where it was until you have read on for three pages) */
+function settle(how) {
+  const b = R.book; if (!b) return;
+  const was = R.at; R.at = how === 'open' && R.open || anchorNow(); R.open = null; // a saved place stays exactly as it was saved
+  if ((how === 'jump' || how === 'link') && was) { if (!R.ret || R.ret.n) R.ret = { at: was, n: 0 }; R.ret.n = 0; R.ret.hold = how === 'link'; }
+  if (how === 'turn' && R.ret && ++R.ret.n >= 3) R.ret = null;
+  if (!(R.ret && R.ret.hold)) {
+    b.pos = Object.assign({}, R.at);
+    if (how === 'turn' || (how === 'open' && R.total <= 1 && isPaged())) setProgress(b, pctNow());
+    saveBook(b);
+  }
+  R.tIn = Date.now(); updateBottom(); drawEnd(); retDraw(); markDraw();
+  if (TTS.on && !TTS.auto) ttsFrom();
+}
+/* ----- real progress and time left: every part of the book counts for as much text as it has ----- */
+async function weigh(b) {
+  if (R.kind === 'text') R.w = R.pages.map(p => p.length + 40);
+  else if (R.kind === 'html') R.w = [Math.max(1, R.htmlDoc.replace(/<[^>]+>/g, '').length)];
+  else {
+    const key = 'len:' + b.fileId, hit = await DB.get('kv', key);
+    if (hit && hit.length === R.spine.length) R.w = hit;
+    else {
+      R.w = await Promise.all(R.spine.map(async p => { const f = R.epub.zip.file(p) || R.epub.zip.file(decodeURIComponent(p)); if (!f) return 40; const s = (await f.async('string')).replace(/<(head|style|script)[\s\S]*?<\/\1>/gi, ''); return 40 + s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').length + 250 * (s.match(/<(img|image)\b/gi) || []).length; }));
+      DB.put('kv', R.w, key);
+    }
+  }
+  let n = 0; R.cum = R.w.map(x => (n += x) - x); R.sum = n || 1;
+  // bookmarks from before v54 counted every file of an EPUB the same
+  if (R.kind === 'epub' && !b.rp) {
+    b.rp = 1; const p = b.progress || 0;
+    if (p > 0 && !b.done) { const q = b.pos || {}, N = R.spine.length, was = q.ch != null ? (q.ch + (q.frac || 0)) / N * 100 : -1, x = Math.min(p / 100 * N, N - 1e-6), i = Math.floor(x); if (Math.abs(was - p) < 1 || p % 1) setProgress(b, (R.cum[i] + (x - i) * R.w[i]) / R.sum * 100, true); }
+  }
+}
+const charsAt = () => { const u = unitNow(), end = R.sp >= R.sn - 1 && u >= units() - 1; return end ? R.sum : R.cum[u] + R.w[u] * R.sp / R.sn; };
+const pctNow = () => isPaged() ? (R.total <= 1 ? 100 : R.page / R.total * 100) : R.cum ? charsAt() / R.sum * 100 : 0;
+const rdSpeed = () => Object.assign({ c: 900, p: 0, n: 0 }, S.settings.rdSpeed); // letters a minute, seconds a page, how many pages that was measured on
+function paced() { // called when you turn a page forward: how long did this one take?
+  const s = (Date.now() - (R.tIn || 0)) / 1000, v = rdSpeed(); if (s < 5 || s > 300 || document.hidden || TTS.on) return;
+  if (isPaged()) { v.n++; v.p = v.p ? v.p * .85 + s * .15 : s; }
+  else { const c = R.w[unitNow()] / R.sn; if (c < 150) return; v.c = clamp(v.c * .85 + c / s * 60 * .15, 150, 3000); }
+  S.settings.rdSpeed = v; saveSettings();
+}
+const mins = m => m < 1 ? '1 min' : m < 90 ? `${Math.round(m)} min` : `${Math.round(m / 60)} h`;
+function tocHere() { // the contents entry you are in, and the next one
+  if (R.kind !== 'epub') return {};
+  if (!R.tix) R.tix = (R.toc || []).map(t => { const [p, frag] = t.href.split('#'); return { label: t.label, i: R.spine.indexOf(p), frag }; }).filter(t => t.i >= 0);
+  const at = t => { if (t.i !== R.ch) return t.i < R.ch ? -1 : 1e9; const el = t.frag && $(`[data-anchor="${CSS.escape(t.frag)}"]`, rdDoc()); return el ? elPage(el) : 0; };
+  let cur = null, next = null; for (const t of R.tix) { const p = at(t); if (p <= R.sp) { if (!cur || t.i >= cur.i) { cur = t; next = null; } } else if (!next) next = { t, p }; }
+  return { cur, next };
+}
+function timeLeft() { // {chap, book} in minutes, or null while it is not known
+  const v = rdSpeed();
+  if (isPaged()) return { book: v.n >= 3 ? (R.total - R.page) * v.p / 60 : null };
+  if (!R.cum) return {};
+  const c = charsAt(), { next } = tocHere(); let to = null;
+  if (next) to = next.t.i === R.ch ? R.cum[R.ch] + R.w[R.ch] * next.p / R.sn : R.cum[next.t.i]; else if (R.tix && R.tix.length) to = R.sum;
+  return { book: (R.sum - c) / v.c, chap: to != null ? Math.max(0, to - c) / v.c : null };
+}
+/* ----- turning pages ----- */
+function goPage(n, how = 'jump') { return goPage_(n, how).catch(e => { if (R.book) console.warn(e); }); }
+async function goPage_(n, how) {
+  if (R.kind === 'text') return goUnit((Math.round(n) || 1) - 1, {}, how);
+  if (!R.book || (R.kind === 'pdf' && !R.pdf) || (R.kind === 'cbz' && !R.zipImgs)) return;
   n = clamp(Math.round(n) || 1, 1, R.total);
   R.page = n;
   const tok = ++R.token;
-  const box = $('#rdContent');
+  const box = $('#rdContent'), sl = box.scrollLeft;
   if (R.kind === 'pdf') {
     const page = await R.pdf.getPage(n);
     if (tok !== R.token) return;
@@ -1471,151 +1631,321 @@ async function goPage_(n) {
     const wrap = document.createElement('div'); wrap.className = 'pdf-wrap';
     wrap.style.width = c.style.width; wrap.style.height = c.style.height;
     wrap.appendChild(c);
-    box.innerHTML = ''; box.appendChild(wrap); box.scrollTop = 0;
+    box.innerHTML = ''; box.appendChild(wrap); box.scrollTop = 0; box.scrollLeft = sl;
     let text = '';
     const tc = await pdfTextLayer(page, vp, wrap, tok);
     if (tc) text = tc.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('');
     if (tok !== R.token) return;
     onPageText(text);
-  } else if (R.kind === 'cbz') {
+  } else {
     const name = R.zipImgs.names[n - 1];
     const u = URL.createObjectURL(await R.zipImgs.zip.file(name).async('blob')); R.urls.push(u);
     if (tok !== R.token) return;
     box.innerHTML = `<img class="pdf-page" src="${u}" alt="Page ${n}" style="width:${Math.round(R.zoom * 100)}%;max-width:${R.zoom > 1 ? 'none' : '100%'};height:auto">`;
     box.scrollTop = 0; onPageText('');
-  } else if (R.kind === 'text') {
-    const d = document.createElement('div'); d.className = 'doc'; d.style.fontSize = 18 * R.zoom + 'px';
-    R.pages[n - 1].split(/\n{2,}/).forEach(p => { const el = document.createElement('p'); el.textContent = p; el.style.whiteSpace = 'pre-wrap'; d.appendChild(el); });
-    box.innerHTML = ''; box.appendChild(d); box.scrollTop = 0;
-    onPageText(R.pages[n - 1]);
   }
   if (tok !== R.token || !R.book) return;
-  hideHlBar(); hlApply();
-  R.book.pos = { page: n };
-  setProgress(R.book, R.total <= 1 ? 100 : n / R.total * 100);
-  saveBook(R.book);
-  updateBottom(); drawEnd();
+  hideHlBar(); hlApply(); settle(how);
 }
-// at the end of a book: mark it completed, or undo that
-function drawEnd() {
-  const box = $('#rdContent'), old = $('.rd-end', box), b = R.book; if (old) old.remove();
-  if (!b || !(isPaged() ? R.page >= R.total : R.ch >= R.spine.length - 1)) return;
-  const d = document.createElement('div'); d.className = 'rd-end';
-  d.innerHTML = b.done ? '<button class="btn">Mark not completed</button>' : `<button class="btn gold">${icon('check')} Mark completed</button>`;
-  d.firstChild.onclick = () => { setDone(b, !b.done); saveBook(b); updateBottom(); drawEnd(); if (b.done) toast('Book Completed!'); };
-  box.appendChild(d);
-}
-function goChapter(i, frac) { return goChapter_(i, frac).catch(e => { if (R.book) console.warn(e); }); }
-async function goChapter_(i, frac) {
-  if (!R.book || (R.kind === 'epub' && !R.epub) || (R.kind === 'html' && R.htmlDoc == null)) return;
-  i = clamp(i, 0, R.spine.length - 1);
-  R.ch = i;
-  const tok = ++R.token;
-  const box = $('#rdContent');
-  let docEl;
-  const d = document.createElement('div'); d.className = 'doc'; d.style.fontSize = 18 * R.zoom + 'px';
-  if (R.kind === 'html') {
-    docEl = new DOMParser().parseFromString(R.htmlDoc, 'text/html').body;
-    sanitizeInto(docEl, d, (src, el) => { if (/^data:image\//.test(src)) el.src = src; }, null);
-  } else if (R.kind === 'epub') {
+// where: {off, plus} (a saved place), {frac} (a place saved before v54), {frag} (an anchor), {end: true}, or {} for the start
+function goChapter(i, where = {}, how = 'jump') { return goUnit(i, where, how); }
+function goUnit(i, where = {}, how = 'jump') { R.busy = true; return goUnit_(i, where, how).catch(e => { if (R.book) console.warn(e); }).then(() => { R.busy = false; }); }
+async function goUnit_(i, where, how) {
+  if (!R.book || !isFlow() || (R.kind === 'epub' && !R.epub) || (R.kind === 'html' && R.htmlDoc == null)) return;
+  i = clamp(i, 0, units() - 1);
+  const tok = ++R.token, box = $('#rdContent'), jobs = [];
+  const d = document.createElement('div'); d.className = 'doc flow';
+  if (R.kind === 'text') R.pages[i].split(/\n{2,}/).forEach(p => { const el = document.createElement('p'); el.textContent = p; el.style.whiteSpace = 'pre-wrap'; d.appendChild(el); });
+  else if (R.kind === 'html') sanitizeInto(new DOMParser().parseFromString(R.htmlDoc, 'text/html').body, d, (src, el) => { if (/^data:image\//.test(src)) el.src = src; }, null);
+  else {
     const path = R.spine[i];
     const f = R.epub.zip.file(path) || R.epub.zip.file(decodeURIComponent(path));
     const src = f ? await f.async('string') : '<p>Missing chapter</p>';
     if (tok !== R.token) return;
     let pd = new DOMParser().parseFromString(src, 'application/xhtml+xml');
     if (pd.querySelector('parsererror')) pd = new DOMParser().parseFromString(src, 'text/html');
-    docEl = pd.body || pd.documentElement;
-    const jobs = [];
-    sanitizeInto(docEl, d, (s, el) => {
-      const p = resolvePath(s, path).split('#')[0];
-      const zf = R.epub.zip.file(p);
-      if (zf) jobs.push(zf.async('blob').then(bl => { const u = URL.createObjectURL(bl); R.urls.push(u); el.src = u; }));
+    sanitizeInto(pd.body || pd.documentElement, d, (s, el) => {
+      const zf = R.epub.zip.file(resolvePath(s, path).split('#')[0]); if (!zf) return;
+      jobs.push(zf.async('blob').then(bl => new Promise(ok => { const u = URL.createObjectURL(bl); R.urls.push(u); el.onload = el.onerror = ok; el.src = u; })));
     });
-    Promise.all(jobs).catch(() => { /* ignore */ });
   }
-  const nav = document.createElement('div'); nav.className = 'chap-nav';
-  nav.innerHTML = `${i > 0 ? `<button class="btn" data-chap="-1">${icon('back')} Previous chapter</button>` : '<span></span>'}${i < R.spine.length - 1 ? `<button class="btn primary" data-chap="1">Next chapter ${icon('fwd')}</button>` : ''}`;
-  d.appendChild(nav);
-  box.innerHTML = ''; box.appendChild(d);
-  requestAnimationFrame(() => { box.scrollTop = frac ? frac * (box.scrollHeight - box.clientHeight) : 0; onContentScroll(); });
-  onPageText(d.innerText || d.textContent);
+  // pictures decide where the pages fall, so wait for them, but not for long
+  const all = Promise.all(jobs).catch(() => { /* ignore */ });
+  if (jobs.length) { let late = false; await Promise.race([all, new Promise(ok => setTimeout(() => { late = true; ok(); }, 1500))]); if (late) all.then(() => { if (tok === R.token) reflow(); }); }
   if (tok !== R.token || !R.book) return;
-  hideHlBar(); hlApply();
-  R.book.pos = { ch: i, frac: frac || 0 };
-  setProgress(R.book, R.spine.length ? (i + (frac || 0)) / R.spine.length * 100 : 0);
-  saveBook(R.book);
-  updateBottom(); drawEnd();
+  if (R.kind === 'text') R.page = i + 1; else R.ch = i;
+  box.innerHTML = ''; box.appendChild(d); box.classList.add('flowing');
+  onPageText(d.innerText || d.textContent);
+  hideHlBar(); rdLook(); hlApply(); flowLay();
+  const el = where.frag && $(`[data-anchor="${CSS.escape(where.frag)}"]`, d);
+  R.open = where.off != null ? Object.assign(R.kind === 'text' ? { page: R.page } : { ch: R.ch }, { off: where.off, plus: where.plus || 0, frac: where.frac || 0 }) : null;
+  show(where.end ? R.sn - 1 : el ? elPage(el) : where.off != null ? pageOf(where.off) + (where.plus || 0) : where.frac ? Math.round(where.frac * (R.sn - 1)) : 0);
+  settle(how);
 }
+async function turn(d) {
+  if (!R.book || R.busy) return;
+  if (d > 0) paced();
+  rdClean(true); hideHlBar();
+  if (isPaged()) { const n = R.page + d; if (n < 1 || n > R.total) return; await goPage(n, 'turn'); slide(d); return; }
+  if (!isFlow()) return;
+  const sp = R.sp + d, u = unitNow() + d;
+  if (sp >= 0 && sp < R.sn) { show(sp); settle('turn'); }
+  else if (u >= 0 && u < units()) await goUnit(u, d < 0 ? { end: true } : {}, 'turn');
+  else return;
+  slide(d);
+}
+const readerStep = d => turn(d);
+function chapStep(d) { // the arrows in the bottom bar: chapters in a book, pages in a PDF
+  if (R.kind !== 'epub') { turn(d); return; }
+  if (d < 0 && R.sp > 0) goUnit(R.ch, {}, 'jump'); else goUnit(R.ch + d, {}, 'jump');
+}
+function goLoc(l, how = 'jump') { return l.page != null && isPaged() ? goPage(l.page, how) : goUnit(l.page != null ? l.page - 1 : l.ch || 0, l, how); }
+function showEl(el) { if (isFlow()) { show(elPage(el)); settle('jump'); } else el.scrollIntoView({ block: 'center' }); }
+function readerZoom(d) { // PDFs and scanned pages: kept with the book
+  R.zoom = clamp(Math.round((R.zoom + d) * 100) / 100, 0.6, 3); R.book.pz = R.zoom; saveBook(R.book);
+  return goPage(R.page, 'zoom');
+}
+// "Back to your page" after a jump, and links hidden under pictures
+function retDraw(link) {
+  const el = $('#rdRet'); clearTimeout(R.lt);
+  if (link) { el.innerHTML = `<span>Open the link in this picture</span>${icon('fwd')}`; el.onclick = () => { el.hidden = true; link(); }; el.hidden = false; R.lt = setTimeout(() => retDraw(), 4000); return; }
+  el.hidden = !R.ret; if (!R.ret) return;
+  el.innerHTML = `${icon('back')}<span>Back to your page</span>`; el.onclick = () => { const at = R.ret.at; R.ret = null; R.at = null; goLoc(at, 'open'); };
+}
+// at the end of a book: mark it completed, or undo that
+function drawEnd() {
+  const box = $('#rdContent'), old = $('.rd-end', box), b = R.book;
+  const want = b && (isPaged() ? R.page >= R.total : isFlow() && unitNow() >= units() - 1), key = want ? String(!!b.done) : '';
+  if (old && old.dataset.k === key) return;
+  if (old) old.remove();
+  if (want) {
+    const d = document.createElement('div'); d.className = 'rd-end'; d.dataset.k = key;
+    d.innerHTML = b.done ? '<button class="btn">Mark not completed</button>' : `<button class="btn gold">${icon('check')} Mark completed</button>`;
+    d.firstChild.onclick = () => { setDone(b, !b.done); saveBook(b); updateBottom(); drawEnd(); if (b.done) toast('Book Completed!'); };
+    (rdDoc() || box).appendChild(d);
+  }
+  if (isFlow() && (old || want)) reflow();
+}
+/* ----- taps: the sides turn the page, the middle shows or hides the bars ----- */
+let tapT = 0, tapSel = false;
 function onContentClick(e) {
   const hm = e.target.closest('mark[data-hl],[data-pn]');
   if (hm && getSelection().isCollapsed) { noteSheet(hm.dataset.hl || hm.dataset.pn); return; }
-  const cn = e.target.closest('[data-chap]');
-  if (cn) { goChapter(R.ch + +cn.dataset.chap, 0); return; }
-  const a = e.target.closest('a[data-ilink]');
-  if (a && R.kind === 'epub') {
-    e.preventDefault();
-    const target = resolvePath(a.dataset.ilink, R.spine[R.ch]);
-    const [p, frag] = target.split('#');
-    const idx = p ? R.spine.indexOf(p) : R.ch;
-    const jump = () => { if (frag) { const el = $(`[data-anchor="${CSS.escape(frag)}"]`, $('#rdContent')); if (el) el.scrollIntoView(); } };
-    if (idx >= 0 && idx !== R.ch) goChapter(idx, 0).then(() => setTimeout(jump, 60)); else jump();
-  }
+  if (e.target.closest('button,summary')) return;
+  const a = e.target.closest('a'), pic = e.target.closest('img,.pdf-wrap');
+  if (a && !a.dataset.ilink) return; // a web address
+  const go = a && R.kind === 'epub' ? () => {
+    const [p, frag] = resolvePath(a.dataset.ilink, R.spine[R.ch]).split('#'), idx = p ? R.spine.indexOf(p) : R.ch;
+    if (idx < 0) return;
+    const el = idx === R.ch && frag && $(`[data-anchor="${CSS.escape(frag)}"]`, rdDoc());
+    if (el) { show(elPage(el)); settle('link'); } else if (idx !== R.ch) goUnit(idx, { frag }, 'link');
+  } : null;
+  if (a) e.preventDefault();
+  if (go && !pic) { go(); return; }
+  if (tapSel || !getSelection().isCollapsed) return; // this tap only let go of selected text
+  const box = $('#rdContent'), r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, side = r.width > 860 ? .16 : .3;
+  const act = () => {
+    if ($('#reader').hidden || !$('#sheetWrap').hidden) return;
+    const d = x < side ? -1 : x > 1 - side ? 1 : 0;
+    if (go && !d) { retDraw(go); return; }
+    if (!d) { rdClean(!$('#reader').classList.contains('clean')); return; }
+    const more = d > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop; // a tall PDF page: go through it first
+    if (isPaged() && more > 40) { box.scrollBy({ top: d * box.clientHeight * .85, behavior: 'smooth' }); rdClean(true); return; }
+    turn(d);
+  };
+  clearTimeout(tapT);
+  if (!pic) { act(); return; }
+  if (e.detail > 1 || Date.now() - (R.tapAt || 0) < 350) { R.tapAt = 0; return; } // a double tap reads the diagram
+  R.tapAt = Date.now(); tapT = setTimeout(act, 340);
 }
-let scrollT = 0;
-function onContentScroll() {
-  if (!(R.kind === 'epub' || R.kind === 'html') || !R.book) return;
-  clearTimeout(scrollT);
-  scrollT = setTimeout(() => {
-    if (!R.book || !(R.kind === 'epub' || R.kind === 'html')) return;
-    const box = $('#rdContent');
-    const room = box.scrollHeight - box.clientHeight, frac = room - box.scrollTop < 2 ? 1 : box.scrollTop / room;
-    R.book.pos = { ch: R.ch, frac: room > 0 ? frac : 0 };
-    setProgress(R.book, (R.ch + frac) / R.spine.length * 100);
-    saveBook(R.book); updateBottom();
-  }, 250);
+function bindPages(rc) {
+  let sx = 0, sy = 0, st = 0, wh = 0;
+  rc.addEventListener('pointerdown', () => { tapSel = !getSelection().isCollapsed; });
+  rc.addEventListener('click', onContentClick);
+  rc.addEventListener('scroll', () => { if (isFlow() && rdDoc() && R.W && (Math.abs(rc.scrollLeft - R.sp * R.W) > 1 || rc.scrollTop)) { rc.scrollLeft = R.sp * R.W; rc.scrollTop = 0; } }, { passive: true }); // selecting text near the edge must not slide the page away
+  rc.addEventListener('touchstart', e => { st = 0; if (e.touches.length !== 1) return; const t = e.target.closest && e.target.closest('table,pre'); if (t && t.scrollWidth > t.clientWidth + 2) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
+  rc.addEventListener('touchend', e => {
+    if (!st || (isPaged() && R.zoom > 1) || !getSelection().isCollapsed) { st = 0; return; }
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, quick = Date.now() - st < 700; st = 0;
+    if (!quick) return;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) turn(dx < 0 ? 1 : -1);
+    else if (isFlow() && Math.abs(dy) > 60) turn(dy < 0 ? 1 : -1);
+  }, { passive: true });
+  rc.addEventListener('wheel', e => { if (!isFlow() || e.ctrlKey || Date.now() - wh < 320) return; const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (Math.abs(d) < 12) return; wh = Date.now(); turn(d > 0 ? 1 : -1); }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (isFlow() && rdDoc() && (rc.clientWidth !== R.W || rdDoc().offsetHeight !== rc.clientHeight)) reflow(); }).observe(rc);
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => reflow());
+}
+/* ----- the bars ----- */
+function whereTxt() {
+  const b = R.book, t = timeLeft(), pct = b.done ? 'Completed' : Math.floor(pctNow()) + '%', here = isPaged() ? `Page ${R.page} of ${R.total}` : R.kind === 'epub' ? (tocHere().cur || {}).label || '' : '';
+  return { pct, here, chap: t.chap != null && !b.done ? `${mins(t.chap)} left in chapter` : '', book: t.book != null && !b.done ? `about ${mins(t.book)} left` : '' };
 }
 function updateBottom() {
-  const sl = $('#rdSlider');
-  const paged = isPaged();
-  const chap = R.kind === 'epub';
-  $('#rdBottom').hidden = !(paged || chap);
-  sl.max = Math.max(1, R.total); sl.value = paged ? R.page : R.ch + 1;
-  sl.setAttribute('aria-label', paged ? 'Page' : 'Chapter');
-  $('#rdPrev').setAttribute('aria-label', paged ? 'Previous page' : 'Previous chapter');
-  $('#rdNext').setAttribute('aria-label', paged ? 'Next page' : 'Next chapter');
-  const pct = R.book ? (R.book.done ? 'Completed' : pctLabel(R.book)) : '';
-  if (paged) $('#rdPos').textContent = `Page ${R.page} of ${R.total} · ${pct}`;
-  else if (chap) $('#rdPos').textContent = `Chapter ${R.ch + 1} of ${R.total} · ${pct}`;
-  else if (R.kind === 'html') $('#rdPos').textContent = pct;
-  $('#rdPrev').disabled = paged ? R.page <= 1 : R.ch <= 0;
-  $('#rdNext').disabled = paged ? R.page >= R.total : R.ch >= R.total - 1;
+  const on = R.book && (isPaged() || (isFlow() && R.cum && rdDoc())); $('#rdBottom').hidden = !on; if (!on) { $('#rdFootL').textContent = $('#rdFootR').textContent = ''; return; }
+  const sl = $('#rdSlider'), w = whereTxt(), paged = isPaged();
+  sl.min = paged ? 1 : 0; sl.max = paged ? Math.max(1, R.total) : 1000; sl.value = paged ? R.page : Math.round(charsAt() / R.sum * 1000);
+  sl.setAttribute('aria-label', paged ? 'Page' : 'Place in the book'); sl.setAttribute('aria-valuetext', paged ? `Page ${R.page}` : w.pct);
+  const what = R.kind === 'epub' ? 'chapter' : 'page'; $('#rdPrev').setAttribute('aria-label', 'Previous ' + what); $('#rdNext').setAttribute('aria-label', 'Next ' + what);
+  $('#rdPos').textContent = (R.kind === 'epub' ? [w.pct, w.book, w.here] : [w.here, w.pct, w.book]).filter(Boolean).join(' · ');
+  $('#rdFootL').textContent = w.chap || w.here || w.book; $('#rdFootR').textContent = w.pct;
+  $('#rdPrev').disabled = paged ? R.page <= 1 : unitNow() <= 0 && R.sp <= 0; $('#rdNext').disabled = paged ? R.page >= R.total : unitNow() >= units() - 1 && (R.kind === 'epub' || R.sp >= R.sn - 1);
 }
-function readerStep(d) {
-  if (isPaged()) goPage(R.page + d);
-  else if (R.kind === 'epub') goChapter(R.ch + d, 0);
+const slideTo = v => { const c = v / 1000 * R.sum; let u = R.cum.length - 1; while (u > 0 && R.cum[u] > c) u--; return { u, frac: clamp((c - R.cum[u]) / R.w[u], 0, 1) }; };
+function onSlide(done) {
+  const v = +$('#rdSlider').value; if (isPaged()) { $('#rdPos').textContent = `Page ${v} of ${R.total}`; if (done) goPage(v); return; }
+  const { u, frac } = slideTo(v), t = (R.tix || []).filter(x => x.i <= u).pop();
+  $('#rdPos').textContent = [R.kind === 'epub' && t ? t.label : '', Math.floor(v / 10) + '%'].filter(Boolean).join(' · ');
+  if (done) goUnit(u, { frac });
 }
-function readerZoom(d) {
-  R.zoom = clamp(Math.round((R.zoom + d) * 100) / 100, 0.6, 3);
-  if (isPaged()) goPage(R.page);
-  else { const doc = $('#rdContent .doc'); if (doc) doc.style.fontSize = 18 * R.zoom + 'px'; }
-  toast(`Zoom ${Math.round(R.zoom * 100)}%`);
+/* ----- the Aa menu ----- */
+function aaSheet() {
+  const flow = isFlow(), seg = (k, l, a) => `<div class="field"><span>${l}</span><div class="seg" role="radiogroup" aria-label="${l}">${a.map(([v, t, st]) => `<button type="button" role="radio" data-aa="${k}" data-v="${v}"${st ? ` style="${st}"` : ''}>${t}</button>`).join('')}</div></div>`;
+  openSheet(`<h3>Page and text</h3>
+    <div class="field"><span>Page colour</span><div class="aa-pg" role="radiogroup" aria-label="Page colour">${RD_PAGES.map(([k, l]) => `<button type="button" role="radio" class="aa-c pg-${k}" data-aa="pg" data-v="${k}"><b>Aa</b><span>${l}</span></button>`).join('')}</div></div>
+    <div class="field"><span>${flow ? 'Text size' : 'Page size'}</span><div class="aa-sz"><button class="btn" id="aaM" aria-label="Smaller">A−</button><output id="aaS"></output><button class="btn" id="aaP" aria-label="Larger">A+</button></div></div>
+    ${flow ? seg('font', 'Font', [['serif', 'Literata', 'font-family:Literata,serif'], ['sans', 'Figtree', 'font-family:Figtree,sans-serif'], ['book', 'Young Serif', 'font-family:Young Serif,serif']]) + seg('lh', 'Spacing', [[1.4, 'Tight'], [1.65, 'Normal'], [1.95, 'Loose']]) : ''}
+    <label class="field rg"><span>Brightness<output id="aaBv"></output></span><input type="range" id="aaB" min="20" max="100" step="5"></label>
+    <div class="acts"><button class="btn primary" id="aaDone">Done</button></div>`, s => {
+    s.classList.add('aa');
+    const draw = () => { const o = rdS(); $$('[data-aa]', s).forEach(b => { const on = String(o[b.dataset.aa]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); $('#aaS', s).textContent = (flow ? o.size : Math.round(R.zoom * 100)) + '%'; $('#aaB', s).value = o.br; $('#aaBv', s).textContent = o.br + '%'; };
+    const set = o => { S.settings.rd = Object.assign(rdS(), o); saveSettings(); rdLook(); if (flow && !('pg' in o) && !('br' in o)) reflow(); draw(); };
+    $$('[data-aa]', s).forEach(b => b.onclick = () => set({ [b.dataset.aa]: b.dataset.aa === 'lh' ? +b.dataset.v : b.dataset.v }));
+    const size = d => { if (flow) set({ size: clamp(rdS().size + d * 10, 70, 220) }); else { readerZoom(d * .25); draw(); } };
+    $('#aaM', s).onclick = () => size(-1); $('#aaP', s).onclick = () => size(1); $('#aaB', s).oninput = e => set({ br: +e.target.value }); $('#aaDone', s).onclick = closeSheet; draw();
+  });
+}
+/* ----- bookmarks: as many as you like, kept with the book ----- */
+const markHere = () => R.book && R.at ? (R.book.marks || []).find(m => sameLoc(m, R.at) && (isPaged() || pageOf(m.off) + (m.plus || 0) === R.sp)) : null;
+function markDraw() { const on = !!markHere(), b = $('#rdMark'); $('#rdRib').hidden = !on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Remove the bookmark from this page' : 'Bookmark this page'); }
+function markToggle() {
+  const b = R.book, m = markHere(); if (!b || !R.at) return;
+  if (m) { b.marks = b.marks.filter(x => x !== m); toast('Bookmark removed'); }
+  else {
+    const text = isFlow() ? rootText(rdDoc()).slice(R.at.off, R.at.off + 160) : R.text || '';
+    b.marks = (b.marks || []).concat(Object.assign({ id: uid(), t: Date.now(), pct: Math.floor(pctNow()), label: isPaged() ? `Page ${R.page}` : R.kind === 'epub' ? (tocHere().cur || {}).label || '' : '', text: text.replace(/\s+/g, ' ').trim().slice(0, 90) }, R.at)); toast('Page bookmarked');
+  }
+  saveBook(b); markDraw();
+}
+/* ----- contents, bookmarks and notes in one sheet ----- */
+const tocTabs = on => `<div class="seg rd-tabs" role="tablist">${[['toc', 'Contents'], ['marks', 'Bookmarks'], ['notes', 'Notes']].map(([k, l]) => `<button role="tab" aria-selected="${k === on}" class="${k === on ? 'on' : ''}" data-tt="${k}">${l}</button>`).join('')}</div>`;
+const bindTabs = s => $$('[data-tt]', s).forEach(b => b.onclick = () => ({ toc: openToc, marks: marksSheet, notes: notesSheet })[b.dataset.tt]());
+function marksSheet() {
+  const b = R.book, key = m => m.page != null && isPaged() ? m.page : (m.page != null ? m.page : m.ch) * 1e8 + (m.off || 0), all = (b.marks || []).slice().sort((x, y) => key(x) - key(y));
+  openSheet(`<h3>${esc(b.title)}</h3>${tocTabs('marks')}
+    <div class="nt-list">${all.map(m => `<div class="mk-row"><button class="nt-item" data-mk="${esc(m.id)}"><span class="grow"><b>${esc(m.label || m.pct + '%')}</b>${m.label ? ` <span class="mute small">${m.pct}%</span>` : ''}${m.text ? `<span class="mk-t mute small">${esc(m.text)}</span>` : ''}</span></button><button class="icon-btn" data-mx="${esc(m.id)}" aria-label="Remove bookmark">${icon('close')}</button></div>`).join('') || '<p class="mute small" style="text-align:center;padding:16px 0">No bookmarks yet. The ribbon at the top adds the page you are on.</p>'}</div>
+    <div class="acts"><button class="btn primary" id="mkAdd">${markHere() ? 'Remove from this page' : 'Bookmark this page'}</button></div>`, s => {
+    bindTabs(s); $('#mkAdd', s).onclick = () => { markToggle(); marksSheet(); };
+    $$('[data-mk]', s).forEach(x => x.onclick = () => { const m = all.find(y => y.id === x.dataset.mk); closeSheet(); goLoc(m); });
+    $$('[data-mx]', s).forEach(x => x.onclick = () => { b.marks = b.marks.filter(y => y.id !== x.dataset.mx); saveBook(b); markDraw(); marksSheet(); });
+  });
 }
 function openToc() {
-  const paged = isPaged();
-  const items = R.toc || [];
-  openSheet(`<h3>${esc(R.book.title)}</h3>
+  const paged = isPaged(), items = (R.toc || []).length ? R.toc : R.kind === 'epub' ? R.spine.map((s, i) => ({ label: 'Part ' + (i + 1), href: s })) : [], cur = R.kind === 'epub' && tocHere().cur;
+  openSheet(`<h3>${esc(R.book.title)}</h3>${tocTabs('toc')}
     ${paged ? `<form class="row" id="gotoForm" style="margin:10px 0"><input class="input" type="number" inputmode="numeric" id="gotoNum" min="1" max="${R.total}" value="${R.page}" aria-label="Page number"><button class="btn primary">Go to page</button></form>` : ''}
-    ${R.kind === 'epub' && !items.length ? '' : ''}
-    <div class="toc">${(items.length ? items : (R.kind === 'epub' ? R.spine.map((s, i) => ({ label: 'Chapter ' + (i + 1), href: s })) : [])).map((t, i) => `<button data-t="${i}">${esc(t.label)}${t.page ? ` <span class="mute small">p. ${t.page}</span>` : ''}</button>`).join('') || '<p class="mute small">This book has no table of contents.</p>'}</div>
-    <div class="acts"><button class="btn ghost" id="tocMark">${icon('edit')} Bookmark and details</button></div>`, s => {
-    const list = items.length ? items : (R.kind === 'epub' ? R.spine.map((x, i) => ({ href: x })) : []);
+    <div class="toc">${items.map((t, i) => `<button data-t="${i}"${cur && cur.label === t.label ? ' class="on"' : ''}>${esc(t.label)}${t.page ? ` <span class="mute small">p. ${t.page}</span>` : ''}</button>`).join('') || '<p class="mute small">This book has no table of contents.</p>'}</div>
+    <div class="acts"><button class="btn ghost" id="tocMark">${icon('edit')} Book details</button></div>`, s => {
+    bindTabs(s);
     const fm = $('#gotoForm', s); if (fm) fm.onsubmit = e => { e.preventDefault(); goPage(+$('#gotoNum', s).value); closeSheet(); };
-    $$('[data-t]', s).forEach(b => b.onclick = () => {
-      const t = list[+b.dataset.t]; closeSheet();
-      if (t.page) goPage(t.page);
-      else if (t.href) { const [p, frag] = t.href.split('#'); const idx = R.spine.indexOf(p); if (idx >= 0) goChapter(idx, 0).then(() => { if (frag) setTimeout(() => { const el = $(`[data-anchor="${CSS.escape(frag)}"]`, $('#rdContent')); if (el) el.scrollIntoView(); }, 60); }); }
-    });
+    $$('[data-t]', s).forEach(b => b.onclick = () => { const t = items[+b.dataset.t]; closeSheet(); if (t.page) goPage(t.page); else if (t.href) { const [p, frag] = t.href.split('#'), idx = R.spine.indexOf(p); if (idx >= 0) goUnit(idx, { frag }); } });
+    const on = $('.toc .on', s); if (on) s.scrollTop = Math.max(0, on.offsetTop - 200);
     $('#tocMark', s).onclick = () => { closeSheet(); openBookSheet(R.book.id); };
+  });
+}
+/* ----- read aloud, with the phone's own voice ----- */
+const TTS = { on: false, play: false, i: 0, q: [], k: 0, auto: false };
+const ttsCan = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+const PCW = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight' };
+function sayChess(t) { // "17.Nxe5+" is read as "17, knight takes e5, check"
+  return t.replace(/\b([KQRBN]|P|Kt)\s?-\s?([KQRB]{1,2}(?:Kt|[RBN])?)\s?([1-8])\b/g, (m, a, b, c) => `${a === 'P' ? 'pawn' : a === 'Kt' ? 'knight' : PCW[a]} to ${[...b.replace('Kt', 'N')].map(x => PCW[x]).join(' ')} ${c}`).replace(/[♔♚]/g, 'K').replace(/[♕♛]/g, 'Q').replace(/[♖♜]/g, 'R').replace(/[♗♝]/g, 'B').replace(/[♘♞]/g, 'N').replace(/[♙♟]/g, '')
+    .replace(/\b(?:O-O-O|0-0-0)\b/g, 'castles queenside').replace(/\b(?:O-O|0-0)\b/g, 'castles')
+    .replace(/\b(\d{1,3})\s*(?:\.\.\.|…|\.)\s*(?=[KQRBNa-hc])/g, '$1, ')
+    .replace(/\b([KQRBN])([a-h]?[1-8]?)([x×:]?)([a-h][1-8])/g, (m, p, f, x, s) => `${PCW[p]} ${f ? f + ' ' : ''}${x ? 'takes ' : ''}${s}`)
+    .replace(/\b([a-h])[x×]([a-h][1-8])/g, '$1 takes $2').replace(/([a-h][18])=?\s?([QRBN])\b/g, (m, s, p) => `${s} promotes to ${PCW[p]}`)
+    .replace(/([a-h][1-8]|queen|castles|queenside)\s?\+\+?/g, '$1, check').replace(/([a-h][1-8]|queen|castles|queenside)\s?#/g, '$1, mate').replace(/([a-h][1-8]|check|mate)[!?]+/g, '$1');
+}
+function ttsQueue() { // the sentences of this part of the book, with where they start
+  const out = [], cut = (s, base) => { for (const m of s.matchAll(/[^.!?…]+(?:[.!?…]+(?!\s|$)[^.!?…]*)*[.!?…]*["”’)]*\s*/g)) { let t = m[0], at = m.index; while (t.length > 260) { const k = Math.max(t.lastIndexOf(',', 240), t.lastIndexOf(';', 240), t.lastIndexOf(' ', 240), 60); out.push({ s: base + at, t: t.slice(0, k + 1) }); at += k + 1; t = t.slice(k + 1); } if (!/[\p{L}\d]/u.test(t)) continue; const l = out[out.length - 1]; if (l && l.s + l.t.length === base + at && l.b === base && /(^|\s)\d{1,3}\.+\s*$/.test(l.t) && l.t.length + t.length < 260) l.t += t; else out.push({ s: base + at, t, b: base }); } };
+  if (isPaged()) { (R.text || '').split(/\n{2,}/).forEach(p => cut(p.replace(/-\n/g, '').replace(/\s+/g, ' '), 0)); return out; }
+  let blk = null, s = '', at = 0; const end = () => { if (s.trim()) cut(s, at); s = ''; };
+  for (const n of flowText()) { const b = n.t.parentElement.closest('p,div,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,dt,dd,pre'); if (b !== blk) { end(); blk = b; at = n.s; } s += n.t.data; } end();
+  return out;
+}
+function ttsVoice(u) { const lang = (R.epub && R.epub.lang) || document.documentElement.lang || 'en', v = speechSynthesis.getVoices().filter(x => x.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase())); u.lang = lang; const pick = v.find(x => x.default) || v.find(x => x.localService) || v[0]; if (pick) u.voice = pick; }
+function ttsFrom(off) { TTS.q = ttsQueue(); const o = off != null ? off : isFlow() ? R.at.off : 0; TTS.i = Math.max(0, TTS.q.findIndex(x => x.s + x.t.trimEnd().length > o)); if (isFlow() && TTS.q.length && !TTS.q.some(x => x.s + x.t.trimEnd().length > o)) TTS.i = TTS.q.length; if (TTS.play) ttsSay(); else ttsDraw(); }
+async function ttsSay() {
+  const k = ++TTS.k; speechSynthesis.cancel(); if (!TTS.on) return;
+  if (TTS.i >= TTS.q.length) { // on to the next part
+    let n = 0; TTS.auto = true;
+    do { const was = isPaged() ? R.page : unitNow(); if (isPaged()) { if (R.page < R.total) await goPage(R.page + 1, 'turn'); } else if (unitNow() < units() - 1) await goUnit(unitNow() + 1, {}, 'turn'); if (was === (isPaged() ? R.page : unitNow())) n = 99; if (k !== TTS.k || !TTS.on) { TTS.auto = false; return; } TTS.q = ttsQueue(); TTS.i = 0; } while (!TTS.q.length && ++n < 12);
+    TTS.auto = false; if (!TTS.q.length || n >= 99) { ttsStop(); toast(n >= 99 ? 'That was the end of the book' : 'There is no text to read here'); return; }
+  }
+  const x = TTS.q[TTS.i];
+  if (isFlow()) { const p = pageOf(x.s + (x.t.length - x.t.trimStart().length)); if (p !== R.sp) { TTS.auto = true; show(p); settle('turn'); slide(1); TTS.auto = false; } ttsGlow(x); }
+  const u = new SpeechSynthesisUtterance(sayChess(x.t)); u.rate = S.settings.rdRate || 1; ttsVoice(u);
+  u.onend = () => { if (k === TTS.k && TTS.play) { TTS.i++; ttsSay(); } };
+  u.onerror = e => { if (k !== TTS.k || /interrupted|canceled/.test(e.error)) return; TTS.play = false; ttsDraw(); toast('Your device has no voice for this. Check its text-to-speech settings.'); };
+  TTS.play = true; ttsDraw(); speechSynthesis.speak(u);
+}
+function ttsGlow(x) { // mark the sentence being read, without touching the page
+  if (!window.CSS || !CSS.highlights || typeof Highlight !== 'function') return;
+  CSS.highlights.delete('tts'); if (!x) return;
+  const a = flowText(), e = x.s + x.t.trimEnd().length, i = nodeAt(x.s), j = nodeAt(e - 1), g = document.createRange(); if (!a.length) return;
+  g.setStart(a[i].t, x.s - a[i].s); g.setEnd(a[j].t, Math.min(a[j].t.data.length, e - a[j].s)); CSS.highlights.set('tts', new Highlight(g));
+}
+function ttsDraw() {
+  const el = $('#rdTts'); el.hidden = !TTS.on; $('#reader').classList.toggle('tts', TTS.on); if (!TTS.on) return;
+  $('#ttsP').innerHTML = TTS.play ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>' : icon('play'); $('#ttsP').setAttribute('aria-label', TTS.play ? 'Pause' : 'Read on'); $('#ttsR').textContent = (S.settings.rdRate || 1) + '×';
+}
+function ttsStart(off) {
+  if (!ttsCan()) { toast('This browser cannot read aloud'); return; }
+  TTS.on = TTS.play = true; if (isPaged() && !(R.text || '').trim()) { TTS.on = TTS.play = false; toast('This page is a picture, so there is no text to read'); return; }
+  rdClean(true); ttsFrom(off);
+}
+function ttsStop() { TTS.on = TTS.play = false; TTS.k++; if (ttsCan()) speechSynthesis.cancel(); ttsGlow(); ttsDraw(); }
+function ttsPause() { if (TTS.play) { TTS.play = false; TTS.k++; speechSynthesis.cancel(); ttsDraw(); } else { TTS.play = true; ttsSay(); } }
+const ttsSkip = d => { TTS.i = clamp(TTS.i + d, 0, TTS.q.length); if (TTS.play) ttsSay(); else if (isFlow() && TTS.q[TTS.i]) { const p = pageOf(TTS.q[TTS.i].s); TTS.auto = true; if (p !== R.sp) { show(p); settle('turn'); } TTS.auto = false; ttsGlow(TTS.q[TTS.i]); } };
+function ttsRate() { const a = [.8, 1, 1.25, 1.5, 1.75], i = a.indexOf(S.settings.rdRate || 1); S.settings.rdRate = a[(i + 1) % a.length]; saveSettings(); ttsDraw(); if (TTS.play) ttsSay(); }
+
+/* ---------------- dictionary: works offline, chess words first ---------------- */
+const CHESS_WORDS = {
+  'absolute pin': 'A pin against the king. The pinned piece may not move off the line at all.', 'back rank': 'The row your pieces start on. A king shut in there by its own pawns can be mated by a rook or queen.', 'backward pawn': 'A pawn that has fallen behind its neighbours, so no pawn can protect it, and cannot safely move up.', 'bad bishop': 'A bishop blocked by its own pawns, because they stand on the colour it moves on.', battery: 'Two pieces lined up on the same line, such as queen and bishop, so that one backs up the other.', blockade: 'Stopping a pawn by putting a piece on the square in front of it. A knight does this best.', blunder: 'A serious mistake that loses material or the game.', book: 'Known opening moves. "In book" means still following known theory.', castle: 'To move the king two squares towards a rook, which hops over to its other side. Also an old word for the rook.', castling: 'Moving the king two squares towards a rook, which hops over to its other side. Neither may have moved, and the king may not pass through check.', centre: 'The squares e4, d4, e5 and d5. Pieces there reach the most of the board.', check: 'An attack on the king. It has to be answered at once.', checkmate: 'The king is in check and there is no way out. The game is over.', combination: 'A forced series of moves, often with a sacrifice, that wins something or gives mate.', compensation: 'What you get in return for material you gave up: activity, time or an attack.', connected: 'Said of pawns side by side that can protect each other, or of two rooks with nothing between them.', counterplay: 'Making threats of your own instead of only defending.', decoy: 'Luring a piece onto a bad square, usually with a sacrifice.', deflection: 'Driving away a piece that is guarding something important.', develop: 'To bring a piece from its starting square into play.', development: 'Bringing the pieces from their starting squares into play.', 'discovered attack': 'Moving one piece out of the way so that the one behind it attacks.', 'discovered check': 'Moving one piece out of the way so that the one behind it gives check.', 'double check': 'Check from two pieces at once. Only a king move can answer it.', 'doubled pawns': 'Two pawns of one colour on the same file. They cannot protect each other.', draw: 'A game nobody wins.', 'en passant': 'Capturing a pawn that has just moved two squares, as if it had moved only one. It must be done at once.', 'en prise': 'Said of a piece that can be taken for nothing.', endgame: 'The last part of the game, with few pieces left. The king becomes a fighting piece.', ending: 'The last part of the game, with few pieces left.', exchange: 'A trade of pieces. "The exchange" is a rook against a bishop or knight, and "winning the exchange" means getting the rook.', fianchetto: 'Developing a bishop to b2, g2, b7 or g7, on the long diagonal.', file: 'A column of the board, named a to h.', flank: 'The side of the board: the a, b and c files or the f, g and h files.', fork: 'One piece attacking two or more things at once.', gambit: 'An opening in which a pawn or more is offered for quick development or an attack.', 'good bishop': 'A bishop that is not blocked by its own pawns.', 'half-open file': 'A file with pawns of only one side on it.', hanging: 'Said of a piece that is not protected and can be taken.', 'hanging pawns': 'Two pawns side by side with no friendly pawns on the files next to them.', initiative: 'Being the one who makes the threats while the other side has to answer.', interpose: 'To put a piece between an attacker and its target.', 'isolated pawn': 'A pawn with no friendly pawns on the files next to it, so only pieces can protect it.', 'j\'adoube': 'French for "I adjust". Said before straightening a piece without meaning to move it.', kingside: 'The half of the board where the kings start: files e to h.', luft: 'German for "air". An escape square for the king, made by moving a pawn in front of it.', 'major piece': 'A queen or rook.', mate: 'Short for checkmate: the king is attacked and cannot escape.', material: 'The pieces and pawns, counted by value.', middlegame: 'The part after the opening, before most pieces have been traded.', 'minor piece': 'A bishop or knight.', 'minority attack': 'Moving up fewer pawns against more, to leave the other side with a weak pawn.', mobility: 'How freely the pieces can move.', 'open file': 'A file with no pawns on it. Rooks belong there.', opening: 'The first moves of the game, when both sides bring out their pieces.', opposition: 'The two kings facing each other with one square between them. The side not to move "has" it, because the other must give way.', outpost: 'A square in or near the enemy camp, protected by your pawn, from which no enemy pawn can chase your piece.', overloaded: 'Said of a piece that has to guard more than it can.', 'passed pawn': 'A pawn with no enemy pawns in front of it on its own file or the ones next to it.', pawn: 'The smallest piece. It moves one square forward, or two from its starting square, and takes one square diagonally forward. On the last row it becomes another piece.', knight: 'The horse. It moves in an L: two squares one way and one to the side, and it can jump over pieces. Worth about three pawns.', bishop: 'It moves any distance on diagonals and always stays on one colour. Worth about three pawns.', rook: 'The tower. It moves any distance along ranks and files. Worth about five pawns.', queen: 'The strongest piece. It moves any distance in any straight line. Worth about nine pawns.', king: 'The piece the whole game is about. It moves one square in any direction and may never be left in check.', patzer: 'A weak player.', 'perpetual check': 'Checks that never end, which make a draw.', pin: 'A piece that cannot move, or should not, because something more valuable stands behind it.', ply: 'One move by one side: half of a full move.', 'poisoned pawn': 'A pawn that can be taken, but at a price.', positional: 'About lasting advantages such as good squares and pawn structure, not direct threats.', promotion: 'Changing a pawn that reaches the last row into a queen, rook, bishop or knight.', prophylaxis: 'Stopping the other side\'s plan before it starts.', queenside: 'The half of the board where the queens start: files a to d.', rank: 'A row of the board, numbered 1 to 8.', recapture: 'To take back.', resign: 'To give up the game.', sacrifice: 'Giving up material on purpose for something better.', 'seventh rank': 'The row where the other side\'s pawns start. A rook there attacks them and ties down the king.', simplify: 'To trade pieces, usually when ahead.', skewer: 'An attack on a valuable piece that must move and so gives up the piece behind it.', smothered: 'A smothered mate is given by a knight to a king shut in by its own pieces.', 'smothered mate': 'Mate by a knight to a king shut in by its own pieces.', stalemate: 'The side to move has no legal move and is not in check. It is a draw.', 'static': 'Said of features that last, such as pawn structure.', tactics: 'Short, forced sequences: forks, pins, sacrifices and the like.', tempo: 'One move, seen as a unit of time. To gain a tempo is to make a useful move while the other side has to answer a threat.', tempi: 'More than one tempo: moves seen as units of time.', transposition: 'Reaching a known position by another order of moves.', transpose: 'To reach a known position by another order of moves.', trap: 'A setup in which a natural move loses.', triangulation: 'The king taking three moves where two would do, to leave the other side to move.', underpromotion: 'Turning a pawn into a rook, bishop or knight instead of a queen.', undermine: 'To attack the pawn or piece that holds up another.', variation: 'A line of moves, or a branch of an opening.', waiting: 'A waiting move changes nothing and leaves it to the other side to move.', wing: 'The side of the board: kingside or queenside.', 'x-ray': 'A piece working through another one on the same line.', zugzwang: 'German for "compulsion to move". Every move makes your position worse, and you may not pass.', zwischenzug: 'German for "in-between move". Instead of the expected reply, such as taking back, you first make a stronger threat.', 'time trouble': 'Having very little time left on the clock.', zeitnot: 'German for "time trouble": very little time left on the clock.', 'desperado': 'A piece that is lost anyway and takes what it can first.', 'clearance': 'Moving a piece away to free a square or line for another.', 'interference': 'Putting a piece where it cuts the line between two enemy pieces.', 'windmill': 'A run of discovered checks that wins piece after piece.', 'fortress': 'A setup the stronger side cannot break into.', 'majority': 'More pawns than the other side on one half of the board.', 'pawn chain': 'Pawns on a diagonal, each protecting the next.', 'pawn structure': 'The way the pawns stand, which decides much of the plan.', 'break': 'A pawn move that opens the position by offering a trade of pawns.', 'liquidate': 'To trade many pieces at once to reach a clear position.', 'annotation': 'Notes and marks on the moves of a game.'
+};
+const IRREG = Object.fromEntries('was:be were:be been:be am:be are:be is:be went:go gone:go took:take taken:take gave:give given:give came:come saw:see seen:see made:make had:have has:have did:do done:do lost:lose won:win left:leave held:hold kept:keep brought:bring thought:think found:find got:get gotten:get knew:know known:know grew:grow grown:grow drew:draw drawn:draw threw:throw thrown:throw led:lead met:meet stood:stand understood:understand wrote:write written:write spoke:speak spoken:speak chose:choose chosen:choose broke:break broken:break drove:drive driven:drive rose:rise risen:rise fell:fall fallen:fall felt:feel fought:fight sought:seek caught:catch taught:teach bought:buy built:build sent:send spent:spend lent:lend bent:bend began:begin begun:begin ran:run sprang:spring sprung:spring sank:sink sunk:sink swept:sweep crept:creep slept:sleep dealt:deal meant:mean bore:bear borne:bear tore:tear torn:tear wore:wear worn:wear swore:swear laid:lay lay:lie lain:lie paid:pay said:say told:tell sold:sell shook:shake shaken:shake struck:strike stuck:stick hung:hang flung:fling clung:cling shot:shoot forgot:forget forgotten:forget forsook:forsake hid:hide hidden:hide bit:bite bitten:bite became:become overcame:overcome withdrew:withdraw withdrawn:withdraw undertook:undertake undertaken:undertake better:good best:good worse:bad worst:bad men:man women:woman children:child feet:foot teeth:tooth mice:mouse geese:goose lives:life knives:knife halves:half selves:self wolves:wolf leaves:leaf indices:index matrices:matrix analyses:analysis hypotheses:hypothesis phenomena:phenomenon criteria:criterion theses:thesis crises:crisis'.split(' ').map(x => x.split(':')));
+const DICT = { t: null, p: null };
+const loadDict = () => DICT.p || (DICT.p = fetch('dict/words.txt').then(r => { if (!r.ok) throw 0; return r.text(); }).then(t => { DICT.t = t; }).catch(e => { DICT.p = null; throw e; }));
+function dictLine(w) { const i = DICT.t.indexOf(`\n${w}\t`); return i < 0 ? null : DICT.t.slice(i + 2 + w.length, DICT.t.indexOf('\n', i + 1)); }
+function wordForms(w) { // the word itself first, then what it may come from
+  const a = [w], add = (...x) => a.push(...x); if (IRREG[w]) add(IRREG[w]);
+  if (/'s$/.test(w)) add(w.slice(0, -2));
+  if (/ies$/.test(w)) add(w.slice(0, -3) + 'y'); if (/es$/.test(w)) add(w.slice(0, -1), w.slice(0, -2)); else if (/[^s]s$/.test(w)) add(w.slice(0, -1));
+  for (const [re, n] of [[/ied$/, 'y'], [/ier$/, 'y'], [/iest$/, 'y'], [/ily$/, 'y']]) if (re.test(w)) add(w.replace(re, n));
+  for (const e of ['ed', 'ing', 'er', 'est', 'ly']) if (w.endsWith(e) && w.length > e.length + 2) { const r = w.slice(0, -e.length); add(r, r + 'e'); if (/(.)\1$/.test(r)) add(r.slice(0, -1)); }
+  return [...new Set(a)];
+}
+const POS = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' };
+async function lookUp(q) {
+  const w = String(q).toLowerCase().replace(/[’‘]/g, "'").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').replace(/\s+/g, ' ').replace(/[-‐]\s/g, ''), out = { w, chess: null, defs: null, from: w }; if (!w) return out;
+  const forms = wordForms(w); const cw = w.includes(' ') ? [w, ...wordForms(w)] : forms;
+  const c = cw.find(f => Object.hasOwn(CHESS_WORDS, f)); if (c) out.chess = [c, CHESS_WORDS[c]];
+  if (!w.includes(' ')) {
+    try { await loadDict(); } catch (e) { out.off = true; return out; }
+    // the word itself, and the word it comes from: "moved" is both a feeling and the past of "move"
+    const hit = forms.map(f => [f, dictLine(f)]).filter(x => x[1]), own = hit[0] && hit[0][0] === w, take = hit.slice(0, own ? 2 : 1); if (own) take.reverse();
+    if (take.length) { out.from = take[0][0]; out.defs = take.flatMap(([f, l]) => l.split('\t').map(x => [POS[x[0]], x.slice(1).split('|'), f])); }
+  }
+  return out;
+}
+async function dictSheet(q) {
+  const draw = async (s, w) => {
+    const box = $('#dcOut', s), r = await lookUp(w); if (!s.isConnected) return;
+    box.innerHTML = `<h3 class="dc-w">${esc(r.w || w)}</h3>
+      ${r.chess ? `<div class="dc-c"><small>${icon('knight')} In chess${r.chess[0] !== r.w ? ` · ${esc(r.chess[0])}` : ''}</small><p>${esc(r.chess[1])}</p></div>` : ''}
+      ${r.defs ? r.defs.map(([p, d, f]) => `<p class="dc-p mute small">${f !== r.w ? `<b>${esc(f)}</b>, ` : ''}${p}</p><ol>${d.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`).join('') : r.chess ? '' : `<p class="mute">${r.off ? 'The dictionary has not been saved to this device yet. Go online once and try again.' : 'This word is not in the dictionary.'}</p>`}`;
+  };
+  openSheet(`<div id="dcOut"><p class="mute">Looking it up…</p></div><form class="row" id="dcF" style="margin-top:14px"><input class="input" id="dcQ" type="search" placeholder="Look up another word" aria-label="Look up a word" autocapitalize="off" autocomplete="off"><button class="btn primary">Look up</button></form>${''}<p class="mute small" style="margin:12px 0 0">Definitions: WordNet 3.1, Princeton University</p>`, s => {
+    $('#dcF', s).onsubmit = e => { e.preventDefault(); const v = $('#dcQ', s).value.trim(); if (v) { draw(s, v); $('#dcQ', s).value = ''; $('#dcQ', s).blur(); s.scrollTop = 0; } };
+    draw(s, q);
   });
 }
 
@@ -1624,14 +1954,14 @@ const HL_COLORS = [['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], [
 const HL = { sel: null, t: 0 };
 const curLoc = () => R.kind === 'epub' || R.kind === 'html' ? { ch: R.ch } : { page: R.page };
 const sameLoc = (a, b) => a && b && (a.page != null ? a.page === b.page : a.ch === b.ch);
-const locLabel = l => l.page != null ? `Page ${l.page}` : (R.kind === 'html' || (R.book && R.book.total === 1) ? 'Book' : `Chapter ${l.ch + 1}`);
+const locLabel = l => l.page != null ? `Page ${l.page}` : (R.kind === 'html' || (R.book && R.book.total === 1) ? 'Book' : (R.tix || []).filter(t => t.i <= l.ch).map(t => t.label).pop() || `Part ${l.ch + 1}`);
 // the element holding the readable text for the current page, or null (images only)
 function hlRoot() {
   const box = $('#rdContent');
   return box.querySelector('.textLayer') || box.querySelector('.doc');
 }
 function textNodesOf(root) {
-  const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.chap-nav,.pg-notes') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.rd-end,.pg-notes') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
   let n; while ((n = w.nextNode())) out.push(n);
   return out;
 }
@@ -1690,16 +2020,16 @@ function hlApply() {
   if (pn.length) {
     const d = document.createElement('div'); d.className = 'pg-notes';
     d.innerHTML = pn.map(n => `<button class="pg-note hlc-${esc(n.color || 'yellow')}" data-pn="${esc(n.id)}">${icon('edit')}<span>${esc(n.note || n.quote || 'Note')}</span></button>`).join('');
-    box.insertBefore(d, box.firstChild);
+    const at = rdDoc() || box; at.insertBefore(d, at.firstChild);
   }
 }
 function updateNotesBtn() {
-  const btn = $('#rdNotes'); if (!btn) return;
+  const btn = $('#rdToc'); if (!btn) return;
   const all = (R.book && R.book.notes) || [];
   const here = all.filter(n => sameLoc(n.loc, curLoc())).length;
   btn.querySelector('.badge')?.remove();
   if (all.length) { const b = document.createElement('span'); b.className = 'badge' + (here ? '' : ' dim'); b.textContent = all.length; btn.appendChild(b); }
-  btn.setAttribute('aria-label', all.length ? `Notes and highlights, ${all.length}` : 'Notes and highlights');
+  btn.setAttribute('aria-label', all.length ? `Contents, bookmarks and notes, ${all.length} notes` : 'Contents, bookmarks and notes');
 }
 // selection toolbar
 function readSelection() {
@@ -1715,7 +2045,7 @@ function readSelection() {
   const quote = text.slice(s, e).slice(0, 2000);
   let occ = 0, i = text.indexOf(quote);
   while (i >= 0 && i < s) { occ++; i = text.indexOf(quote, i + 1); }
-  return { quote, occ, rect: r.getBoundingClientRect() };
+  return { quote, occ, s, rect: r.getBoundingClientRect() };
 }
 function onSelChange() {
   clearTimeout(HL.t);
@@ -1730,20 +2060,22 @@ function showHlBar(rect) {
   let bar = $('#hlBar');
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'hlBar'; bar.className = 'hl-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Highlight');
-    bar.innerHTML = HL_COLORS.map(([k, l]) => `<button class="hl-dot hlc-${k}" data-hc="${k}" aria-label="Highlight ${l.toLowerCase()}"></button>`).join('') + `<button class="hl-act" data-hc="note">${icon('edit')}<span>Note</span></button><button class="hl-act" data-hc="copy" aria-label="Copy">${icon('copy')}</button>`;
+    bar.innerHTML = HL_COLORS.map(([k, l]) => `<button class="hl-dot hlc-${k}" data-hc="${k}" aria-label="Highlight ${l.toLowerCase()}"></button>`).join('') + `<button class="hl-act" data-hc="note">${icon('edit')}<span>Note</span></button><button class="hl-act" data-hc="copy" aria-label="Copy">${icon('copy')}</button><button class="hl-act" data-hc="say" aria-label="Read aloud from here">${icon('speak')}</button><button class="hl-act" data-hc="look">${icon('book')}<span>Look up</span></button>`;
     bar.addEventListener('pointerdown', e => e.preventDefault());
     bar.addEventListener('mousedown', e => e.preventDefault());
     bar.onclick = e => {
       const b = e.target.closest('[data-hc]'); if (!b || !HL.sel) return;
       const k = b.dataset.hc, s = HL.sel;
       if (k === 'copy') { copyText(s.quote, 'Copied'); hideHlBar(); getSelection().removeAllRanges(); return; }
+      if (k === 'look') { hideHlBar(); getSelection().removeAllRanges(); dictSheet(s.quote); return; }
+      if (k === 'say') { hideHlBar(); getSelection().removeAllRanges(); ttsStart(s.s); return; }
       const n = addNote({ quote: s.quote, occ: s.occ, color: k === 'note' ? 'yellow' : k });
       getSelection().removeAllRanges(); hideHlBar();
       if (k === 'note') noteSheet(n.id, true); else toast('Highlighted');
     };
     document.body.appendChild(bar);
   }
-  bar.hidden = false;
+  bar.hidden = false; const wds = HL.sel ? HL.sel.quote.split(/\s+/).length : 9; $('[data-hc=look]', bar).hidden = wds > 3; $('[data-hc=say]', bar).hidden = !ttsCan();
   const bw = bar.offsetWidth || 260, bh = bar.offsetHeight || 44;
   let top = rect.bottom + 12;
   if (top + bh > innerHeight - 70) top = Math.max(60, rect.top - bh - 12);
@@ -1762,7 +2094,7 @@ function hlRefresh() {
   // re-render marks without reloading the page
   const box = $('#rdContent');
   $$('mark[data-hl]', box).forEach(m => { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); m.remove(); p.normalize(); });
-  hlApply();
+  hlApply(); reflow();
 }
 function noteSheet(id, fresh) {
   const b = R.book, n = b && (b.notes || []).find(x => x.id === id); if (!n) return;
@@ -1788,18 +2120,19 @@ function noteSheet(id, fresh) {
 function notesSheet() {
   const b = R.book; if (!b) return;
   const all = (b.notes || []).slice().sort((x, y) => (x.loc.page ?? x.loc.ch) - (y.loc.page ?? y.loc.ch) || x.at - y.at);
-  openSheet(`<h3>Notes and highlights</h3>
+  openSheet(`<h3>${esc(b.title)}</h3>${tocTabs('notes')}
     <p class="mute small">Select text on a page to highlight it, or add a note to the page you're on.</p>
     <div class="acts"><button class="btn primary" id="ntAdd">${icon('plus')} Add note to ${esc(locLabel(curLoc()).toLowerCase())}</button>${all.length ? `<button class="btn ghost" id="ntCopy">${icon('copy')} Copy all</button>` : ''}</div>
     <div class="nt-list">${all.map(n => `<button class="nt-item" data-nj="${esc(n.id)}"><span class="nt-dot hlc-${esc(n.color || 'yellow')}"></span><span class="grow"><span class="mute small">${esc(locLabel(n.loc))}${sameLoc(n.loc, curLoc()) ? ' · this page' : ''}</span>${n.quote ? `<q>${esc(n.quote.length > 160 ? n.quote.slice(0, 160) + '…' : n.quote)}</q>` : ''}${n.note ? `<span class="nt-n">${esc(n.note)}</span>` : ''}</span></button>`).join('') || '<p class="mute small" style="text-align:center;padding:16px 0">No notes in this book yet.</p>'}</div>`, s => {
+    bindTabs(s);
     $('#ntAdd', s).onclick = () => { const n = addNote({}); closeSheet(); noteSheet(n.id, true); };
     if ($('#ntCopy', s)) $('#ntCopy', s).onclick = () => copyText(`${b.title}\n\n` + all.map(n => `${locLabel(n.loc)}${n.quote ? `\n"${n.quote}"` : ''}${n.note ? '\n' + n.note : ''}`).join('\n\n'), `Copied ${all.length} notes`);
     $$('[data-nj]', s).forEach(x => x.onclick = async () => {
       const n = all.find(y => y.id === x.dataset.nj); closeSheet();
-      if (!sameLoc(n.loc, curLoc())) { if (n.loc.page != null) await goPage(n.loc.page); else await goChapter(n.loc.ch, 0); }
+      if (!sameLoc(n.loc, curLoc())) { await goLoc(n.loc); }
       setTimeout(() => {
         const m = $(`[data-hl="${CSS.escape(n.id)}"],[data-pn="${CSS.escape(n.id)}"]`, $('#rdContent'));
-        if (m) { m.scrollIntoView({ block: 'center' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1400); }
+        if (m) { showEl(m); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1400); }
         else if (n.quote) noteSheet(n.id);
       }, 120);
     });
@@ -1846,7 +2179,7 @@ function onFoundClick(e) {
   const b = e.target.closest('[data-g]'); if (!b) return;
   const g = R.found[+b.dataset.g]; if (!g) return;
   setBoardOpen(true);
-  const src = { bookId: R.book.id, pos: Object.assign({}, R.book.pos) };
+  const src = { bookId: R.book.id, pos: Object.assign({}, R.at || R.book.pos) };
   if (g.type === 'game') { loadIntoPanel({ startFen: K.START, moves: g.moves, meta: { src } }); toast('Game loaded on the board'); }
   else if (g.type === 'fen') { loadIntoPanel({ startFen: g.fen, moves: [], meta: { src } }); toast('Position set up on the board'); }
   else {
@@ -1873,9 +2206,8 @@ const FB_MIN = 150;
 function fbState() { return Object.assign({ w: 0, x: null, y: null, ctrl: true }, S.settings.rdFloat || {}); }
 // the free part of the reader: below its top bar, above the found-games chips and the page bar
 function fbArea() {
-  const top = $('#reader .rd-top').getBoundingClientRect().bottom + 4;
-  const edge = el => el && el.offsetHeight ? el.getBoundingClientRect().top : Infinity;
-  const bottom = Math.min(edge($('#rdGames')), edge($('#rdBottom')), window.innerHeight) - 4;
+  const clean = $('#reader').classList.contains('clean'), top = clean ? 4 : $('#reader .rd-top').offsetHeight + 4;
+  const bottom = window.innerHeight - 4 - Math.max($('#reader .rd-low').offsetHeight, $('#rdFoot').offsetHeight);
   return { top, bottom: Math.max(bottom, top + 120) };
 }
 function fbMaxW() { const a = fbArea(); return Math.max(FB_MIN, Math.min(window.innerWidth - 8, a.bottom - a.top - 46)); }
@@ -1989,7 +2321,7 @@ function ensureBoard() {
     else if (a === 'fen') fenSheet(bd);
     else if (a === 'pzsave') savePuzzleSheet(bd);
     else if (a === 'scan') scanSheet(bd);
-    else if (a === 'new') { bd.load({ meta: { src: { bookId: R.book.id, pos: Object.assign({}, R.book.pos) } } }); toast('Fresh board'); }
+    else if (a === 'new') { bd.load({ meta: { src: { bookId: R.book.id, pos: Object.assign({}, R.at || R.book.pos) } } }); toast('Fresh board'); }
     else if (a === 'save') saveBoardGame(bd);
   });
   const saved = R.book && R.book.board;
@@ -2010,7 +2342,7 @@ function loadIntoPanel(g) { ensureBoard().load(g); renderFound(); }
 function setBoardOpen(on) {
   R.boardOpen = on;
   if (on) ensureBoard();
-  $('#rdBoard').hidden = !on;
+  $('#rdBoard').hidden = !on; $('#reader').classList.toggle('boarded', on);
   const btn = $('#rdBoardBtn');
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', on);
@@ -3482,8 +3814,7 @@ function openBookSheet(id, o = {}) {
       <label class="field"><span>Title</span><input class="input" id="bsTitle" value="${esc(b.title)}" maxlength="160"></label>
       <label class="field"><span>Author</span><input class="input" id="bsAuthor" value="${esc(b.author)}" maxlength="120"></label>
       <label class="field"><span>Category</span><select class="input" id="bsCat">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${b.category === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="field"><span>Cover color</span><select class="input" id="bsColor"><option value="">Automatic</option>${PAL.map((c, i) => `<option value="${c}" ${b.color === c ? 'selected' : ''}>Color ${i + 1}</option>`).join('')}</select></label>
-      <div class="acts"><button class="btn primary" id="bsSaveD">Save details</button>${b.fileId ? `<button class="btn" id="bsReplace">${icon('upload')} Replace file</button>` : ''}${b.cover ? '<button class="btn ghost" id="bsNoCover">Use plain cover</button>' : ''}</div>
+      <div class="acts"><button class="btn primary" id="bsSaveD">Save details</button>${b.fileId ? `<button class="btn" id="bsReplace">${icon('upload')} Replace file</button>` : ''}${b.cover ? '<button class="btn ghost" id="bsNoCover">Use plain cover</button>' : `<button class="btn ghost" id="bsCover">${icon('edit')} Design the cover</button>`}</div>
     </details>
     <div class="acts"><button class="btn danger" id="bsDel">${icon('trash')} Remove from shelf</button></div>`, s => {
     const pr = $('#bsProg', s), out = $('#bsOut', s);
@@ -3497,16 +3828,17 @@ function openBookSheet(id, o = {}) {
     const bb = $('#bsBoard', s); if (bb) bb.onclick = () => { R.boardOpen = true; openReader(b.id); };
     const at = $('#bsAttach', s); if (at) at.onclick = () => { attachTarget = b.id; $('#fileAttach').click(); };
     const rp = $('#bsReplace', s); if (rp) rp.onclick = () => { attachTarget = b.id; $('#fileAttach').click(); };
+    const cd = $('#bsCover', s); if (cd) cd.onclick = () => coverSheet(b.id);
     const nc = $('#bsNoCover', s); if (nc) nc.onclick = async () => { b.cover = null; await saveBook(b); rerender(); openBookSheet(b.id, { details: true }); };
     $('#bsSaveD', s).onclick = async () => {
-      b.title = $('#bsTitle', s).value.trim() || b.title; b.author = $('#bsAuthor', s).value.trim(); b.category = $('#bsCat', s).value; b.color = $('#bsColor', s).value || null;
+      b.title = $('#bsTitle', s).value.trim() || b.title; b.author = $('#bsAuthor', s).value.trim(); b.category = $('#bsCat', s).value;
       await saveBook(b); rerender(); openBookSheet(b.id, { details: true }); toast('Details saved');
     };
     $$('[data-game]', s).forEach(x => x.onclick = () => { closeSheet(); openGame(x.dataset.game); });
     $('#bsDel', s).onclick = async () => {
       closeSheet();
       if (!await confirmSheet('Remove this book?', `“${b.title}” and its file will be removed from this device. Saved games stay in Games.`, 'Remove', true)) return;
-      if (b.fileId) { await DB.del('files', b.fileId); DB.del('kv', 'txt:' + b.fileId); }
+      if (b.fileId) { await DB.del('files', b.fileId); DB.del('kv', 'txt:' + b.fileId); DB.del('kv', 'len:' + b.fileId); }
       await DB.del('books', b.id); S.books = S.books.filter(x => x.id !== b.id);
       rerender(); toast('Book removed');
     };
@@ -3514,6 +3846,59 @@ function openBookSheet(id, o = {}) {
   });
 }
 let attachTarget = null;
+
+/* ---------------- covers you design yourself, for books without a cover picture: b.cv = { a: design, t, s: words on the cover, i: ink, f: letters }, b.color ---------------- */
+const CV_KNIGHT = 'M7 21h11v-2H7zm1-3h9c0-3-1.6-4.4-1.6-7.3 0-1.3.6-2.2 1.6-3l-1.2-2.4C14 4.1 12 3 9.6 3L9 5.2 7 6l.6 2.2L6 9.6l1.2 2c1.8-.9 3-.8 4.6-1.8C10.5 13 8 14.4 8 18z';
+const CV_KING = 'M11 2h2v2h2v2h-2v2.2c3.6-1.2 7 .6 7 3.8 0 2.4-1.6 4-3 6H7c-1.400-2-3-3.600-3-6 0-3.200 3.400-5 7-3.800V6H9V4h2zM7 19h10v3H7z';
+const CV_CROWN = 'M3 7l4.500 4L12 4l4.500 7L21 7l-1.800 10H4.800zM4.800 18.500h14.400v2H4.800z';
+const cvPic = (d, x, y, k, o = .3) => `<path transform="translate(${x} ${y}) scale(${k})" d="${d}" opacity="${o}"/>`;
+// each design is drawn on a 100 by 144 page in the colour of the letters
+const COVER_ART = [
+  ['knight', 'Knight', () => cvPic(CV_KNIGHT, 58, 92, 1.6)], ['plain', 'Plain', () => ''],
+  ['frame', 'Frame', () => '<g fill="none" stroke="currentColor" opacity=".55"><rect x="11" y="6" width="83" height="132" stroke-width="1.6"/><rect x="14.500" y="9.500" width="76" height="125" stroke-width=".6"/></g>' + cvPic(CV_KING, 38.500, 66, 1.200, .6)],
+  ['big', 'Big knight', () => cvPic(CV_KNIGHT, 2, 34, 5, .2)], ['king', 'King', () => cvPic(CV_KING, 30, 58, 2, .45)], ['crown', 'Crown', () => cvPic(CV_CROWN, 30, 62, 2, .45)],
+  ['board', 'Chessboard', () => { let h = ''; for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) if ((x + y) % 2) h += `<rect x="${7 + x * 15.500}" y="${70 + y * 15}" width="15.500" height="15" opacity=".17"/>`; return h; }],
+  ['stripes', 'Stripes', () => '<g opacity=".15"><path d="M7 84h93v10H7zM7 102h93v10H7zM7 120h93v10H7z"/></g>'],
+  ['band', 'Band', () => '<path d="M7 104L100 58v26L7 130z" opacity=".2"/><path d="M7 135L100 89v3L7 138z" opacity=".3"/>'],
+  ['rays', 'Rays', () => Array.from({ length: 11 }, (_, i) => { const a = Math.PI + i * Math.PI / 10.500, b = a + .14; return `<path d="M54 144L${54 + 170 * Math.cos(a)} ${144 + 170 * Math.sin(a)}L${54 + 170 * Math.cos(b)} ${144 + 170 * Math.sin(b)}z" opacity=".13"/>`; }).join('')],
+  ['stars', 'Night sky', () => Array.from({ length: 26 }, (_, i) => `<circle cx="${10 + i * 37 % 88}" cy="${48 + i * 53 % 92}" r="${.6 + i % 3 * .5}" opacity=".7"/>`).join('') + '<path d="M80 60a13 13 0 1 0 10 20a11 11 0 0 1-10-20z" opacity=".5"/>'],
+  ['rings', 'Rings', () => '<g fill="none" stroke="currentColor" stroke-width="2" opacity=".28"><circle cx="72" cy="104" r="14"/><circle cx="72" cy="104" r="26"/><circle cx="72" cy="104" r="38"/><circle cx="72" cy="104" r="50"/></g>']
+];
+const cvArt = k => `<svg class="cv-art" viewBox="0 0 100 144" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">${(COVER_ART.find(x => x[0] === k) || COVER_ART[0])[2]()}</svg>`;
+const CV_INK = [['#ffffff', 'White'], ['#f3dca0', 'Gold'], ['#1b1713', 'Black'], ['#bfe3ff', 'Ice blue']];
+const CV_FONT = { theme: 'var(--hf)', serif: '"Young Serif",Georgia,serif', sans: 'Figtree,sans-serif', narrow: '"Barlow Condensed",Figtree,sans-serif', script: 'Yellowtail,cursive' };
+const CV_COLORS = PAL.concat(['#1b1b1f', '#7a1626', '#c79a3a', '#d8d0c0', '#c2447e', '#127a78']);
+const cvS = b => Object.assign({ a: 'knight', t: b.title, s: b.author || '', i: '#ffffff', f: 'theme' }, b.cv);
+function coverSheet(id) {
+  const b = S.books.find(x => x.id === id); if (!b) return;
+  const was = JSON.stringify([b.cv || null, b.color || null, b.cover || null]);
+  openSheet(`<h3>Design the cover</h3><div class="cv-prev" id="cvPrev"></div>
+    <label class="field"><span>Title on the cover</span><input class="input" id="cvT" maxlength="160"></label>
+    <label class="field"><span>Line at the bottom</span><input class="input" id="cvL" maxlength="120"></label>
+    <div class="field"><span>Colour</span><div class="sw-grid" role="radiogroup" aria-label="Colour">${CV_COLORS.map((c, i) => `<button type="button" role="radio" class="sw-c" data-sw="${c}" aria-label="Colour ${i + 1}" style="--c:${c}"></button>`).join('')}<label class="sw-c sw-any" title="Any colour"><input type="color" id="swAny" aria-label="Pick any colour"></label></div></div>
+    <div class="field"><span>Design</span><div class="ca-grid cv-grid" role="radiogroup" aria-label="Design">${COVER_ART.map(([k, l]) => `<button type="button" role="radio" class="ca-opt" data-cva="${k}"><span class="ca-th cv-th">${cvArt(k)}</span>${l}</button>`).join('')}</div></div>
+    <div class="field"><span>Letters</span><div class="seg cv-f" role="radiogroup" aria-label="Letters">${[['theme', 'Theme'], ['serif', 'Serif'], ['sans', 'Clean'], ['narrow', 'Narrow'], ['script', 'Script']].map(([k, l]) => `<button type="button" role="radio" data-cvf="${k}" style="font-family:${esc(CV_FONT[k])}">${l}</button>`).join('')}</div>
+      <div class="sw-grid" role="radiogroup" aria-label="Letter colour" style="margin-top:10px">${CV_INK.map(([c, l]) => `<button type="button" role="radio" class="sw-c" data-cvi="${c}" aria-label="${l} letters" title="${l}" style="--c:${c}"></button>`).join('')}</div></div>
+    <div class="acts"><button class="btn ghost" id="cvReset">Reset</button><label class="btn" style="cursor:pointer">${icon('upload')} Use a photo<input type="file" id="cvPic" accept="image/*" hidden></label><button class="btn primary" id="cvDone">Done</button></div>`, s => {
+    const prev = () => { $('#cvPrev', s).innerHTML = book3d(b, 'div'); };
+    const draw = () => {
+      const p = cvS(b), c = b.color || pal(b.title); prev(); $$('.cv-th', s).forEach(x => { x.style.background = c; x.style.color = p.i; });
+      const on = (q, k, v) => $$(q, s).forEach(x => { const y = x.dataset[k] === v; x.classList.toggle('on', y); x.setAttribute('aria-checked', String(y)); });
+      on('[data-sw]', 'sw', c); on('[data-cva]', 'cva', p.a); on('[data-cvf]', 'cvf', p.f); on('[data-cvi]', 'cvi', p.i); $('.sw-any', s).classList.toggle('on', !CV_COLORS.includes(c)); $('#swAny', s).value = c;
+    };
+    const fill = () => { const p = cvS(b); $('#cvT', s).value = p.t; $('#cvL', s).value = p.s; };
+    const set = o => { b.cv = Object.assign({}, b.cv, o); draw(); };
+    const color = c => { b.color = c; draw(); };
+    $$('[data-sw]', s).forEach(x => x.onclick = () => color(x.dataset.sw)); $('#swAny', s).oninput = e => color(e.target.value);
+    $$('[data-cva]', s).forEach(x => x.onclick = () => set({ a: x.dataset.cva })); $$('[data-cvf]', s).forEach(x => x.onclick = () => set({ f: x.dataset.cvf })); $$('[data-cvi]', s).forEach(x => x.onclick = () => set({ i: x.dataset.cvi }));
+    // words are kept only when they differ from the book's own title and author
+    const words = (k, own) => e => { const v = e.target.value; b.cv = Object.assign({}, b.cv); if (v === own) delete b.cv[k]; else b.cv[k] = v; prev(); };
+    $('#cvT', s).oninput = words('t', b.title); $('#cvL', s).oninput = words('s', b.author || '');
+    $('#cvReset', s).onclick = () => { delete b.cv; b.color = null; fill(); draw(); };
+    $('#cvPic', s).onchange = async e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); try { b.cover = await imgToThumb(u, 320); closeSheet(); } catch (x) { toast('That picture could not be opened'); } URL.revokeObjectURL(u); };
+    $('#cvDone', s).onclick = closeSheet; fill(); draw();
+  }, () => { if (JSON.stringify([b.cv || null, b.color || null, b.cover || null]) !== was) saveBook(b); rerender(); });
+}
 
 /* ---------------- RECOMMENDED ---------------- */
 function recRow(r, cat) {
@@ -3665,7 +4050,7 @@ function seekText(q, tries = 0) {
       const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min(n.nodeValue.length, i + q.length));
       const m = document.createElement('mark'); m.className = 'seek';
       try { r.surroundContents(m); } catch (e) { return; }
-      m.scrollIntoView({ block: 'center' });
+      R.tn = null; showEl(m);
       setTimeout(() => m.classList.add('fade'), 3500);
       return;
     }
@@ -5011,7 +5396,7 @@ function tcRow(e, i) {
 }
 function tcHTML() {
   const all = tcGames(), left = all.filter(g => !tcDone(g)).length, st = tcStats(), top = st.ranked.slice(0, 3), rest = st.ranked.slice(3);
-  if (!all.length) return `<div class="empty"><b>No rapid games ${tcGames(1e5).length ? 'in the last 90 days' : 'yet'}</b>${S.settings.ccUser ? 'They appear here as your chess.com games come in.' : 'Link chess.com in Settings, or import PGNs with your name and the time control in them.'}</div>`;
+  if (!all.length) return `<div class="empty"><b>No rapid games ${tcGames(1e5).length ? 'in the last 90 days' : 'yet'}</b>${S.settings.ccUser ? 'They appear here as your chess.com games come in.' : 'Link chess.com in More → Edit profile, or import PGNs with your name and the time control in them.'}</div>`;
   const bar = left || TC.run ? `<div class="tc-prog"><div class="row"><span class="mute small grow" id="tcN"></span><button class="btn sm${TC.run || st.done ? ' ghost' : ' primary'}" id="tcGo">${TC.run ? 'Pause' : st.done ? 'Continue' : 'Start'}</button></div><div class="tc-bar" id="tcBar"><i></i></div>
     ${TC.run ? '<p class="mute small">Runs while the app is open. You can close this and do other things.</p>' : ''}</div>` : '';
   if (!st.done) return `<p class="mute small">Stockfish goes through your rapid games from the last 90 days, newest first, and finds the tactics you found, missed or allowed. Your three weakest then show up here.</p>${bar}`;
@@ -5588,31 +5973,17 @@ function bind() {
   $('#fileBackup').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) { closeSheet(); importBackup(f); } };
   // reader
   $('#rdBack').onclick = closeReader;
-  $('#rdPrev').onclick = () => readerStep(-1);
-  $('#rdNext').onclick = () => readerStep(1);
-  $('#rdZoomIn').onclick = () => readerZoom(0.25);
-  $('#rdZoomOut').onclick = () => readerZoom(-0.25);
+  $('#rdPrev').onclick = () => chapStep(-1);
+  $('#rdNext').onclick = () => chapStep(1);
+  $('#rdAa').onclick = aaSheet; $('#rdMark').onclick = markToggle; $('#rdTtsBtn').onclick = () => ttsStart();
+  $('#ttsP').onclick = ttsPause; $('#ttsB').onclick = () => ttsSkip(-1); $('#ttsF').onclick = () => ttsSkip(1); $('#ttsR').onclick = ttsRate; $('#ttsX').onclick = ttsStop;
   $('#rdToc').onclick = openToc;
-  $('#rdNotes').onclick = notesSheet;
   document.addEventListener('selectionchange', onSelChange);
-  $('#rdTheme').onclick = () => { S.settings.paper = !S.settings.paper; saveSettings(); $('#rdContent').classList.toggle('paper', S.settings.paper); toast(S.settings.paper ? 'Paper background' : 'Dark background'); };
   $('#rdBoardBtn').onclick = () => setBoardOpen(!R.boardOpen);
   initDoubleTapScan();
   $('#rdGames').onclick = onFoundClick;
-  const sl = $('#rdSlider');
-  sl.oninput = () => { $('#rdPos').textContent = (isPaged() ? 'Page ' : 'Chapter ') + sl.value + ' of ' + R.total; };
-  sl.onchange = () => { if (isPaged()) goPage(+sl.value); else if (R.kind === 'epub') goChapter(+sl.value - 1, 0); };
-  const rc = $('#rdContent');
-  rc.addEventListener('click', onContentClick);
-  rc.addEventListener('scroll', onContentScroll, { passive: true });
-  let sx = 0, sy = 0, st = 0;
-  rc.addEventListener('touchstart', e => { if (e.touches.length !== 1) { st = 0; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
-  rc.addEventListener('touchend', e => {
-    if (!st || R.zoom > 1 || !getSelection().isCollapsed) { st = 0; return; }
-    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Date.now() - st < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 50) readerStep(dx < 0 ? 1 : -1);
-    st = 0;
-  }, { passive: true });
+  $('#rdSlider').oninput = () => onSlide(false); $('#rdSlider').onchange = () => onSlide(true);
+  bindPages($('#rdContent'));
   // board view
   $('#bvBack').onclick = leaveBoard;
   $('#bvMenu').onclick = gameMenu;
@@ -5631,8 +6002,8 @@ function bind() {
       return;
     }
     if (!$('#reader').hidden && e.target.type !== 'range') {
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { if (isPaged() || R.kind === 'epub') { readerStep(-1); e.preventDefault(); } }
-      else if (e.key === 'ArrowRight' || e.key === 'PageDown') { if (isPaged() || R.kind === 'epub') { readerStep(1); e.preventDefault(); } }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { readerStep(-1); e.preventDefault(); }
+      else if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !/button|a/i.test(e.target.tagName))) { readerStep(1); e.preventDefault(); }
     }
   });
   let rzT = 0;
@@ -5641,7 +6012,7 @@ function bind() {
     rzT = setTimeout(() => {
       if (S.route === 'shelf' && $('#reader').hidden) layoutShelf();
       if (S.route === 'home' && S.settings.homeTab === 'activity') drawHeat();
-      if (!$('#reader').hidden && R.kind === 'pdf' && R.book) goPage(R.page);
+      if (!$('#reader').hidden && R.kind === 'pdf' && R.book) goPage(R.page, 'zoom');
     }, 200);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveBoardToBook(); });
@@ -5722,7 +6093,7 @@ function avatarSheet(back) {
   openSheet(`<h3>Profile picture</h3><p class="mute small">Pick a chess avatar or use your own photo.</p>
     <div class="av-grid">${AVATARS.map(p => `<button class="av-pick${cur && cur.id === p.id ? ' on' : ''}" data-av="${p.id}" aria-label="${esc(p.name)}" aria-pressed="${!!(cur && cur.id === p.id)}">${avatarHTML({ id: p.id })}</button>`).join('')}</div>
     <div class="acts"><button class="btn primary" id="avUpload">${icon('upload')} Upload a photo</button><button class="btn ghost" id="avIni">Use my initial</button></div>
-    ${back ? '<div class="acts" style="margin-top:6px"><button class="btn ghost" id="avBack">Back to settings</button></div>' : ''}`, s => {
+    ${back ? '<div class="acts" style="margin-top:6px"><button class="btn ghost" id="avBack">Back</button></div>' : ''}`, s => {
     $$('[data-av]', s).forEach(b => b.onclick = () => { S.settings.avatar = { id: b.dataset.av }; done('Profile picture updated'); });
     $('#avIni', s).onclick = () => { S.settings.avatar = null; done('Showing your initial'); };
     const bk = $('#avBack', s); if (bk) bk.onclick = () => { closeSheet(); openSettings(); };
@@ -5806,7 +6177,7 @@ function actOp(a, b, sign) { // deep add/subtract of numeric activity trees
 function bookOut(b) { const o = Object.assign({}, b, { hasFile: !!b.fileId || !!b.remoteFile }); delete o.fileId; delete o.remoteFile; return o; }
 function combineBook(l, r) { // both devices changed the same book: keep the furthest reading position
   const far = (r.done && !l.done) || (r.progress || 0) > (l.progress || 0) ? r : l;
-  return Object.assign({}, l, { progress: Math.max(l.progress || 0, r.progress || 0), done: !!(l.done || r.done), pos: far.pos, lastOpened: Math.max(l.lastOpened || 0, r.lastOpened || 0) });
+  return Object.assign({}, l, { progress: Math.max(l.progress || 0, r.progress || 0), done: !!(l.done || r.done), pos: far.pos, marks: Object.values(Object.fromEntries([...(r.marks || []), ...(l.marks || [])].map(m => [m.id, m]))), lastOpened: Math.max(l.lastOpened || 0, r.lastOpened || 0) });
 }
 async function readRemote() {
   const g = await gh('/gists/' + SY.cfg.gistId);
@@ -5846,7 +6217,7 @@ async function syncNow(opts = {}) {
         const oldB = new Map(S.books.map(b => [b.id, b]));
         const nb = books.map(r => { const l = oldB.get(r.id); const b = Object.assign(newBook({}), l || {}, r); b.fileId = l ? l.fileId : null; b.remoteFile = !b.fileId && !!r.hasFile; delete b.hasFile; return b; });
         for (const b of nb) { const l = oldB.get(b.id); if (!l || hsh(l) !== hsh(b) || !!l.remoteFile !== b.remoteFile) { changedHere = true; await saveBook(b); } }
-        for (const [id, l] of oldB) if (!nb.find(b => b.id === id)) { changedHere = true; await DB.del('books', id); if (l.fileId) { await DB.del('files', l.fileId); DB.del('kv', 'txt:' + l.fileId); } }
+        for (const [id, l] of oldB) if (!nb.find(b => b.id === id)) { changedHere = true; await DB.del('books', id); if (l.fileId) { await DB.del('files', l.fileId); DB.del('kv', 'txt:' + l.fileId); DB.del('kv', 'len:' + l.fileId); } }
         S.books = nb;
         const oldG = new Map(S.games.map(g => [g.id, g]));
         for (const g of games) { const l = oldG.get(g.id); if (!l || hsh(l) !== hsh(g)) { changedHere = true; await saveGame(g); } }
@@ -6487,7 +6858,7 @@ function opTitle() { const O = PX.op; return O ? ({ learn: 'Learn', drill: 'Dril
 function opSub() { const O = PX.op, C = OP.C; if (!O || !C) return ''; if (O.kind === 'explore') return `${C.meta.name} · stats for chess.com ${opBandLabel(C, opBand(C))}`; if (O.kind === 'real') return `${C.opp} replies like players at your rating`; return `${O.title || C.meta.name}${O.q && O.q.length ? ` · ${O.q.length} more` : ''}`; }
 
 /* ---------- your games: where you left the line, and early mistakes ---------- */
-function opGamesHint(C) { return S.settings.ccUser ? `No ${C.meta.name} games as ${C.side === 'w' ? 'White' : 'Black'} yet. They appear as chess.com games come in.` : 'Link chess.com in Settings, or import PGNs, to check your games.'; }
+function opGamesHint(C) { return S.settings.ccUser ? `No ${C.meta.name} games as ${C.side === 'w' ? 'White' : 'Black'} yet. They appear as chess.com games come in.` : 'Link chess.com in More → Edit profile, or import PGNs, to check your games.'; }
 const opMy = (C, s) => C.side === 'w' ? s : 100 - s;
 function opGames(C) {
   const r = C.pre, out = [];
@@ -6559,6 +6930,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

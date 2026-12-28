@@ -20,6 +20,10 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 
 - **Themes** (More → Look): The Study (wood, brass, serif headings), Night, Vice City, Classic, Forest and Light, each in one tap with a live preview. Each theme remembers its own background and tiles (`skin`, `looks`, synced). A board, piece set or profile card you pick yourself stays the same whatever theme, background or tiles you choose. The look from before v53 is under Classic.
 - Fonts (Figtree, Young Serif, Barlow Condensed, Yellowtail; SIL Open Font License) are in `fonts/`, so nothing loads from outside.
+- **More**: your profile with rank, rating and streak, then **Edit profile** (username, picture, card, chess.com), **Account settings** (everything else), and adding books, games and notes.
+- **Tiles** can be solid or liquid glass (`tiles.g`). On phones the tab bar is a floating pill.
+- **Covers**: hold a book without a cover picture and let go to design one: words, colour, 12 designs, letters, or a photo. Kept as `cv` and `color` on the book and synced.
+- **Reader**: EPUB, HTML and text are laid out in pages. Tap the sides or swipe to turn, tap the middle for the bars. The place is kept as the first letter on the page (`pos.off`), so it survives another size, font or screen. Progress and time left count real text length. **Aa** has page colour, size, font, spacing and brightness. Any number of bookmarks (`marks`, synced). Read aloud uses the device's own voice and reads chess moves as words. Select a word for **Look up**: chess terms from the app, the rest from WordNet 3.1 in `dict/words.txt` (licence beside it), offline.
 - **Home** has a Continue card for the book, opening course, famous game or puzzle theme you were on last, and finished plan sections fold away. **Openings** are book covers. Boards run edge to edge on a phone, with notes that pull up. A first-try solve glows green, and a new rank gets its own screen.
 
 - **More** tab: add books, games and notes, and every setting: name, picture, profile card, chess.com, look, tiles, puzzles, sync and backup.
