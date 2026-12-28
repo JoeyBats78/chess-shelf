@@ -1128,3 +1128,7 @@ span.pc-rank{cursor:default}
 :root[data-tile-c][data-tile-ink=dark] :is(.px-hero .lbl,.px-streak,.px-diff button:not(.on)),:root[data-tile-ink=dark] .px-flame:not(.done){color:var(--warm)}
 :root[data-tile-c][data-tile-ink=dark] .px-streak b{color:var(--ink)}
 :root[data-tile-c][data-tile-ink=dark] .px-diff button{border-color:var(--warm)}
+/* designs with a picture on the right leave room for a longer name */
+.pcard:is(.art-bolts,.art-knight,.art-crown) :is(h1,.pc-nm){font-size:25px}
+.pcard.art-rank :is(h1,.pc-nm){font-size:23px}.pcard.art-rank{padding-right:106px}.pcard.art-rank .band{font-size:16px}.pcard.art-rank .band .small{font-size:13px}
+.pcard .ca-army{opacity:.3}
