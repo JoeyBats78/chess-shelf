@@ -275,7 +275,7 @@ function renderHome() {
   <div class="stats slim">
     <div><b>${S.books.length}</b><span>book${S.books.length === 1 ? '' : 's'}</span></div>
     <div><b>${done}</b><span>completed</span></div>
-    <div><b>${fmtMin(all)}</b><span>studied</span></div>
+    <div><b>${all < 3600 ? fmtMin(Math.min(all, 3540)) : Math.floor(all / 3600) + 'h'}</b><span>studied</span></div>
     ${streakChip()}
   </div>
   ${contHTML()}
