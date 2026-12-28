@@ -723,7 +723,7 @@ function rankProgress() {
 }
 // live = on Home, where its parts can be tapped; otherwise a picture of it for Settings
 function pcardHTML(live) {
-  const st = S.settings, p = cardS(), g = rankProgress(), pts = `<span data-xpv>${xpNum(xpTotal())}</span> points`;
+  const st = S.settings, p = cardS(), g = rankProgress(), pts = `<span data-xpv>${xpNum(xpTotal())}</span> pts`;
   return `<div class="pwrap"><div class="profile pcard art-${p.a}" ${cardLook(p)}><div class="pc-art" aria-hidden="true" style="opacity:${p.s / 100}">${cardArt(p.a)}</div>
     <div class="av-btn"${live ? ' id="homeAv"' : ''}>${avatarHTML(st.avatar)}</div>
     <div class="grow"><div class="name-row">${live ? `<h1>${esc(st.name || 'Player')}</h1>` : `<b class="pc-nm">${esc(st.name || 'Player')}</b>`}</div><div class="band"><span class="plq">${rankName(st.band)}</span>${live ? `<button class="small pc-pts" id="xpBtn" title="See where your points came from">${pts}</button>` : `<span class="small pc-pts">${pts}</span>`}</div></div></div>
@@ -898,7 +898,7 @@ function renderMore() {
   const pill = (ic, h, c = '') => `<span class="mo-pill ${c}">${icon(ic)}<span>${h}</span></span>`;
   const big = (id, ic, l) => `<a class="card mo-big" href="#${id}"><span class="mo-ci">${icon(ic)}</span><b class="grow">${l}</b>${icon('fwd')}</a>`;
   v.innerHTML = `<section class="mo-me" aria-label="Your profile"><div class="mo-av">${avatarHTML(st.avatar)}${rankMedal()}</div>
-      <div class="mo-id"><h1>${esc(st.name || 'Player')}</h1><div class="mo-pills">${pill('cup', `<b>${rankName(st.band)}</b>`)}<button class="mo-pill gold" id="moXp">${icon('spark')}<span><b data-xpv>${xpNum(xpTotal())}</b> points</span></button></div></div>
+      <div class="mo-id"><h1>${esc(st.name || 'Player')}</h1><div class="mo-pills">${pill('cup', `<b>${rankName(st.band)}</b>`)}<button class="mo-pill gold" id="moXp">${icon('spark')}<span><b data-xpv>${xpNum(xpTotal())}</b> pts</span></button></div></div>
       <div class="mo-pills mo-wide">${pill('cal', `Member since: <b>${memberSince()}</b>`)}${pill(k.state === 'frozen' ? 'snow' : 'flame', `<b>${k.count} day${k.count === 1 ? '' : 's'}</b> streak`, 'blue')}</div></section>
     <div class="mo-bigs">${big('profile', 'pen', 'Edit profile')}${big('settings', 'gear', 'Account settings')}</div>
     ${moGroup('Add', moRow('moBook', 'book', '#7b8cf6', 'Add a book', 'PDF, EPUB and more') + moRow('moImport', 'upload', '#f2a541', 'Import games', 'chess.com, PGN file or paste') + moRow('moNote', 'note', '#7fb8f0', 'Quick notes', 'Jot down an idea'))}`;
@@ -2916,7 +2916,7 @@ function xpSweep(quiet) { // quiet: after a sync or a restored backup, when noth
 function xpPop(n) {
   let el = $('#xpPop'); if (!el) { el = document.createElement('div'); el.id = 'xpPop'; el.className = 'xp-pop'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   XP.sum = el.classList.contains('on') ? XP.sum + n : n;
-  el.textContent = `+${xpNum(XP.sum)} points`; el.classList.add('on');
+  el.textContent = `+${xpNum(XP.sum)} pts`; el.classList.add('on');
   clearTimeout(XP.pop); XP.pop = setTimeout(() => el.classList.remove('on'), 1700);
 }
 function xpCount(k) { const d = S.activity[dayKey()] || (S.activity[dayKey()] = {}), a = d.xp || (d.xp = {}); if (k === 'd') a.d = 1; else a[k] = (a[k] || 0) + 1; saveActivity(); }
@@ -2948,7 +2948,7 @@ function xpSheet() {
   const n = xpTotal(), p = xpParts(), P = XP_PTS;
   const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks']].sort((x, y) => p[y[0]] - p[x[0]]);
   const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week]];
-  openSheet(`<h3>${xpNum(n)} points</h3><p class="mute small xp-nx">Earned by reading, solving and learning.</p>
+  openSheet(`<h3>${xpNum(n)} pts</h3><p class="mute small xp-nx">Earned by reading, solving and learning.</p>
     ${rows.map(([k, ic, c, l]) => `<div class="xp-r${p[k] ? '' : ' no'}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow">${l}</span><b>${xpNum(p[k])}</b></div>`).join('')}
     <details class="xp-how"><summary>How you earn points</summary>${earn.map(([l, v]) => `<div class="xp-e"><span class="grow">${l}</span><b>+${v}</b></div>`).join('')}
       <p class="mute small">Each thing pays once, and a solved puzzle pays again only when it comes back for review. Your rank still follows your chess.com rating.</p></details>
