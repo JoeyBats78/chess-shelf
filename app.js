@@ -1071,7 +1071,7 @@ function renderShelf() {
   const v = $('#view');
   if (S.ui.placing && gold) S.ui.placing = false;
   if (S.ui.placing) {
-    v.innerHTML = `<div class="dc-top"><h1>Arrange your shelf</h1><p>Slide a decoration along a shelf, or to another one.</p></div><div class="bookcase placing wood-${esc(woodOf()[0])}" id="bookcase"></div><div class="dc-bar" id="dcBar"><button class="btn" id="dcMore">Add another</button><button class="btn primary" id="dcDone">Done</button></div>`;
+    v.innerHTML = `<div class="dc-top"><h1>Arrange your shelf</h1><p>Slide a decoration anywhere. Two can share a space.</p></div><div class="bookcase placing wood-${esc(woodOf()[0])}" id="bookcase"></div><div class="dc-bar" id="dcBar"><button class="btn" id="dcMore">Add another</button><button class="btn primary" id="dcDone">Done</button></div>`;
     $('#dcMore').onclick = decorSheet; $('#dcDone').onclick = placeEnd;
     layoutShelf(list); bindShelfDrag($('#bookcase'), false); return;
   }
@@ -1129,7 +1129,7 @@ function layoutShelf(list) {
   } else {
     const per = shelfPer(bc);
     let h = '';
-    const items = shelfMix(shelfList, decorOn()).map(x => typeof x === 'string' ? ornHTML(x) : book3d(x)).concat(ADD_BOOK); // the see-through book at the end adds a new one
+    const items = shelfMix(shelfList, decorOn()).map(x => Array.isArray(x) ? x.map(ornHTML).join('') : book3d(x)).concat(ADD_BOOK); // the see-through book at the end adds a new one
     for (let i = 0; i < items.length; i += per) h += `<div class="shelf"><div class="shelf-books">${items.slice(i, i + per).join('')}</div><div class="plank"></div></div>`;
     bc.innerHTML = h; const add = $('#bkAdd'); if (add) add.onclick = () => $('#fileBooks').click();
   }
@@ -1150,6 +1150,7 @@ function pullBook(el) {
 /* ---------------- SHELF DECORATIONS ----------------
    Each one takes a book's place in the library. A decoration keeps its own place in the row of things on the shelf;
    the books fill the places in between, so they move around it when they change order.
+   Two with the same place share it, side by side.
    It can also stand anywhere in the free room around its place: decorX has how far from the middle, in book widths.
    Each drawing's viewBox is cut to the drawing itself, so it stands on the wood and its edges are its real edges. */
 const DECOR = { // name, height as a share of a book, drawing
@@ -1173,32 +1174,50 @@ const decorX = k => { const x = S.settings.decorX; return (x && typeof x === 'ob
 function decorXSave(k, x) { const o = Object.assign({}, S.settings.decorX); if (x) o[k] = Math.round(x * 1000) / 1000; else delete o[k]; S.settings.decorX = Object.keys(o).length ? o : null; }
 const ornW = (k, h) => { const v = DECOR[k][2].match(/viewBox="([^"]+)"/)[1].split(' '); return h * DECOR[k][1] / 100 * v[2] / v[3]; };
 const boxIn = (el, bc) => { let x = 0, y = 0, e = el; while (e && e !== bc) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
-// how far decoration i may slide from its place: up to the things beside it, or to the end of the wood. row = [{ s: place, k: which decoration, off }]
-function ornRoom(row, i, wood) {
-  const { s, k } = row[i], a = row[i - 1], b = row[i + 1], w = ornW(k, s.h) / 2, mid = s.x + s.w / 2, near = q => q && q.s.y === s.y;
-  const edge = (q, side) => q.k ? q.s.x + q.s.w / 2 + (q.off || 0) + side * ornW(q.k, q.s.h) / 2 : side > 0 ? q.s.x + q.s.w : q.s.x;
-  const lo = (near(a) ? edge(a, 1) + 3 : wood.x + 5) + w - mid, hi = (near(b) ? edge(b, -1) - 3 : wood.x + wood.w - 5) - w - mid;
-  return [lo, Math.max(lo, hi)]; // no room: against what's on its left; the next one then makes way
+/* Stand the decorations in the room they have: between the things beside them, or up to the end of the wood.
+   cells = the places in order, [{ s: box, items: [{ k, off }] }], no items for a book. Sets off (from the middle) and sc (size). */
+function ornFit(cells, add, wood) {
+  let end = 0;
+  cells.forEach((c, i) => {
+    const near = q => q && q.s.y === c.s.y, mid = c.s.x + c.s.w / 2, next = cells[i + 1] || (add && { s: add, items: [] });
+    if (!near(cells[i - 1])) end = wood.x + 5;
+    if (!c.items.length) { end = c.s.x + c.s.w + 3; return; }
+    const R = !near(next) ? wood.x + wood.w - 5 : !next.items.length ? next.s.x - 3
+      : Math.max(next.s.x, Math.min(...next.items.map(q => next.s.x + next.s.w / 2 + q.off - ornW(q.k, c.s.h) / 2)) - 3);
+    const it = c.items.slice().sort((a, b) => a.off - b.off), w = it.map(q => ornW(q.k, c.s.h)), gap = 4;
+    const sc = it.length > 1 ? Math.min(1, (R - end - gap) / (w[0] + w[1])) : 1; // two that don't fit get a little smaller
+    let l = end;
+    it.forEach((q, j) => {
+      const me = w[j] * sc, rest = j + 1 < it.length ? w[j + 1] * sc + gap : 0, x = clamp(mid + q.off, l + me / 2, Math.max(l + me / 2, R - rest - me / 2));
+      q.off = x - mid; q.sc = sc; q.w = me; l = x + me / 2 + gap;
+    });
+    end = l - gap + 3;
+  });
 }
-function ornSettle(bc) { // stand each decoration where it was put, as far as the room allows
-  const els = $$('[data-book],[data-orn],#bkAdd', bc); if (!$('[data-orn]', bc)) return;
-  const wood = boxIn($('.plank', bc), bc), row = els.map(e => { const s = boxIn(e, bc), k = e.dataset.orn; return { s, k, off: k ? decorX(k) * s.w : 0 }; });
-  row.forEach((q, i) => { if (!q.k) return; const [lo, hi] = ornRoom(row, i, wood); q.off = clamp(q.off, lo, hi); els[i].style.setProperty('--ox', q.off.toFixed(1) + 'px'); });
+const ornCells = bc => { const o = []; $$('[data-book],[data-orn]', bc).forEach(e => { if (e.classList.contains('two')) o[o.length - 1].push(e); else o.push([e]); }); return o; };
+const ornOx = e => parseFloat(e.style.getPropertyValue('--ox')) || 0;
+function ornPaint(e, q) { const st = e.style; st.setProperty('--ox', q.off.toFixed(1) + 'px'); st.setProperty('--sc', q.sc.toFixed(3)); st.setProperty('--aw', q.w.toFixed(1) + 'px'); st.setProperty('--ah', (DECOR[q.k][1] * q.sc).toFixed(1) + '%'); }
+function ornSettle(bc) {
+  if (!$('[data-orn]', bc)) return;
+  const add = $('#bkAdd', bc), cells = ornCells(bc).map(c => { const s = boxIn(c[0], bc); return { s, items: c.filter(e => e.dataset.orn).map(e => ({ e, k: e.dataset.orn, off: decorX(e.dataset.orn) * s.w })) }; });
+  ornFit(cells, add && boxIn(add, bc), boxIn($('.plank', bc), bc));
+  cells.forEach(c => c.items.forEach(q => ornPaint(q.e, q)));
 }
 function decorSave(d) { S.settings.decor = Object.keys(d).length ? d : null; saveSettings(); }
-function shelfMix(books, decor) { // both lists in order; decorations at their places, books in the rest
-  const out = [], b = books.slice(), d = decor.slice();
-  while (b.length || d.length) out.push(d.length && (!b.length || decorS()[d[0]] <= out.length) ? d.shift() : b.shift());
+function shelfMix(books, decor) { // both lists in order; decorations at their places (one or two in an array), books in the rest
+  const out = [], b = books.slice(), d = [];
+  decor.forEach(k => { const at = decorS()[k], l = d[d.length - 1]; if (l && l.at === at && l.length < 2) l.push(k); else d.push(Object.assign([k], { at })); });
+  while (b.length || d.length) out.push(d.length && (!b.length || d[0].at <= out.length) ? d.shift() : b.shift());
   return out;
 }
 function decorAdd(k) { // a new one goes to the end of the first shelf that has none there
-  const d = Object.assign({}, decorS()), n = S.books.filter(b => !b.done).length + decorOn().length, per = shelfPer({ clientWidth: $('#view').clientWidth - 28 }), used = new Set(Object.values(d));
+  const d = Object.assign({}, decorS()), n = S.books.filter(b => !b.done).length + new Set(Object.values(d)).size, per = shelfPer({ clientWidth: $('#view').clientWidth - 28 }), used = new Set(Object.values(d));
   let at = per - 1; while (used.has(at)) at += per;
   if (at > n) { at = n; while (used.has(at) && at > 0) at--; }
   d[k] = at; decorXSave(k, 0); decorSave(d);
 }
 function decorOff(k) { const d = Object.assign({}, decorS()); delete d[k]; decorXSave(k, 0); decorSave(d); }
-const ornHTML = k => `<span class="orn" role="button" tabindex="0" data-orn="${k}" aria-label="${DECOR[k][0]}, decoration. ${S.ui.placing ? 'Arrow keys move it, Shift and arrows slide it, Delete takes it off' : 'Arrange your shelf'}">${decorArt(k)}${S.ui.placing ? `<button class="orn-x" type="button" data-ox="${k}" tabindex="-1" aria-label="Take off the ${DECOR[k][0].toLowerCase()}">${icon('close')}</button>` : ''}</span>`;
+const ornHTML = (k, i) => `<span class="orn${i ? ' two' : ''}" role="button" tabindex="0" data-orn="${k}" aria-label="${DECOR[k][0]}, decoration. ${S.ui.placing ? 'Arrow keys move it, Shift and arrows slide it, Delete takes it off' : 'Arrange your shelf'}">${decorArt(k)}${S.ui.placing ? `<button class="orn-x" type="button" data-ox="${k}" tabindex="-1" aria-label="Take off the ${DECOR[k][0].toLowerCase()}">${icon('close')}</button>` : ''}</span>`;
 const decorSub = () => { const n = decorOn().length; return n ? `${n} on your shelf` : 'None yet'; };
 function decorSheet() {
   const draw = s => {
@@ -1236,34 +1255,48 @@ function bindShelfDrag(bc, sort) {
   const at = el => boxIn(el, bc);
   const lift = () => {
     if (!p || !bc.isConnected) return drop();
-    const els = $$(p.orn ? '[data-book],[data-orn]' : '[data-book]', bc), from = els.indexOf(p.el); if (from < 0) return drop();
-    const slots = els.map(at), s = slots[from], r = bc.getBoundingClientRect();
+    const els = $$(p.orn ? '[data-book],[data-orn]' : '[data-book]', bc), cells = p.orn && ornCells(bc), from = cells ? cells.findIndex(c => c.includes(p.el)) : els.indexOf(p.el); if (from < 0) return drop();
+    const slots = cells ? cells.map(c => at(c[0])) : els.map(at), s = slots[from], r = bc.getBoundingClientRect();
     const ghost = document.createElement('div');
     ghost.className = 'bk-ghost' + (bc.classList.contains('rc') ? ' rc-g' : ''); ghost.style.cssText = `left:${r.left + bc.clientLeft + s.x}px;top:${r.top + bc.clientTop + s.y}px;width:${s.w}px;height:${s.h}px`;
     const c = p.el.cloneNode(true); c.removeAttribute('data-book'); c.removeAttribute('data-orn'); c.tabIndex = -1; ghost.appendChild(c); ghost.setAttribute('aria-hidden', 'true');
     document.body.appendChild(ghost);
     const mark = document.createElement('span'); mark.className = 'bk-slot'; bc.appendChild(mark);
     d = { els, slots, from, to: -1, ghost, mark, x0: p.x0, y0: p.y0, left: r.left, top: r.top, ids: els.map(e => e.dataset.book) };
-    if (p.orn) { const add = $('#bkAdd', bc); d.ox0 = parseFloat(p.el.style.getPropertyValue('--ox')) || 0; d.add = add && at(add); d.wood = at($('.plank', bc)); ghost.classList.add('orn-g'); }
+    if (p.orn) { const add = $('#bkAdd', bc); d.cells = cells; d.home = new Map(els.map(e => [e, at(e)])); d.ox0 = ornOx(p.el); d.addEl = add; d.add = add && at(add); d.geo = d.add ? slots.concat(d.add) : slots; d.wood = at($('.plank', bc)); ghost.classList.add('orn-g'); }
     p.el.classList.add('lifted'); bc.classList.add('dragging');
     place(from); follow(); d.raf = requestAnimationFrame(edge);
     try { navigator.vibrate && navigator.vibrate(12); } catch (e) { /* ignore */ }
   };
-  const around = (els, from, to) => { // a decoration moves: the others stay put (or swap with it) and the books fill in
-    const out = Array(els.length), books = els.filter(e => e.dataset.book);
-    els.forEach((e, i) => { if (e.dataset.orn) out[i === from ? to : i === to ? from : i] = e; });
-    for (let i = 0; i < out.length; i++) if (!out[i]) out[i] = books.shift();
+  // a decoration goes to place `to`: beside a single one it shares the place, with a pair it swaps; the books fill in
+  const around = (cells, from, el, to) => {
+    const T = cells[to], orn = c => !!c[0].dataset.orn, fix = {}, pair = to !== from && orn(T) && T.length > 1;
+    if (pair && cells[from].length > 1) to = from;
+    cells.forEach((c, i) => { if (orn(c)) fix[i] = c.filter(e => e !== el); });
+    if (pair && to !== from) { fix[from] = T; fix[to] = []; }
+    fix[to] = (fix[to] || []).concat(el);
+    const books = cells.filter(c => !orn(c)), at = Object.keys(fix).map(Number).filter(i => fix[i].length).sort((a, b) => a - b), out = [];
+    while (books.length || at.length) out.push(at.length && (!books.length || at[0] <= out.length) ? fix[at.shift()] : books.shift());
     return out;
   };
-  const slide = x => { // the free spot nearest to x (from its first place) on the shelf it is over
-    const row = d.now.map((e, i) => { const k = e.dataset.orn; return { s: d.slots[i], k, off: k ? parseFloat(e.style.getPropertyValue('--ox')) || 0 : 0 }; }); if (d.add) row.push({ s: d.add });
-    const s = d.slots[d.to], h = d.slots[d.from], [lo, hi] = ornRoom(row, d.to, d.wood); d.off = clamp(d.ox0 + x + h.x - s.x, lo, hi);
-    const w = ornW(p.el.dataset.orn, s.h) + 10; d.mark.style.cssText = `width:${w}px;height:${s.h + 8}px;transition:none;transform:translate(${s.x + s.w / 2 + d.off - w / 2}px,${s.y - 8}px)`;
+  const placeOrn = to => {
+    d.to = to; d.now = around(d.cells, d.from, p.el, to); d.at = d.now.findIndex(c => c.includes(p.el));
+    d.now.forEach((c, i) => c.forEach(e => { const h = d.home.get(e), s = d.geo[i] || h; e.style.translate = `${s.x - h.x}px ${s.y - h.y}px`; }));
+    if (d.addEl) d.addEl.style.visibility = d.now.length === d.cells.length ? '' : 'hidden'; // it moves once you let go
   };
-  const keep = els => { const m = {}; els.forEach((e, i) => { if (e.dataset.orn) m[e.dataset.orn] = i; }); decorSave(m); layoutShelf(); };
+  const slide = x => { // everything makes way for the one in your hand, x from its first place
+    const h = d.slots[d.from], s = d.geo[d.at] || h, same = d.now.length === d.cells.length;
+    const cells = d.now.map((c, i) => { const g = d.geo[i] || h; return { s: g, items: c.filter(e => e.dataset.orn).map(e => ({ e, k: e.dataset.orn, off: e === p.el ? d.ox0 + x + h.x - s.x : decorX(e.dataset.orn) * g.w })) }; });
+    ornFit(cells, same && d.add, d.wood); d.fit = cells[d.at].items;
+    cells.forEach(c => c.items.forEach(q => ornPaint(q.e, q)));
+    const me = d.fit.find(q => q.e === p.el), w = me.w + 10; d.off = me.off; d.ghost.firstChild.style.setProperty('--sc', me.sc);
+    d.mark.style.cssText = `width:${w}px;height:${s.h + 8}px;transition:none;transform:translate(${s.x + s.w / 2 + me.off - w / 2}px,${s.y - 8}px)`;
+  };
+  const keep = cells => { const m = {}; cells.forEach((c, i) => c.forEach(e => { if (e.dataset.orn) m[e.dataset.orn] = i; })); decorSave(m); layoutShelf(); };
   const place = to => {
     if (to === d.to) return; d.to = to;
-    d.now = p.orn ? around(d.els, d.from, to) : d.els.filter((_, i) => i !== d.from); if (!p.orn) d.now.splice(to, 0, d.els[d.from]);
+    if (p.orn) { placeOrn(to); return; }
+    d.now = d.els.filter((_, i) => i !== d.from); d.now.splice(to, 0, d.els[d.from]);
     d.now.forEach((el, i) => { const home = d.slots[d.els.indexOf(el)], s = d.slots[i]; el.style.translate = `${s.x - home.x}px ${s.y - home.y}px`; });
     const s = d.slots[to]; d.mark.style.cssText = `width:${s.w + 8}px;height:${s.h + 8}px;transform:translate(${s.x - 4}px,${s.y - 8}px)`;
   };
@@ -1277,7 +1310,7 @@ function bindShelfDrag(bc, sort) {
     d.slots.forEach((q, i) => { const k = Math.hypot(q.x + q.w / 2 - cx, (q.y + q.h / 2 - cy) * (p.orn ? 50 : 1)); // a decoration: first the shelf, then the place on it
       if (k < bd) { bd = k; best = i; } });
     place(best);
-    if (p.orn) { slide(dx); d.ghost.style.transform = `translate(${dx}px,${r.top - d.top + d.slots[best].y - s.y}px)`; } // it slides along the wood, never in the air
+    if (p.orn) { slide(dx); d.ghost.style.transform = `translate(${dx}px,${r.top - d.top + (d.geo[d.at] || s).y - s.y}px)`; } // it slides along the wood, never in the air
   };
   const edge = () => { // scroll the page when you hold a book near the top or bottom
     if (!d || d.end) return;
@@ -1286,7 +1319,7 @@ function bindShelfDrag(bc, sort) {
     d.raf = requestAnimationFrame(edge);
   };
   const off = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', drop); document.removeEventListener('keydown', key, true); };
-  const clean = () => { if (!d) return; cancelAnimationFrame(d.raf); d.ghost.remove(); d.mark.remove(); d.els.forEach(e => { e.style.translate = ''; e.classList.remove('lifted'); }); bc.classList.remove('dragging'); d = null; };
+  const clean = () => { if (!d) return; cancelAnimationFrame(d.raf); d.ghost.remove(); d.mark.remove(); d.els.forEach(e => { e.style.translate = ''; e.classList.remove('lifted'); }); bc.classList.remove('dragging'); const o = d.cells; if (d.addEl) d.addEl.style.visibility = ''; d = null; if (o && bc.isConnected) ornSettle(bc); };
   const drop = () => { if (p) clearTimeout(p.t); p = null; off(); clean(); }; // give up: everything goes back
   const key = e => { if (e.key === 'Escape' && d) { e.stopPropagation(); quiet = Date.now() + 400; drop(); } };
   const move = e => {
@@ -1305,11 +1338,11 @@ function bindShelfDrag(bc, sort) {
     if (!d.moved && p.orn) { p = null; clean(); if (!S.ui.placing) placeStart(); return; }
     if (!d.moved) { const id = p.el.dataset.book, b = S.books.find(x => x.id === id); p = null; clean(); if (b && !b.cover) coverSheet(id); else if (b && !sort) openBookSheet(id); return; }
     if (!sort && !p.orn) { p = null; clean(); return; }
-    const s = d.slots[d.to], h = d.slots[d.from], r = bc.getBoundingClientRect(), to = d.to, from = d.from, ids = d.ids.slice(), orn = p.orn && p.el.dataset.orn, now = d.now, ox = d.off;
+    const s = p.orn ? d.geo[d.at] || d.slots[d.from] : d.slots[d.to], h = d.slots[d.from], r = bc.getBoundingClientRect(), to = d.to, from = d.from, ids = d.ids.slice(), orn = p.orn && p.el.dataset.orn, now = d.now, ox = d.off, fit = d.fit;
     d.ghost.classList.add('snap'); d.ghost.style.transform = `translate(${r.left - d.left + s.x - h.x + (orn ? ox - d.ox0 : 0)}px,${r.top - d.top + s.y - h.y}px)`;
     setTimeout(() => {
       p = null; clean(); if (!bc.isConnected) return;
-      if (orn) { decorXSave(orn, ox / s.w); keep(now); return; }
+      if (orn) { fit.forEach(q => decorXSave(q.k, q.off / s.w)); keep(now); return; }
       if (to === from) return;
       ids.splice(to, 0, ids.splice(from, 1)[0]); applyOrder(ids);
     }, 190);
@@ -1330,8 +1363,8 @@ function bindShelfDrag(bc, sort) {
     const k = el.dataset.orn, step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, find = () => { const n = $(`#bookcase [data-orn="${k}"]`); if (n) n.focus(); };
     if ((e.key === 'Enter' || e.key === ' ') && !S.ui.placing) { e.preventDefault(); placeStart(); find(); }
     else if (S.ui.placing && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); decorOff(k); layoutShelf(); }
-    else if (step && e.shiftKey) { e.preventDefault(); const w = el.offsetWidth; decorXSave(k, ((parseFloat(el.style.getPropertyValue('--ox')) || 0) + step * 6) / w); saveSettings(); ornSettle(bc); decorXSave(k, parseFloat(el.style.getPropertyValue('--ox')) / w); saveSettings(); }
-    else if (step) { e.preventDefault(); const els = $$('[data-book],[data-orn]', bc), i = els.indexOf(el), j = i + step; if (j >= 0 && j < els.length) { keep(around(els, i, j)); find(); } }
+    else if (step && e.shiftKey) { e.preventDefault(); const w = el.offsetWidth; decorXSave(k, (ornOx(el) + step * 6) / w); saveSettings(); ornSettle(bc); decorXSave(k, ornOx(el) / w); saveSettings(); }
+    else if (step) { e.preventDefault(); const cells = ornCells(bc), i = cells.findIndex(c => c.includes(el)), j = i + step; if (j >= 0 && j < cells.length) { keep(around(cells, i, el, j)); find(); } }
   });
   if (sort) bc.addEventListener('keydown', e => { // with a keyboard: left and right arrows move the focused book
     const el = e.target.closest('[data-book]'), k = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (!el || !k || d) return;
