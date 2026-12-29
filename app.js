@@ -890,7 +890,7 @@ const fxMoves = () => S.settings.motion !== false && !(mqStill && mqStill.matche
 function bgFx() { // called whenever the background is drawn
   const b = bgS(), art = $('#bgArt'), on = !!CZ_FX[b.a] && art && !art.hidden;
   if (!on) { clearTimeout(FX.t); FX.k = ''; if (FX.cv) { FX.cv.remove(); FX.cv = null; } return; }
-  if (!FX.cv) { FX.cv = document.createElement('canvas'); FX.cv.id = 'bgFx'; FX.cv.setAttribute('aria-hidden', 'true'); art.after(FX.cv); }
+  if (!FX.cv) { FX.cv = document.createElement('canvas'); FX.cv.id = 'bgFx'; FX.cv.setAttribute('aria-hidden', 'true'); FX.cv.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none'; art.after(FX.cv); }
   FX.cv.style.opacity = b.s / 100;
   const w = art.clientWidth || innerWidth, h = art.clientHeight || innerHeight, k = [b.a, w, h].join();
   if (FX.k !== k) {
@@ -6457,6 +6457,14 @@ function bind() {
 }
 
 /* ---------------- start ---------------- */
+function swReady() { // this page has all its files: a new version may take over now, and shows the next time the app opens
+  const sw = navigator.serviceWorker; if (!sw || !sw.ready) return;
+  sw.ready.then(reg => {
+    const go = () => { if (reg.waiting) reg.waiting.postMessage('take-over'); };
+    const watch = w => { if (w) w.addEventListener('statechange', go); };
+    go(); watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing));
+  }).catch(() => { /* works without */ });
+}
 async function start() {
   paintIcons();
   try { pdfjsLib.GlobalWorkerOptions.workerSrc = window.PDF_WORKER || 'vendor/pdf.worker.min.js'; } catch (e) { /* ignore */ }
@@ -6481,6 +6489,7 @@ async function start() {
   xpStart();
   bootSync();
   bootCC();
+  swReady();
 }
 /* ---------------- profile pictures ---------------- */
 const AV_SVG = {
