@@ -93,7 +93,7 @@ const DB = {
 
 const S = {
   books: [], games: [], activity: {}, tasks: [], notes: [], route: 'home',
-  settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', skin: 'study', boardTheme: null, pieces: 'cburnett', sound: true },
+  settings: { name: 'Player', band: '1000-1100', rating: null, goal: 30, single: false, paper: false, homeTab: 'plan', planOpen: {}, avatar: null, theme: 'dark', skin: 'library', boardTheme: null, pieces: 'cburnett', sound: true },
   ui: { recBand: null, recQuery: '' }
 };
 const saveBook = b => { xpSoon(); return DB.put('books', b); };
@@ -595,7 +595,7 @@ const SKINS = [
   { k: 'rainy', l: 'Rainy Window', cosy: true, bg: '#14212e', art: { a: 'window' }, tile: ['#122231', 100], tiles: { d: 0, o: 72, g: true }, card: ['#20384c', 'linear-gradient(135deg,#2b4a63,#152737)'], board: 'rainy', wood: 'ebony', btn: 'linear-gradient(#ffdc8f,#eba83a)' },
   { k: 'autumn', l: 'Autumn Porch', cosy: true, bg: '#3a1a12', art: { a: 'porch' }, tile: ['#33140c', 100], tiles: { d: 0, o: 72, g: true }, card: ['#78301a', 'linear-gradient(135deg,#8f3a1a,#54190f)'], board: 'autumn', wood: 'oak', btn: 'linear-gradient(#ffb04a,#e37a2c)' },
   { k: 'snowed', l: 'Snowed In', cosy: true, bg: '#1b2c47', art: { a: 'snowed' }, tile: ['#1a2f4d', 100], tiles: { d: 0, o: 72, g: true }, card: ['#38597f', 'linear-gradient(135deg,#436b98,#213d63)'], board: 'snowed', wood: 'birch', btn: 'linear-gradient(#ffcd8c,#ee9440)' },
-  { k: 'library', l: 'Old Library', cosy: true, bg: '#200d0c', art: { a: 'library' }, tile: ['#2a0f10', 100], tiles: { d: 0, o: 72, g: true }, card: ['#5c1b21', 'linear-gradient(135deg,#7a2229,#3f1014)'], board: 'library', wood: 'cherry', btn: 'linear-gradient(#efcd85,#b98434)' },
+  { k: 'library', l: 'Old Library', cosy: true, bg: '#200d0c', art: { a: 'library', s: 80 }, tile: ['#2a0f10', 100], tiles: { d: 0, o: 85, g: true }, card: ['#5c1b21', 'linear-gradient(135deg,#7a2229,#3f1014)'], board: 'green', wood: 'walnut', btn: 'linear-gradient(#efcd85,#b98434)' },
   { k: 'candle', l: 'Candlelight', cosy: true, bg: '#120806', art: { a: 'candles' }, tile: ['#1c0c07', 100], tiles: { d: 0, o: 72, g: true }, card: ['#401f0e', 'linear-gradient(135deg,#5a2c14,#241008)'], board: 'candle', wood: 'cherry', btn: 'linear-gradient(#ffd27f,#dd9330)' },
   { k: 'camp', l: 'Campfire', cosy: true, bg: '#121a3a', art: { a: 'camp' }, tile: ['#151c3e', 100], tiles: { d: 0, o: 72, g: true }, card: ['#403d70', 'linear-gradient(135deg,#34427f,#5a3a5e)'], board: 'camp', wood: 'walnut', btn: 'linear-gradient(#ffa754,#e67032)' },
   { k: 'cafe', l: 'Coffee House', cosy: true, bg: '#2a1a12', art: { a: 'cafe' }, tile: ['#2c1a11', 100], tiles: { d: 0, o: 72, g: true }, card: ['#583724', 'linear-gradient(135deg,#704629,#3a2216)'], board: 'cafe', wood: 'walnut', btn: 'linear-gradient(#f3e0c2,#cfa574)' },
@@ -603,7 +603,8 @@ const SKINS = [
   { k: 'train', l: 'Night Train', cosy: true, bg: '#2a130a', art: { a: 'train' }, tile: ['#2a0f0f', 100], tiles: { d: 0, o: 72, g: true }, card: ['#57263f', 'linear-gradient(135deg,#8f1f2c,#1f2d58)'], board: 'train', wood: 'cherry', btn: 'linear-gradient(#f3d08a,#c08c3a)' },
   { k: 'wizard', l: 'Wizard’s Tower', cosy: true, bg: '#1b1040', art: { a: 'wizard' }, tile: ['#1c1142', 100], tiles: { d: 0, o: 72, g: true }, card: ['#40257d', 'linear-gradient(135deg,#5a35a8,#251552)'], board: 'wizard', wood: 'ebony', btn: 'linear-gradient(#ffdc8f,#e0a53a)' }
 ];
-const skin = () => SKINS.find(x => x.k === S.settings.skin) || SKINS[0];
+const SKIN_DEF = 'library'; // how the app looks until you choose
+const skin = () => SKINS.find(x => x.k === S.settings.skin) || SKINS.find(x => x.k === SKIN_DEF);
 const LOOK_KEYS = ['bg', 'tiles', 'btns'];
 const lookNow = () => Object.fromEntries(LOOK_KEYS.map(k => [k, S.settings[k] ?? null]));
 function setSkin(k) {
@@ -617,7 +618,7 @@ function setSkin(k) {
 function moveToSkins() {
   const st = S.settings, had = lookNow();
   if (had.bg || had.tiles) st.looks = Object.assign({}, st.looks, { classic: had });
-  st.skin = 'study'; st.bg = st.tiles = null;
+  st.skin = SKIN_DEF; st.bg = st.tiles = null;
   if (st.boardTheme === 'green') st.boardTheme = null;
   saveSettings();
 }
@@ -1080,8 +1081,8 @@ function renderLook() {
       ${CZ_FX[bg.a] ? `<label class="lo-r"><span class="grow"><b>Moving background</b></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setMotion" aria-label="Moving background"${st.motion !== false ? ' checked' : ''}></span></label>` : ''}
       ${row('setTiles', 'Tiles', tl.def ? 'Liquid glass' : tl.c ? 'Your colour' : tl.d != null || tl.o != null ? 'Adjusted' : ownTabs('tiles').length ? 'Different on each tab' : 'Theme colour')}
       ${row('setBtns', 'Buttons', ownTabs('btns').length ? 'Different on each tab' : bt.p || bt.b ? 'Your colour' : 'Theme colour')}
-      ${row('setBoard', 'Board, pieces and sounds', st.boardTheme ? nm(BOARDS, st.boardTheme) : 'Match theme')}
-      ${row('setWood', 'Shelf wood', st.shelfWood || !cur.wood ? esc(woodOf()[1]) : 'Match theme')}
+      ${row('setBoard', 'Board, pieces and sounds', esc(boardOf(st.boardTheme || cur.board)[1]))}
+      ${row('setWood', 'Shelf wood', esc(woodOf()[1]))}
       ${row('setDecor', 'Shelf decorations', decorSub())}</div>
     <p class="mute small lo-n">Each theme remembers your own background, tiles and buttons. A board or profile card you pick yourself stays the same in every theme. The background and tiles you had before are under Classic.</p>`;
   $$('[data-skin-k]', v).forEach(b => b.onclick = () => { const k = b.dataset.skinK, y = scrollY; if (k === skin().k) return; setSkin(k); rerender(); scrollTo(0, y); const f = $(`[data-skin-k="${k}"]`); if (f) f.focus({ preventScroll: true }); });
@@ -3515,8 +3516,8 @@ function gameMenu() {
 async function deleteGame(id) { S.games = S.games.filter(x => x.id !== id); await DB.del('games', id); }
 
 /* ---------------- look: theme, board colours, piece styles ---------------- */
-const BOARDS = [['walnut', 'Walnut', '#edd9b4', '#a9754b'], ['slate', 'Slate', '#c9ced5', '#66717f'], ['vice', 'Vice', '#ffd9ec', '#2a9da6'], ['green', 'Green', '#ebecd0', '#779556'], ['brown', 'Brown', '#f0d9b5', '#b58863'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['grey', 'Grey', '#e2e2df', '#9e9c97'], ['purple', 'Purple', '#efe9f7', '#8e78b8'], ['coral', 'Coral', '#f6e7d8', '#cf8a6d'], ['ice', 'Ice', '#eef4f8', '#7fa6c4']];
-const COSY_BOARDS = [['cabin', 'Fireside Cabin', '#efd3a4', '#a35a2c'], ['rainy', 'Rainy Window', '#d5e0e8', '#5d7f99'], ['autumn', 'Autumn Porch', '#f3d9ae', '#b5532e'], ['snowed', 'Snowed In', '#eef4fa', '#7f9fc0'], ['library', 'Old Library', '#f0dfba', '#8a3a35'], ['candle', 'Candlelight', '#f2d8a4', '#8f5230'], ['camp', 'Campfire', '#e6dcc8', '#5b6596'], ['cafe', 'Coffee House', '#f3e4cd', '#a47551'], ['garden', 'Cottage Garden', '#fbf6e6', '#94b07c'], ['train', 'Night Train', '#f1e0c0', '#4d6296'], ['wizard', 'Wizard’s Tower', '#e4dcf2', '#7a68ab']]; // each goes with its theme (Match theme)
+const BOARDS = [['walnut', 'Walnut', '#edd9b4', '#a9754b'], ['slate', 'Slate', '#c9ced5', '#66717f'], ['vice', 'Vice', '#ffd9ec', '#2a9da6'], ['green', 'Green', '#ebecd0', '#779556'], ['brown', 'Brown', '#f0d9b5', '#b58863'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['grey', 'Grey', '#e2e2df', '#9e9c97'], ['purple', 'Purple', '#efe9f7', '#8e78b8'], ['coral', 'Coral', '#f6e7d8', '#cf8a6d'], ['ice', 'Ice', '#eef4f8', '#7fa6c4'], ['library', 'Library red', '#f0dfba', '#8a3a35']];
+const COSY_BOARDS = [['cabin', 'Fireside Cabin', '#efd3a4', '#a35a2c'], ['rainy', 'Rainy Window', '#d5e0e8', '#5d7f99'], ['autumn', 'Autumn Porch', '#f3d9ae', '#b5532e'], ['snowed', 'Snowed In', '#eef4fa', '#7f9fc0'], ['candle', 'Candlelight', '#f2d8a4', '#8f5230'], ['camp', 'Campfire', '#e6dcc8', '#5b6596'], ['cafe', 'Coffee House', '#f3e4cd', '#a47551'], ['garden', 'Cottage Garden', '#fbf6e6', '#94b07c'], ['train', 'Night Train', '#f1e0c0', '#4d6296'], ['wizard', 'Wizard’s Tower', '#e4dcf2', '#7a68ab']]; // each goes with its theme (Match theme)
 const boardOf = k => BOARDS.find(x => x[0] === k) || COSY_BOARDS.find(x => x[0] === k) || BOARDS[0];
 const PIECE_SETS = [['cburnett', 'Classic'], ['merida', 'Merida'], ['chessnut', 'Chessnut'], ['fantasy', 'Fantasy'], ['celtic', 'Celtic'], ['spatial', 'Spatial'], ['papercut', 'Papercut']];
 const pieceCss = {};
@@ -6585,7 +6586,7 @@ function squarePhoto(file, size) {
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
 const SYNC_KEYS = ['xp', 'decor', 'decorX', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks', 'motion'];
-const SYNC_DEF = { xp: null, decor: null, decorX: null, skin: 'study', motion: null, looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_DEF = { xp: null, decor: null, decorX: null, skin: 'library', motion: null, looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, acct: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const gistOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -6669,7 +6670,7 @@ async function syncNow(opts = {}) {
       const st = {}, bs = base.settings || {}, rs = rem.settings || {};
       for (const k of SYNC_KEYS) {
         const lv = S.settings[k] ?? null, rv = k in rs ? rs[k] : lv, hl = hsh(lv), hr = hsh(rv);
-        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && hl === hsh(SYNC_DEF[k] ?? null)) ? rv : k === 'xp' ? xpMerge(lv, rv) : lv;
+        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && (hl === hsh(SYNC_DEF[k] ?? null) || (k === 'skin' && lv === 'study'))) ? rv : k === 'xp' ? xpMerge(lv, rv) : lv;
       }
       // activity: mine + everyone else's
       const mine = actOp(S.activity, c.others || {}, -1);
