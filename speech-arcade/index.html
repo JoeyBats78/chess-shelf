@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chatterbox Island</title>
+<meta name="claude:search" content="Speech and language games for grades 1 to 7, played in teams on one screen. Pick a target such as R at the beginning of words, past tense verbs or WH questions, then play bowling, basketball, volleyball, battleship, a race, soccer, mini golf, fishing, a prize wheel, matching pairs and more (16 games), with silly power-ups. Each team can build and name its own cartoon character. Looks like an adventure map: every game is a place on a sunny island. A Baamboozle-style quiz game for speech therapy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Andika:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header class="hero">
+    <div><h1>Chatterbox Island</h1><p class="sub">Where shall we go today?</p></div>
+    <div><div id="mode" class="modes" role="group" aria-label="Where are we playing?"></div><p id="modeLine"></p></div>
+  </header>
+
+  <div class="front">
+    <section aria-labelledby="gamesTitle">
+      <div class="row finder">
+        <h2 id="gamesTitle" aria-live="polite">Featured</h2>
+        <button id="pickFeatured" class="btn plain small">Choose my 8</button><button id="showFeatured" class="btn small" hidden>Back to Featured</button>
+        <input id="findGame" type="search" placeholder="Search games" aria-label="Search all games" autocomplete="off"><select id="findCat" aria-label="Game category"></select>
+        <button id="surprise" class="btn plain small">Surprise me</button>
+      </div>
+      <div id="gameList" class="game-list" role="radiogroup" aria-label="Pick a game"></div>
+    </section>
+    <section class="mission" id="mission" aria-labelledby="h-mission">
+      <h2 id="h-mission">Pack your words</h2>
+      <div class="quick">
+        <h3>Speech sounds</h3>
+        <div id="soundRows"></div>
+        <button id="addSound" class="chip" data-addsound="1">+ Add another sound</button>
+        <h3>Language skills</h3>
+        <div class="combo"><input id="skillBox" data-combo="skill" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="comboList" aria-label="Language skill or my own cards" autocomplete="off" placeholder="Pick or type a skill"><button class="arrow" data-open="skillBox" tabindex="-1" aria-label="Show all skills"></button></div>
+        <div id="skillChips" class="row"></div>
+      </div>
+      <button id="browse" class="btn plain">See skills and my own cards</button>
+    </section>
+  </div>
+
+  <section class="band targets" aria-labelledby="h-targets">
+    <h2 id="h-targets">Skills and my own cards</h2>
+    <div class="row tabs" role="tablist" id="tabs"></div>
+    <div id="library"></div>
+  </section>
+
+  <section class="band pile" aria-labelledby="h-pile">
+    <div class="row head">
+      <h2 id="h-pile">Cards in the pile</h2>
+      <button id="flip" class="btn plain">Practice cards without a game</button>
+      <button id="clearPile" class="btn plain">Clear all</button>
+    </div>
+    <div class="row" id="chosen"></div>
+    <div class="row" id="pileOpts"></div>
+    <p class="note" id="pileNote"></p>
+    <div id="pile" class="thumbs"></div>
+    <button id="morePile" class="btn plain" hidden>Show all cards</button>
+  </section>
+
+  <section class="band teams" aria-labelledby="h-teams">
+    <h2 id="h-teams">Who’s playing?</h2>
+    <div class="row" id="teamCount" role="group" aria-label="Number of teams"></div>
+    <div id="teamList" class="team-list"></div>
+    <h3>Game settings</h3>
+    <div class="settings" id="settings"></div>
+    <p class="note" id="modeTip">Virtual therapy: share this tab or window with its sound turned on. Every choice has a number or name to say, and nothing depends on timing, so video delay doesn’t matter. Handy keys: number keys choose, O is OK, N saves a card for later, H says the word, A shows the answer.</p>
+  </section>
+
+  <div class="startbar"><div id="barTeams" class="bar-teams"></div><div id="startInfo"></div><button id="start" class="btn hot big">Set sail!</button></div>
+</main>
+
+<main id="play" hidden>
+  <div class="topbar">
+    <button id="quit" class="btn small">Exit</button>
+    <div id="scores" class="scores"></div>
+    <button id="mute" class="btn small" aria-label="Sound on or off"></button>
+    <button id="full" class="btn small">Full screen</button>
+    <button id="finish" class="btn small">Finish</button>
+  </div>
+  <div id="board" class="board"></div>
+</main>
+
+<div id="overlay" class="overlay" hidden></div>
+<div id="dialog" class="overlay" hidden></div>
+<div id="comboList" class="combo-list" role="listbox" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="cards.js"></script>
+<script src="pics.js"></script>
+<script src="app.js"></script>
+<script src="games.js"></script>
+<script src="games2.js"></script>
+<script src="setup.js"></script>
+<script src="maker.js"></script>
+<script>boot()</script>
+</body>
+</html>
