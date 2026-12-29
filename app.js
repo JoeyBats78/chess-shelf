@@ -1160,7 +1160,7 @@ function readingNow() {
 function shelfOptsSheet() {
   const so = shelfSort(), gold = shelfView() === 'gold', cur = S.settings.shelfWood || (skin().wood ? '' : woodOf()[0]);
   openSheet(`<h3>Shelf options</h3><div class="field"><span>Sort books by</span><div class="snd-grid" role="radiogroup" aria-label="Sort books">${SHELF_SORTS.filter(x => !gold || x[0] !== 'progress').map(([k, l]) => `<button type="button" role="radio" class="snd-opt${so === k ? ' on' : ''}" aria-checked="${so === k}" data-so="${k}">${gold && k === 'recent' ? 'Latest first' : l}</button>`).join('')}</div></div>
-    ${so === 'custom' ? '<p class="mute small">Hold a book on the shelf, then drag it where you want it.</p>' : ''}
+    ${so === 'custom' ? '<p class="mute small">Hold a book on the shelf, then drag it where you want it. Hold and let go to design its cover.</p>' : ''}
     ${gold ? '' : `<div class="field"><span>Shelf wood</span>${woodGrid(cur)}</div><button class="btn set-wide" id="soDecor">Shelf decorations</button>`}<div class="acts"><button class="btn primary" data-x>Done</button></div>`, sh => {
     $$('[data-so]', sh).forEach(b => b.onclick = () => {
       const k = b.dataset.so; if (k === 'custom' && !S.settings.shelfOrder) S.settings.shelfOrder = sortBooks(S.books.slice(), so, false).map(x => x.id); // start from what is on screen now
@@ -1201,8 +1201,7 @@ function renderShelf() {
     $('#dcMore').onclick = decorSheet; $('#dcDone').onclick = placeEnd;
     layoutShelf(list); bindShelfDrag($('#bookcase'), false); return;
   }
-  const sub = so === 'custom' && list.length > 1 ? 'Hold a book and drag it where you want it. Hold and let go to design its cover.' : '';
-  v.innerHTML = `${shelfHead(gold ? 'gold' : '3d', gold ? '' : readingNow())}${sub ? `<p class="sub sh-sub">${sub}</p>` : ''}
+  v.innerHTML = `${shelfHead(gold ? 'gold' : '3d', gold ? '' : readingNow())}
     <div class="bookcase ${gold ? 'rc' : 'wood-' + esc(woodOf()[0])}${so === 'custom' ? ' arrange' : ''}" id="bookcase"></div>
     ${gold ? '' : '<div class="dropzone" id="drop">Drop chess books here: PDF, EPUB, TXT, HTML, Word (.docx), comic archives (.cbz) or any other file. PGN files go to Games.</div>'}`;
   bindShelfHead(v);
@@ -1267,12 +1266,21 @@ function layoutShelf(list) {
   $$('[data-book]', bc).forEach(b => b.onclick = () => pullBook(b));
 }
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-// the book slides out of the shelf, then its page opens; it goes back in when that closes
+const BK_LEAF = `<svg viewBox="0 0 90 136" preserveAspectRatio="none" aria-hidden="true"><path d="M12 14h52M12 22h66M12 29h60M12 100h66M12 107h62M12 114h66M12 121h40" stroke="#8d8068" stroke-width="2" opacity=".55"/><rect x="18" y="38" width="54" height="54" fill="#ece0c4"/><path d="${Array.from({ length: 32 }, (_, i) => { const y = i >> 2; return `M${18 + 6.75 * ((i % 4) * 2 + (y % 2 ? 0 : 1))} ${38 + 6.75 * y}h6.75v6.75h-6.75z`; }).join('')}" fill="#a98a5c"/></svg>`;
+// the book slides out of the shelf and opens, then its page comes up; behind that it closes and goes back in
 function pullBook(el) {
   const id = el.dataset.book; if ($('.book.out')) return;
   if (calm()) { openBookSheet(id); return; }
+  const b = el.getBoundingClientRect(), w = el.offsetWidth, parts = document.createElement('template');
+  el.style.setProperty('--dx', Math.round(Math.max(0, Math.min(w * 1.36 - b.left, innerWidth - 10 - b.left - w * 1.12))) + 'px'); // the cover needs room on the left
+  parts.innerHTML = `<span class="face leaf">${BK_LEAF}</span><span class="face turn">${BK_LEAF}</span><span class="face inside"></span>`;
+  const add = [...parts.content.children]; $('.face.front', el).before(...add);
   el.classList.add('out');
-  setTimeout(() => { if (S.route === 'shelf' && $('#sheetWrap').hidden && !layersOpen()) openBookSheet(id); setTimeout(() => el.classList.remove('out'), 500); }, 300);
+  setTimeout(() => el.classList.add('opening'), 170);
+  setTimeout(() => {
+    if (S.route === 'shelf' && $('#sheetWrap').hidden && !layersOpen()) openBookSheet(id);
+    setTimeout(() => { el.classList.remove('opening', 'out'); setTimeout(() => add.forEach(x => x.remove()), 460); }, 350);
+  }, 560);
 }
 /* ---------------- SHELF DECORATIONS ----------------
    Each one takes a book's place in the library. A decoration keeps its own place in the row of things on the shelf;

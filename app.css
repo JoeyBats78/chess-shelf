@@ -1462,3 +1462,19 @@ button.pc-pts{all:unset;cursor:pointer;position:relative}button.pc-pts::after{co
 .sk-grid+h2{margin-top:20px}
 label.lo-r{cursor:pointer}
 :root[data-cosy] .plan-top span{background:color-mix(in srgb,var(--bg) 74%,transparent);border-radius:99px;padding:3px 9px}
+/* ---------- a book opens when you tap it ---------- */
+.book .face.front,.book .face.inside{transform-origin:0 50%;transition:transform .32s cubic-bezier(.35,.1,.3,1)}
+.book.out{transition-duration:.22s}
+.book.opening{transform:translateX(var(--dx,0px)) translateY(-34px) translateZ(80px) rotateY(0deg) scale(1.1);transition-duration:.3s}
+.face.leaf,.face.turn,.face.inside{pointer-events:none;border-radius:1px 4px 4px 1px;overflow:hidden}
+.face.leaf,.face.turn{inset:3px 3px 3px 1px;background:linear-gradient(90deg,#cdbd98,#f3e9d2 14%,#faf3e2 60%,#efe4ca)}
+.face.leaf{transform:translateZ(calc(var(--d)/2 - 2px))}.face.leaf svg,.face.turn svg{display:block;width:100%;height:100%}
+.face.turn{transform-origin:0 50%;backface-visibility:visible;transform:translateZ(calc(var(--d)/2 - 1px)) rotateY(0deg);visibility:hidden;transition:transform .2s ease-in,visibility 0s .2s}
+.face.inside{inset:0;transform:translateZ(calc(var(--d)/2)) rotateY(0deg) translateX(100%) rotateY(180deg);background:linear-gradient(90deg,#0000 88%,#0005),#e9dcc0;box-shadow:inset 0 0 0 4px var(--spine)}
+.opening .face.front{transform:translateZ(calc(var(--d)/2)) rotateY(-152deg)}
+.opening .face.inside{transform:translateZ(calc(var(--d)/2)) rotateY(-152deg) translateX(100%) rotateY(180deg)}
+.opening .face.turn{transform:translateZ(calc(var(--d)/2 - 1px)) rotateY(-138deg);visibility:visible;transition:transform .28s .12s cubic-bezier(.35,.1,.3,1),visibility 0s .12s}
+.book:has(.leaf):not(.opening) .face.front,.book:not(.opening) .face.inside{transition-delay:.08s}
+.book:has(.leaf) .face.front{transform:translateZ(calc(var(--d)/2)) rotateY(0deg)}.book.opening:has(.leaf) .face.front{transform:translateZ(calc(var(--d)/2)) rotateY(-152deg)}
+.book:has(.leaf) .ribbon{transform:translateZ(calc(var(--d)/2 - 6px))}
+.book.opening .face.front{box-shadow:inset 3px 0 6px rgba(0,0,0,.35)} /* its glow would cut through the turning cover */
