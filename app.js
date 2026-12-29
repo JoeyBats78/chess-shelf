@@ -34,7 +34,7 @@ const P = {
   more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   book: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
-  chev: '<path d="M6 9l6 6 6-6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 20.5c1-4 4-6 8-6s7 2 8 6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',
   grid: '<path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/>',
@@ -222,11 +222,11 @@ async function copyText(t, msg) {
 function lockScroll() { document.body.style.overflow = (!$('#reader').hidden || !$('#boardView').hidden) ? 'hidden' : ''; }
 
 /* ---------------- router ---------------- */
-const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore, look: renderLook, profile: renderProfile, settings: renderSettings };
-const TAB_OF = { books: 'shelf', games: 'train', look: 'more', profile: 'more', settings: 'more' };
+const ROUTES = { home: renderHome, shelf: renderShelf, books: renderRecs, train: renderTrain, games: renderGames, more: renderMore, look: renderLook, profile: renderProfile, settings: renderSettings, account: renderAccount };
+const TAB_OF = { books: 'shelf', games: 'train', look: 'more', profile: 'more', settings: 'more', account: 'more' };
 const tabY = {}; // each page keeps its place while you are on another one
 function route() {
-  $('#toast').classList.remove('on');
+  $('#toast').classList.remove('on'); acLink();
   const r = (location.hash || '#home').slice(1);
   const was = S.route; tabY[was] = scrollY;
   S.route = ROUTES[r] ? r : 'home'; if (S.route !== 'shelf') S.ui.placing = false;
@@ -923,16 +923,18 @@ function renderProfile() {
 function renderSettings() {
   const st = S.settings, v = $('#view');
   v.innerHTML = `${backHead('more', 'More', 'Account settings')}<div class="mo">
+    ${moGroup('Account', moRow('setAcct', 'user', '#81b64c', acOn() ? esc(SY.acct.email) : 'Log in or create an account', acOn() ? syncStatusHTML() : acGone() ? '<span class="sync-err">Log in again to keep syncing</span>' : 'Your shelf on every device', { subId: acOn() ? 'setSyncSt' : '' }))}
     ${moGroup('Look', moRow('setLook', 'palette', '#d99bea', 'Themes and colours', `${esc(skin().l)} · background, tiles, buttons, board, pieces and sounds`))}
     ${moGroup('Puzzles', `<label class="mo-r"><span class="fa-ic" style="background:#81b64c">${icon('fwd')}</span><span class="grow"><b>Auto-next</b><small>Go on after a correct solve</small></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setPzAuto" aria-label="Auto-next puzzle after correct solve" ${st.pzAuto ? 'checked' : ''}></span></label>
       <button class="mo-r" id="setPzXl">${pxXlLabel()}</button>`)}
-    ${moGroup('Sync and backup', moRow('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync across devices' : 'Set up sync', syncStatusHTML(), { subId: 'setSyncSt' }) + moRow('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + moRow('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + moRow('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
+    ${moGroup(acOn() ? 'Backup' : 'Sync and backup', (acOn() ? '' : moRow('setSync', 'sync', '#5fa8a0', syncOn() ? 'Sync with GitHub' : 'Sync with GitHub instead', syncOn() ? syncStatusHTML() : 'For people who already use it', { subId: 'setSyncSt' })) + moRow('setExport', 'save', '#7fb8f0', 'Download backup', 'Shelf, progress, games and activity') + moRow('setImport', 'upload', '#7fb8f0', 'Restore backup', 'Book files are re-attached separately') + moRow('setPgn', 'copy', '#f2a541', 'Copy games', `${S.games.length} game${S.games.length === 1 ? '' : 's'} as PGN`))}
     ${moGroup('About', `<p class="small">${DB.ok ? 'Books, progress and games are kept in this browser on this device.' : 'This browser view blocks saving, so anything you add is kept only until you close the page.'} <span id="moEst"></span></p>
       <details><summary>Credits</summary><p class="mute small">Chess pieces by Colin M.L. Burnett (CC BY-SA 3.0). Analysis by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a>, free software under the GNU GPL v3 (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">source</a>, browser build <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a>). Dictionary from <a href="https://wordnet.princeton.edu" target="_blank" rel="noopener">WordNet 3.1</a>, © 2011 Princeton University. Fonts under the SIL Open Font License. Book list grouped by rank (chess.com rapid rating) as you provided it.</p></details>`)}</div>`;
   $('#setLook').onclick = () => { location.hash = '#look'; };
   $('#setPzAuto').onchange = e => { st.pzAuto = e.target.checked; saveSettings(); };
   $('#setPzXl').onclick = e => pxXlToggle(e.currentTarget);
-  $('#setSync').onclick = syncSheet;
+  $('#setAcct').onclick = () => { location.hash = '#account'; };
+  if ($('#setSync')) $('#setSync').onclick = syncSheet;
   $('#setExport').onclick = exportBackup;
   $('#setImport').onclick = () => $('#fileBackup').click();
   $('#setPgn').onclick = () => { if (!S.games.length) { toast('No games saved yet'); return; } copyText(S.games.map(g => K.toPgn(g)).join('\n'), `Copied ${S.games.length} games`); };
@@ -6417,7 +6419,7 @@ function squarePhoto(file, size) {
   });
 }
 
-/* ---------------- sync across devices (a secret gist in the user's own GitHub account) ----------------
+/* ---------------- sync across devices (a Chess Shelf account, or a secret gist in the user's own GitHub account) ----------------
    Each device keeps the hash of every item as it was at the last sync ("base"). A three-way merge
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
@@ -6425,8 +6427,11 @@ const SYNC_FILE = 'chess-shelf-sync.json';
 const SYNC_KEYS = ['xp', 'decor', 'decorX', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks'];
 const SYNC_DEF = { xp: null, decor: null, decorX: null, skin: 'study', looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
-const SY = { cfg: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
-const syncOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
+const SY = { cfg: null, acct: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
+const gistOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
+const acOn = () => !!(SY.acct && SY.acct.rt);              // logged in on this device
+const acGone = () => !!(SY.acct && !SY.acct.rt && SY.acct.gone); // the login ended by itself
+const syncOn = () => acOn() || gistOn();
 const saveSyncCfg = () => DB.put('kv', SY.cfg, 'sync');
 function devName() {
   const u = navigator.userAgent;
@@ -6472,6 +6477,7 @@ function combineBook(l, r) { // both devices changed the same book: keep the fur
   return Object.assign({}, l, { progress: Math.max(l.progress || 0, r.progress || 0), done: !!(l.done || r.done), pos: far.pos, marks: Object.values(Object.fromEntries([...(r.marks || []), ...(l.marks || [])].map(m => [m.id, m]))), lastOpened: Math.max(l.lastOpened || 0, r.lastOpened || 0) });
 }
 async function readRemote() {
+  if (acOn()) return acRead();
   const g = await gh('/gists/' + SY.cfg.gistId);
   const f = g.files && g.files[SYNC_FILE];
   if (!f) return null;
@@ -6479,6 +6485,7 @@ async function readRemote() {
   if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
   try { const d = JSON.parse(txt || '{}'); return d && d.app === 'chess-shelf-sync' ? d : null; } catch (e) { return null; }
 }
+const syncPrintAll = () => syncPrint() + hsh(Object.entries(S.activity).filter(([, d]) => Object.keys(d).length)); // a day with nothing in it isn't news
 async function syncNow(opts = {}) {
   if (!syncOn()) return false;
   if (SY.busy) { SY.again = true; return SY.busy; }
@@ -6487,6 +6494,11 @@ async function syncNow(opts = {}) {
     const c = SY.cfg, base = c.base || {};
     let changedHere = false;
     try {
+      if (acOn() && c.rev && c.upl === syncPrintAll() && await acRev() === c.rev) { // nothing new on either side
+        c.last = Date.now(); SY.err = ''; SY.dirty = false; await saveSyncCfg();
+        if (opts.report) toast('Everything is up to date');
+        return true;
+      }
       const rem = (await readRemote()) || { books: [], games: [], tasks: [], settings: {}, activity: {}, devices: {} };
       // collections
       const books = merge3(S.books.map(bookOut), rem.books || [], base.books, combineBook);
@@ -6501,7 +6513,8 @@ async function syncNow(opts = {}) {
       }
       // activity: mine + everyone else's
       const mine = actOp(S.activity, c.others || {}, -1);
-      const acts = Object.assign({}, rem.activity || {}); acts[c.dev] = mine;
+      const acts = Object.assign({}, rem.activity || {}); for (const d in c.acts || {}) if (!acts[d]) acts[d] = c.acts[d]; // devices known from where this one synced before
+      acts[c.dev] = mine;
       let others = {}; for (const d in acts) if (d !== c.dev) others = actOp(others, acts[d], 1);
       // apply locally
       SY.quiet = true;
@@ -6523,20 +6536,23 @@ async function syncNow(opts = {}) {
         if (hsh(act) !== hsh(S.activity)) { S.activity = act; changedHere = true; }
         xpSweep(true);
         await DB.put('kv', S.activity, 'activity');
+        c.others = others; c.acts = acts; await saveSyncCfg(); // goes with the activity just saved, even if the upload below fails
       } finally { SY.quiet = false; }
       // write back
       const doc = { app: 'chess-shelf-sync', v: 1, at: new Date().toISOString(), books: S.books.map(bookOut), games: S.games, tasks: S.tasks, notes: S.notes, settings: st, activity: acts, devices: Object.assign({}, rem.devices, { [c.dev]: { name: c.devName, at: Date.now() } }) };
       if (hsh(doc.books) !== hsh(rem.books || []) || hsh(doc.games) !== hsh(rem.games || []) || hsh(doc.tasks) !== hsh(rem.tasks || []) || hsh(doc.notes) !== hsh(rem.notes || []) || hsh(st) !== hsh(rem.settings || {}) || hsh(acts) !== hsh(rem.activity || {}) || !rem.devices || !rem.devices[c.dev]) {
-        await gh('/gists/' + c.gistId, { method: 'PATCH', body: JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(doc) } } }) });
+        if (acOn()) await acWrite(doc);
+        else await gh('/gists/' + c.gistId, { method: 'PATCH', body: JSON.stringify({ files: { [SYNC_FILE]: { content: JSON.stringify(doc) } } }) });
       }
       c.base = { books: baseOf(doc.books), games: baseOf(S.games), tasks: baseOf(S.tasks), notes: baseOf(S.notes), settings: Object.fromEntries(SYNC_KEYS.map(k => [k, hsh(st[k])])) };
-      SY.upl = syncPrint(); c.others = others; c.last = Date.now(); c.devices = doc.devices; SY.err = ''; SY.dirty = false;
+      SY.upl = syncPrint(); if (acOn()) { c.rev = SY.rev; c.upl = syncPrintAll(); } c.last = Date.now(); c.devices = doc.devices; SY.clash = 0; SY.err = ''; SY.dirty = false;
       await saveSyncCfg();
       if (changedHere) { applyLook(); rerender(); if (!opts.quiet) toast('Synced with your other devices'); }
       else if (opts.report) toast('Everything is up to date');
       return true;
     } catch (e) {
-      SY.err = e.status === 401 ? 'GitHub no longer accepts this token (it may have expired). Paste a new one to keep syncing.'
+      if (e.clash) { SY.clash = (SY.clash || 0) + 1; if (SY.clash < 4) { SY.again = true; return false; } } // another device saved first: go again with its changes
+      SY.err = e.ac ? acErr(e) : acOn() ? acErr(e) : e.status === 401 ? 'GitHub no longer accepts this token (it may have expired). Paste a new one to keep syncing.'
         : e.status === 404 ? 'The sync file was not found in your GitHub account. Disconnect and connect again to make a new one.'
         : e.status === 403 ? 'GitHub refused the request. Make sure the token has the “gist” box ticked.'
         : navigator.onLine === false ? "You're offline. Changes will sync when you're back online."
@@ -6546,7 +6562,8 @@ async function syncNow(opts = {}) {
     } finally {
       SY.busy = null;
       const sh = $('#syncStatus'); if (sh) sh.innerHTML = syncStatusHTML();
-      if (SY.again) { SY.again = false; scheduleSync(1500); }
+      const sa = $('#setSyncSt'); if (sa && syncOn()) sa.innerHTML = syncStatusHTML();
+      if (SY.again) { SY.again = false; scheduleSync(SY.clash ? 400 : 1500); }
       else if (syncOn() && SY.upl && syncPrint() !== SY.upl) scheduleSync(3000); // something was saved while this sync ran
     }
   })();
@@ -6558,7 +6575,7 @@ function ago(t) { if (!t) return 'never'; const s = (Date.now() - t) / 1000; ret
 function syncStatusHTML() {
   if (!syncOn()) return '<span class="mute">Off. Your progress stays on this device only.</span>';
   const others = Object.entries(SY.cfg.devices || {}).filter(([k]) => k !== SY.cfg.dev).map(([, d]) => `${esc(d.name)} (${ago(d.at)})`);
-  return `${SY.err ? `<span class="sync-err">${esc(SY.err)}</span><br>` : ''}<span class="sync-ok">${icon('check')} On</span> as <b>@${esc(SY.cfg.login || 'you')}</b> · synced ${SY.busy ? 'now…' : ago(SY.cfg.last)}${others.length ? `<br><span class="mute">Other devices: ${others.join(', ')}</span>` : ''}`;
+  return `${SY.err ? `<span class="sync-err">${esc(SY.err)}</span><br>` : ''}<span class="sync-ok">${icon('check')} On</span>${acOn() ? '' : ` as <b>@${esc(SY.cfg.login || 'you')}</b>`} · synced ${SY.busy ? 'now…' : ago(SY.cfg.last)}${others.length ? `<br><span class="mute">Other devices: ${others.join(', ')}</span>` : ''}`;
 }
 function syncSheet() {
   const on = syncOn();
@@ -6580,7 +6597,7 @@ function syncSheet() {
     const now = $('#syNow', s); if (now) now.onclick = async () => { now.disabled = true; $('#syncStatus', s).innerHTML = syncStatusHTML().replace(/synced [^·<]*/, 'syncing…'); await syncNow({ report: true }); now.disabled = false; };
     const off = $('#syOff', s); if (off) off.onclick = async () => {
       if (!await confirmSheet('Turn off sync on this device?', 'Your data stays on this device and in your GitHub gist. Other devices keep syncing.', 'Turn off')) return;
-      SY.cfg = { dev: SY.cfg.dev, devName: SY.cfg.devName }; SY.err = ''; await saveSyncCfg(); toast('Sync turned off on this device');
+      delete SY.cfg.token; delete SY.cfg.gistId; SY.cfg.base = {}; SY.err = ''; await saveSyncCfg(); toast('Sync turned off on this device');
     };
   });
 }
@@ -6598,7 +6615,7 @@ async function connectSync(token, btn) {
     if (!gist) gist = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Chess Shelf sync data (used by the Chess Shelf app)', public: false, files: { [SYNC_FILE]: { content: JSON.stringify({ app: 'chess-shelf-sync', v: 1, books: [], games: [], tasks: [], settings: {}, activity: {}, devices: {} }) } } }) }, token);
     const same = SY.cfg && SY.cfg.gistId === gist.id;
     SY.cfg = Object.assign({ dev: uid(), devName: devName() }, SY.cfg || {}, { token, gistId: gist.id, login: me.login });
-    if (!same) { SY.cfg.base = {}; SY.cfg.others = {}; }
+    if (!same) SY.cfg.base = {};
     await saveSyncCfg();
     closeSheet();
     toast('Connected. Syncing…');
@@ -6609,13 +6626,184 @@ async function connectSync(token, btn) {
     if (btn) { btn.disabled = false; btn.textContent = 'Turn on sync'; }
   }
 }
+/* ---------------- ACCOUNT: log in with email and password (Supabase) ----------------
+   Optional: everything works without it. Each account has one private row (table shelves) that only it can read or
+   change; the database checks that, so the key below is a public one and safe to ship. No library, just fetch. */
+const SB = { url: 'https://lmqssircykhmgxprocrg.supabase.co', key: 'sb_publishable_8YiON7UoGSmEv5BN5uFqAw_xwmtXBm5', home: 'https://joeybats78.github.io/chess-shelf/' };
+const AC = { mode: 'in', email: '', link: null, sent: '' };
+const saveAcct = () => DB.put('kv', SY.acct, 'acct');
+async function acFetch(path, o = {}) { // o: method, body, token, headers
+  let r;
+  try {
+    r = await fetch(SB.url + path, { method: o.method || (o.body ? 'POST' : 'GET'), cache: 'no-store', body: o.body ? (typeof o.body === 'string' ? o.body : JSON.stringify(o.body)) : undefined,
+      headers: Object.assign({ apikey: SB.key }, o.body ? { 'Content-Type': 'application/json' } : {}, o.token ? { Authorization: 'Bearer ' + o.token } : {}, o.headers) });
+  } catch (x) { throw Object.assign(new Error('offline'), { ac: true, code: 'offline' }); }
+  let d = null; try { d = await r.json(); } catch (x) { /* no body */ }
+  if (!r.ok) throw Object.assign(new Error('Account ' + r.status), { ac: true, status: r.status, code: (d && (d.error_code || (typeof d.code === 'string' && d.code) || d.error)) || '', msg: (d && (d.msg || d.message || d.error_description)) || '' });
+  return d;
+}
+function acErr(e) {
+  const k = e.code || '';
+  if (k === 'offline') return navigator.onLine === false ? 'You’re offline. Everything is saved here and will sync when you’re back online.' : 'Couldn’t reach your account. Everything is still saved on this device.';
+  if (k === 'invalid_credentials' || k === 'invalid_grant') return 'That email and password don’t match.';
+  if (k === 'email_not_confirmed') return 'Confirm your email first: open the link we sent you, then log in.';
+  if (k === 'user_already_exists' || k === 'email_exists') return 'There is already an account with that email. Log in instead.';
+  if (k === 'weak_password') return 'That password is too easy to guess. Try a longer one.';
+  if (k === 'same_password') return 'That is already your password. Choose a new one.';
+  if (k === 'email_address_not_authorized') return 'Email can’t be sent to that address yet. New accounts aren’t open to everyone.';
+  if (k === 'email_address_invalid' || k === 'validation_failed') return 'Check that email address.';
+  if (k === 'signup_disabled') return 'New accounts are closed right now.';
+  if (k === 'over_email_send_rate_limit') return 'Too many emails were sent. Wait an hour, then try again.';
+  if (e.status === 429) return 'Too many tries. Wait a minute, then try again.';
+  if (k === 'login') return 'You were logged out. Log in again to keep syncing.';
+  if (k === '23514') return 'Your shelf is too big to save to your account. Delete some old games to make room.';
+  return 'Something went wrong with your account. Everything is still saved on this device.';
+}
+const acSess = d => ({ at: d.access_token, rt: d.refresh_token, exp: Date.now() + (d.expires_in || 3600) * 1000, uid: d.user.id, email: d.user.email });
+// a fresh pass for the next request. Tabs share one login, so only one renews it at a time
+async function acToken(force) {
+  if (!force && SY.acct.exp - Date.now() > 60000) return SY.acct.at;
+  const had = SY.acct.at, renew = async () => {
+    const now = await DB.get('kv', 'acct').catch(() => null); if (now && now.rt) SY.acct = now;
+    if (SY.acct.at !== had && SY.acct.exp - Date.now() > 60000) return;
+    try { SY.acct = acSess(await acFetch('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: SY.acct.rt } })); }
+    catch (e) {
+      if (e.status === 400 || e.status === 401 || e.status === 403) { SY.acct = { email: SY.acct.email, uid: SY.acct.uid, gone: true }; await saveAcct(); e.code = 'login'; if (S.route === 'account' || S.route === 'settings') rerender(); }
+      throw e;
+    }
+    await saveAcct();
+  };
+  await (navigator.locks ? navigator.locks.request('chess-shelf-acct', renew) : renew());
+  return SY.acct.at;
+}
+async function acApi(path, o = {}) {
+  try { return await acFetch(path, Object.assign({ token: await acToken() }, o)); }
+  catch (e) { if (e.status !== 401 || e.code === 'login') throw e; return acFetch(path, Object.assign({}, o, { token: await acToken(true) })); }
+}
+const acRow = () => '/rest/v1/shelves?user_id=eq.' + SY.acct.uid;
+async function acRev() { const d = await acApi(acRow() + '&select=rev'); return d[0] ? d[0].rev : 0; }
+async function acRead() {
+  const d = await acApi(acRow() + '&select=rev,doc'); SY.rev = d[0] ? d[0].rev : 0;
+  return d[0] && d[0].doc && d[0].doc.app === 'chess-shelf-sync' ? d[0].doc : null;
+}
+async function acWrite(doc) { // only over the copy that was just read
+  const body = JSON.stringify({ doc }, (k, v) => typeof v === 'string' && /[\0\ud800-\udfff]/.test(v) ? v.replace(/[\0\p{Surrogate}]/gu, '') : v), headers = { Prefer: 'return=representation' };
+  let d;
+  try { d = SY.rev ? await acApi(acRow() + '&rev=eq.' + SY.rev + '&select=rev', { method: 'PATCH', body, headers }) : await acApi('/rest/v1/shelves?select=rev', { method: 'POST', body, headers }); }
+  catch (e) { if (e.status === 409) e.clash = true; throw e; }
+  if (!d[0]) throw Object.assign(new Error('clash'), { ac: true, clash: true });
+  SY.rev = d[0].rev;
+}
+async function acEnter(sess) { // logged in: this device's shelf and the account's become one
+  const c = SY.cfg;
+  if (c.uid && c.uid !== sess.uid && !await confirmSheet('Combine the shelves?', 'This device has the shelf of another account. If you go on, its books, games and progress are added to ' + sess.email + '.', 'Combine')) { acFetch('/auth/v1/logout?scope=local', { method: 'POST', token: sess.at }).catch(() => {}); return false; }
+  if (gistOn()) { if (SY.busy) await SY.busy; await syncNow({ quiet: true }); delete c.token; delete c.gistId; c.base = {}; } // the last from GitHub, then the account takes over
+  if (c.uid !== sess.uid) { c.base = {}; c.rev = 0; c.devices = {}; }
+  c.uid = sess.uid; delete c.upl; await saveSyncCfg();
+  SY.acct = sess; SY.err = ''; SY.clash = 0; await saveAcct();
+  return true;
+}
+async function acLogout() {
+  if (!await confirmSheet('Log out on this device?', 'Your shelf stays on this device and in your account. It stops syncing here until you log in again.', 'Log out')) return;
+  if (SY.busy) await SY.busy; await syncNow({ quiet: true });
+  const a = SY.acct; if (a.rt) acToken().then(t => acFetch('/auth/v1/logout?scope=local', { method: 'POST', token: t })).catch(() => {});
+  AC.mode = 'in'; AC.email = a.email; SY.acct = null; SY.err = ''; clearTimeout(SY.t); await saveAcct(); rerender(); toast('Logged out');
+}
+/* The links in emails come back to the app with a one-time pass in the address. It is only used to set a new password,
+   never to log in, so a link someone else sends can't put your shelf in their account. */
+function acLink() {
+  const h = location.hash.slice(1); if (!/(^|&)(access_token|error_description|error_code)=/.test(h)) return;
+  const q = new URLSearchParams(h), t = q.get('access_token');
+  try { history.replaceState(history.state, '', location.pathname + location.search + '#account'); } catch (e) { location.hash = '#account'; }
+  if (t && q.get('type') === 'recovery') { AC.mode = 'new'; AC.link = t; }
+  else { AC.mode = 'in'; AC.note = t ? 'Your email is confirmed. Log in to finish.' : 'That link has expired or was already used. If you were confirming your email, try logging in.'; if (t) acFetch('/auth/v1/logout?scope=local', { method: 'POST', token: t }).catch(() => {}); }
+}
+function renderAccount() {
+  const v = $('#view'), typed = $('#acForm') && $('#acForm').contains(document.activeElement); if (typed && !AC.redraw) return; // never redraw under your typing
+  AC.redraw = false;
+  const go = m => { AC.email = $('#acEmail') ? $('#acEmail').value.trim() : AC.email; AC.mode = m; AC.note = ''; AC.redraw = true; renderAccount(); paintIcons(v); };
+  if (acOn() && AC.mode !== 'new') {
+    v.innerHTML = `${backHead('settings', 'Account settings', 'Your account')}<div class="mo one">
+      <section class="mo-g"><div class="card ac-me"><span class="ac-ci">${icon('user')}</span><div class="grow"><b class="ac-em">${esc(SY.acct.email)}</b><div class="small" id="setSyncSt">${syncStatusHTML()}</div></div></div></section>
+      <div class="acts ac-acts"><button class="btn primary" id="acSync">${icon('sync')} Sync now</button></div>
+      ${moGroup('Manage', moRow('acPass', 'lock', '#7fb8f0', 'Change password', 'You stay logged in here') + moRow('acOut', 'back', '#9a958d', 'Log out', 'Your shelf stays on this device') + moRow('acDel', 'trash', '#e0685c', 'Delete account', 'Removes your shelf from your account'))}
+      <p class="mute small">Books, progress, games, notes, points and your look sync by themselves. Book files are too big to sync: add each file once per device.</p></div>`;
+    $('#acSync').onclick = async e => { const b = e.currentTarget; b.disabled = true; await syncNow({ report: true }); b.disabled = false; };
+    $('#acPass').onclick = acPassSheet; $('#acOut').onclick = acLogout; $('#acDel').onclick = acDeleteSheet;
+    return;
+  }
+  if (acGone() && !AC.email) AC.email = SY.acct.email;
+  const m = AC.mode, pw = (l, ac) => `<div class="field"><label for="acPw">${l}</label><span class="ac-pw"><input class="input" id="acPw" type="password" autocomplete="${ac}" required ${m === 'in' ? '' : 'minlength="8"'}><button type="button" class="ac-show" id="acShow" aria-pressed="false">Show</button></span></div>`,
+    em = `<label class="field"><span>Email</span><input class="input" id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value="${esc(AC.email)}"></label>`;
+  const T = { in: ['Log in', 'Pick up your shelf on any device'], up: ['Create your account', 'One shelf on all your devices'], forgot: ['Reset your password', 'We’ll email you a link'], new: ['Choose a new password', ''], sent: ['Check your email', ''] }[m];
+  v.innerHTML = `${backHead('settings', 'Account settings', T[0], T[1])}<div class="mo one"><form class="card ac-form" id="acForm">
+    ${m === 'in' || m === 'up' ? `<div class="seg ac-seg" role="tablist"><button type="button" role="tab" aria-selected="${m === 'in'}" class="${m === 'in' ? 'on' : ''}" data-ac="in">Log in</button><button type="button" role="tab" aria-selected="${m === 'up'}" class="${m === 'up' ? 'on' : ''}" data-ac="up">Create account</button></div>` : ''}
+    ${AC.note ? `<p class="ac-note">${esc(AC.note)}</p>` : ''}
+    ${m === 'sent' ? `<p>We sent a link to <b>${esc(AC.email)}</b>. ${AC.sent === 'up' ? 'Open it to confirm your email, then come back here and log in.' : 'Open it to choose a new password.'}</p><p class="mute small">Nothing after a few minutes? Look in your spam folder.</p><button type="button" class="btn primary" data-ac="in">Go to log in</button>`
+    : m === 'new' ? `${pw('New password', 'new-password')}<p class="mute small ac-hint">At least 8 characters.</p>`
+    : em + (m === 'forgot' ? '' : pw('Password', m === 'in' ? 'current-password' : 'new-password')) + (m === 'up' ? '<p class="mute small ac-hint">At least 8 characters.</p>' : '')}
+    <p class="ac-err" id="acErr" role="alert" hidden></p>
+    ${m === 'sent' ? '' : `<button class="btn primary" id="acGo">${{ in: 'Log in', up: 'Create account', forgot: 'Send the link', new: 'Save password' }[m]}</button>`}
+    ${m === 'in' ? '<button type="button" class="linkish" data-ac="forgot">Forgot password?</button>' : m === 'forgot' || m === 'new' ? '<button type="button" class="linkish" data-ac="in">Back to log in</button>' : ''}
+  </form><p class="mute small">${m === 'in' || m === 'up' ? 'An account is optional: Chess Shelf works without one, and offline. What’s already on this device is kept and added to your account.' : ''}</p></div>`;
+  $$('[data-ac]', v).forEach(b => b.onclick = () => { if (AC.mode === 'new') AC.link = null; go(b.dataset.ac); });
+  const sh = $('#acShow'); if (sh) sh.onclick = () => { const i = $('#acPw'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; sh.textContent = on ? 'Hide' : 'Show'; sh.setAttribute('aria-pressed', String(on)); };
+  $('#acForm').onsubmit = async e => {
+    e.preventDefault(); const b = $('#acGo'), er = $('#acErr'); if (!b || b.disabled) return;
+    const email = $('#acEmail') ? $('#acEmail').value.trim() : '', password = $('#acPw') ? $('#acPw').value : '', l = b.textContent, back = '?redirect_to=' + encodeURIComponent(SB.home);
+    AC.email = email || AC.email; b.disabled = true; b.textContent = 'One moment…'; er.hidden = true;
+    const next = (m, note = '') => { go(m); AC.note = note; AC.redraw = true; renderAccount(); paintIcons(v); };
+    try {
+      if (m === 'forgot') { await acFetch('/auth/v1/recover' + back, { body: { email } }); AC.sent = 'forgot'; next('sent'); return; }
+      if (m === 'new') { await acFetch('/auth/v1/user', { method: 'PUT', token: AC.link, body: { password } }); acFetch('/auth/v1/logout?scope=local', { method: 'POST', token: AC.link }).catch(() => {}); AC.link = null; next('in', 'Your new password is saved. Log in with it.'); return; }
+      const d = await acFetch(m === 'up' ? '/auth/v1/signup' + back : '/auth/v1/token?grant_type=password', { body: { email, password } });
+      if (!d.access_token) {
+        const u = d.user || d; if (u.identities && !u.identities.length) throw { ac: true, code: 'user_already_exists' };
+        AC.sent = 'up'; next('sent'); return;
+      }
+      if (!await acEnter(acSess(d))) { b.disabled = false; b.textContent = l; return; }
+      AC.redraw = true; AC.note = ''; AC.mode = 'in'; if (S.route === 'account') { renderAccount(); paintIcons(v); }
+      const ok = await syncNow({ quiet: true }); toast(ok ? 'You’re logged in. Your shelf is up to date.' : SY.err || 'You’re logged in');
+    } catch (x) {
+      er.textContent = m === 'new' && (x.status === 401 || x.status === 403) ? 'That link has expired. Go back and ask for a new one.' : acErr(x); er.hidden = false; b.disabled = false; b.textContent = l;
+    }
+  };
+}
+// both ask for the current password first
+function acPwSheet(title, html, ok, danger, run) {
+  openSheet(`<h3>${title}</h3><form id="apForm">${html}<label class="field"><span>Current password</span><input class="input" id="apOld" type="password" autocomplete="current-password" required></label><p class="ac-err" id="apErr" role="alert" hidden></p><div class="acts"><button type="button" class="btn ghost" id="apNo">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="apGo">${ok}</button></div></form>`, s => {
+    $('#apNo', s).onclick = closeSheet;
+    $('#apForm', s).onsubmit = async e => {
+      e.preventDefault(); const b = $('#apGo', s), er = $('#apErr', s); b.disabled = true; er.hidden = true;
+      try { const t = await acFetch('/auth/v1/token?grant_type=password', { body: { email: SY.acct.email, password: $('#apOld', s).value } }); await run(acSess(t), s); }
+      catch (x) { er.textContent = x.code === 'invalid_credentials' ? 'That isn’t your current password.' : acErr(x); er.hidden = false; b.disabled = false; }
+    };
+  });
+}
+function acPassSheet() {
+  acPwSheet('Change password', `<input type="email" autocomplete="username" value="${esc(SY.acct.email)}" hidden><label class="field"><span>New password</span><input class="input" id="apNew" type="password" autocomplete="new-password" minlength="8" required></label><p class="mute small ac-hint">At least 8 characters.</p>`, 'Save password', false, async (sess, s) => {
+    await acFetch('/auth/v1/user', { method: 'PUT', token: sess.at, body: { password: $('#apNew', s).value } });
+    SY.acct = sess; await saveAcct(); closeSheet(); toast('Password changed');
+  });
+}
+function acDeleteSheet() {
+  acPwSheet('Delete your account?', '<p class="mute">Your login and the shelf saved in your account are deleted for good. The shelf on this device stays, and stops syncing.</p>', 'Delete account', true, async sess => {
+    if (SY.busy) await SY.busy; clearTimeout(SY.t);
+    await acFetch('/rest/v1/rpc/delete_my_account', { method: 'POST', token: sess.at, body: '{}' });
+    SY.acct = null; SY.err = ''; AC.email = ''; AC.mode = 'in'; const c = SY.cfg; delete c.uid; delete c.rev; delete c.upl; c.base = {}; c.devices = {};
+    await saveAcct(); await saveSyncCfg(); closeSheet(); AC.redraw = true; rerender(); toast('Account deleted');
+  });
+}
+
 async function bootSync() {
   try { SY.cfg = (await DB.get('kv', 'sync')) || null; } catch (e) { SY.cfg = null; }
   if (!SY.cfg) { SY.cfg = { dev: uid(), devName: devName() }; saveSyncCfg(); }
+  try { SY.acct = (await DB.get('kv', 'acct')) || null; } catch (e) { SY.acct = null; }
+  if (S.route === 'account' || S.route === 'settings') rerender();
   // any saved change schedules a sync
   for (const fn of ['put', 'del']) {
     const orig = DB[fn].bind(DB);
-    DB[fn] = async (store, ...a) => { const r = await orig(store, ...a); if (store !== 'files' && !(store === 'kv' && a[a.length - 1] === 'sync') && !SY.quiet) scheduleSync(); return r; };
+    DB[fn] = async (store, ...a) => { const r = await orig(store, ...a); if (store !== 'files' && !(store === 'kv' && (a[a.length - 1] === 'sync' || a[a.length - 1] === 'acct')) && !SY.quiet) scheduleSync(); return r; };
   }
   document.addEventListener('visibilitychange', () => {
     if (!syncOn()) return;
@@ -7258,6 +7446,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { DECOR, decorS, decorOn, shelfMix, layoutShelf, placeStart, pxMovesDraw, XP, XP_PTS, xpS, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { SB, AC, acOn, acToken, bootSync, renderAccount, DECOR, decorS, decorOn, shelfMix, layoutShelf, placeStart, pxMovesDraw, XP, XP_PTS, xpS, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();

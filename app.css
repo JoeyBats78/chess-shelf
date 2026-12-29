@@ -1412,3 +1412,13 @@ button.pc-pts{all:unset;cursor:pointer;position:relative}button.pc-pts::after{co
 .sheet .dc-acts{position:sticky;z-index:2;bottom:calc(-18px - var(--safe-b));background:var(--bg2);padding:12px 0 calc(18px + var(--safe-b));margin:4px 0 calc(-18px - var(--safe-b))}
 @media (max-width:520px){.orn{--w:82px;--h:122px}.orn.two{margin-left:calc(-16px - var(--w))}}
 @media (min-width:860px){.dc-top{margin:0 0 12px;border:1px solid var(--line);border-radius:14px}}
+/* ---------- account ---------- */
+.ac-form{padding:18px 16px;display:flex;flex-direction:column}.ac-form .field{margin-bottom:12px}.ac-form>.btn{min-height:50px;margin-top:6px}.ac-form>p{margin:0 0 12px}
+.ac-seg{margin:0 0 18px}.field>label{font-weight:600;color:var(--mute);font-size:14px}.ac-pw{position:relative;display:block}.ac-pw .input{padding-right:74px}
+.ac-show{all:unset;box-sizing:border-box;position:absolute;right:4px;top:0;height:100%;min-width:62px;text-align:center;font-weight:700;font-size:15px;color:var(--ink);cursor:pointer;border-radius:8px}.ac-show:focus-visible{outline:3px solid var(--blue)}
+.ac-form .ac-hint,.sheet .ac-hint{margin:-6px 0 12px}.ac-err{color:var(--err-ink,var(--ink));background:color-mix(in srgb,#d64545 22%,transparent);border:1px solid #d64545;border-radius:10px;padding:10px 12px;line-height:1.35}.ac-err[hidden]{display:none}
+.ac-note{background:color-mix(in srgb,var(--green) 18%,transparent);border:1px solid var(--green);border-radius:10px;padding:10px 12px;line-height:1.35}
+.linkish{all:unset;box-sizing:border-box;padding:0 12px;display:inline-flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;border-radius:8px}.linkish:focus-visible{outline:3px solid var(--blue)}
+.ac-form .linkish{align-self:center;margin-top:10px;min-height:44px}
+.ac-me{display:flex;align-items:center;gap:14px;padding:16px}.ac-ci{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#13220a}.ac-ci svg{width:28px;height:28px}.ac-em{overflow-wrap:anywhere}
+.ac-acts{display:flex;margin:0 0 6px}.ac-acts .btn{flex:1;min-height:50px}
