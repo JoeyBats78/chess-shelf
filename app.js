@@ -1074,7 +1074,7 @@ function renderLook() {
   v.innerHTML = `${backHead('settings', 'Account settings', 'Look', 'Changes show right away')}
     <div class="card lo-prev" aria-hidden="true"><div class="row"><div class="grow lo-me">${avatarHTML(st.avatar)}<div><b class="pc-nm">${esc(st.name || 'Player')}</b><div class="band"><span class="plq">${rankName(st.band)}</span></div></div></div><div class="lo-mb">${K.miniBoardHTML(PREV_FEN)}</div></div>
       <div class="bar"><b style="width:62%"></b></div><span class="btn primary">Keep reading</span></div>
-    ${[['Themes', false], ['Cosy themes', true]].map(([t, c]) => `<h2>${t}</h2><div class="sk-grid" role="radiogroup" aria-label="${t}">${SKINS.filter(k => !!k.cosy === c).map(k => `<button type="button" role="radio" class="sk-o${k === cur ? ' on' : ''}" aria-checked="${k === cur}" data-skin-k="${k.k}">${skinThumb(k)}<span>${k.l}</span></button>`).join('')}</div>`).join('')}
+    ${[['Themes', false], ['Cozy themes', true]].map(([t, c]) => `<h2>${t}</h2><div class="sk-grid" role="radiogroup" aria-label="${t}">${SKINS.filter(k => !!k.cosy === c).map(k => `<button type="button" role="radio" class="sk-o${k === cur ? ' on' : ''}" aria-checked="${k === cur}" data-skin-k="${k.k}">${skinThumb(k)}<span>${k.l}</span></button>`).join('')}</div>`).join('')}
     <h2>Make it yours</h2><div class="lo-rows">
       ${row('setBg', 'Background', ownTabs('bg').length ? 'Different on each tab' : esc(bgArt(bg.a)[1]))}
       ${CZ_FX[bg.a] ? `<label class="lo-r"><span class="grow"><b>Moving background</b></span><span class="check-row mo-sw"><input type="checkbox" role="switch" id="setMotion" aria-label="Moving background"${st.motion !== false ? ' checked' : ''}></span></label>` : ''}
