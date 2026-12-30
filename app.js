@@ -6389,16 +6389,28 @@ function renderGames() {
       <button class="btn primary" id="gImport">${icon('upload')} Import PGN file</button>
       <button class="btn" id="gPaste">${icon('keys')} Paste PGN</button>
       <button class="btn" id="gNew">${icon('board')} Analysis board</button>
+      <button class="btn" id="gSync" aria-label="Refresh chess.com games">${icon('sync')} <span>Refresh</span></button>
     </div>
     ${S.games.length ? `<div class="seg gm-tc" role="radiogroup" aria-label="Time control">${GAME_TC.map(([k, l]) => `<button type="button" role="radio" data-tcf="${k}" aria-checked="${f === k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
     <div id="gList">${list.map(gameCard).join('') || (S.games.length ? `<div class="empty">No ${f} games here yet.</div>` : `<div class="empty"><b>No games yet</b>Import a PGN file, or open a book and save a game from the board.</div>`)}</div>`;
   $('#gImport').onclick = () => $('#filePgn').click();
   $('#gPaste').onclick = pastePgnSheet;
   $('#gNew').onclick = newBoard;
+  $('#gSync').onclick = gamesSync; gamesSyncDraw();
   $$('[data-tcf]', v).forEach(b => b.onclick = () => { S.settings.gamesTc = b.dataset.tcf; saveSettings(); renderGames(); paintIcons(v); });
   $$('[data-og]', v).forEach(b => b.onclick = () => openGame(b.dataset.og));
   $$('[data-bk]', v).forEach(b => b.onclick = e => { e.stopPropagation(); const g = S.games.find(x => x.id === b.dataset.bk); if (g) openReader(g.bookId, { pos: g.pos, game: { startFen: g.startFen, moves: g.moves, meta: { gameId: g.id, src: { bookId: g.bookId, pos: g.pos } } } }); });
   $$('[data-dg]', v).forEach(b => b.onclick = async () => { const g = S.games.find(x => x.id === b.dataset.dg); if (g && await confirmSheet('Delete this game?', g.name, 'Delete', true)) { await deleteGame(g.id); renderGames(); paintIcons(v); toast('Game deleted'); } });
+}
+// the Refresh button: fetch new chess.com games (a check already running in the background finishes first)
+let gSyncing = false;
+function gamesSyncDraw() { const b = $('#gSync'); if (b) { b.disabled = gSyncing; b.classList.toggle('busy', gSyncing); $('span', b).textContent = gSyncing ? 'Checking…' : 'Refresh'; } }
+async function gamesSync() {
+  if (gSyncing) return;
+  if (!S.settings.ccUser) { ccSheet(); return; }
+  gSyncing = true; gamesSyncDraw();
+  try { while (CC.busy) await new Promise(r => setTimeout(r, 150)); await ccCheck({ games: true }); }
+  finally { gSyncing = false; gamesSyncDraw(); }
 }
 function gameCard(g) {
   const h = g.headers || {}, p = playersOf(g), r = h.Result, mv = Math.ceil((g.moves || []).length / 2);

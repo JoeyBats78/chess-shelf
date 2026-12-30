@@ -1481,3 +1481,8 @@ label.lo-r{cursor:pointer}
 .book:has(.leaf) .face.front{transform:translateZ(calc(var(--d)/2)) rotateY(0deg)}.book.opening:has(.leaf) .face.front{transform:translateZ(calc(var(--d)/2)) rotateY(-152deg)}
 .book:has(.leaf) .ribbon{transform:translateZ(calc(var(--d)/2 - 6px))}
 .book.opening .face.front{box-shadow:inset 3px 0 6px rgba(0,0,0,.35)} /* its glow would cut through the turning cover */
+
+/* Games: the chess.com Refresh button turns its icon while it checks */
+@keyframes gsync{to{transform:rotate(360deg)}}
+#gSync.busy svg{animation:gsync 1s linear infinite}
+@media (prefers-reduced-motion:reduce){#gSync.busy svg{animation:none}}
