@@ -1465,6 +1465,7 @@ label.lo-r{cursor:pointer}
 /* ---------- a book opens when you tap it ---------- */
 .book .face.front,.book .face.inside{transform-origin:0 50%;transition:transform .32s cubic-bezier(.35,.1,.3,1)}
 .book.out{transition-duration:.22s}
+.book.still,.book.still *{transition:none!important}
 .book.opening{transform:translateX(var(--dx,0px)) translateY(-34px) translateZ(80px) rotateY(0deg) scale(1.1);transition-duration:.3s}
 .face.leaf,.face.turn,.face.inside{pointer-events:none;border-radius:1px 4px 4px 1px;overflow:hidden}
 .face.leaf,.face.turn{inset:3px 3px 3px 1px;background:linear-gradient(90deg,#cdbd98,#f3e9d2 14%,#faf3e2 60%,#efe4ca)}

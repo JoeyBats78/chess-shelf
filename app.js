@@ -203,6 +203,7 @@ function closeSheet() {
   const w = $('#sheetWrap'); if (w.hidden) return;
   w.hidden = true; $('#sheet').innerHTML = '';
   const cb = sheetClose; sheetClose = null; if (cb) cb();
+  if (pulled) setTimeout(shutBook, 60);
 }
 function confirmSheet(title, text, ok, danger) {
   return new Promise(res => {
@@ -1265,23 +1266,36 @@ function layoutShelf(list) {
   if (S.ui.placing) return;
   $$('[data-orn]', bc).forEach(b => b.onclick = placeStart);
   $$('[data-book]', bc).forEach(b => b.onclick = () => pullBook(b));
+  keepBookOut(bc);
 }
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const BK_LEAF = `<svg viewBox="0 0 90 136" preserveAspectRatio="none" aria-hidden="true"><path d="M12 14h52M12 22h66M12 29h60M12 100h66M12 107h62M12 114h66M12 121h40" stroke="#8d8068" stroke-width="2" opacity=".55"/><rect x="18" y="38" width="54" height="54" fill="#ece0c4"/><path d="${Array.from({ length: 32 }, (_, i) => { const y = i >> 2; return `M${18 + 6.75 * ((i % 4) * 2 + (y % 2 ? 0 : 1))} ${38 + 6.75 * y}h6.75v6.75h-6.75z`; }).join('')}" fill="#a98a5c"/></svg>`;
-// the book slides out of the shelf and opens, then its page comes up; behind that it closes and goes back in
+// the book slides out of the shelf and opens, then its menu comes up; it stays open behind the menu, and closes and goes back in when the menu does
+let pulled = null; // the book that is out
+function bookLeaves(el) {
+  const left = el.getBoundingClientRect().left, w = el.offsetWidth, parts = document.createElement('template');
+  el.style.setProperty('--dx', Math.round(Math.max(0, Math.min(w * 1.36 - left, innerWidth - 10 - left - w * 1.12))) + 'px'); // the cover needs room on the left
+  parts.innerHTML = `<span class="face leaf">${BK_LEAF}</span><span class="face turn">${BK_LEAF}</span><span class="face inside"></span>`;
+  $('.face.front', el).before(...parts.content.children);
+}
 function pullBook(el) {
   const id = el.dataset.book; if ($('.book.out')) return;
   if (calm()) { openBookSheet(id); return; }
-  const b = el.getBoundingClientRect(), w = el.offsetWidth, parts = document.createElement('template');
-  el.style.setProperty('--dx', Math.round(Math.max(0, Math.min(w * 1.36 - b.left, innerWidth - 10 - b.left - w * 1.12))) + 'px'); // the cover needs room on the left
-  parts.innerHTML = `<span class="face leaf">${BK_LEAF}</span><span class="face turn">${BK_LEAF}</span><span class="face inside"></span>`;
-  const add = [...parts.content.children]; $('.face.front', el).before(...add);
-  el.classList.add('out');
+  pulled = id; bookLeaves(el); el.classList.add('out');
   setTimeout(() => el.classList.add('opening'), 170);
-  setTimeout(() => {
-    if (S.route === 'shelf' && $('#sheetWrap').hidden && !layersOpen()) openBookSheet(id);
-    setTimeout(() => { el.classList.remove('opening', 'out'); setTimeout(() => add.forEach(x => x.remove()), 460); }, 350);
-  }, 560);
+  setTimeout(() => { if (S.route === 'shelf' && !layersOpen()) openBookSheet(id); else shutBook(); }, 560);
+}
+function keepBookOut(bc) { // the shelf was drawn again behind the menu: its book is still open
+  const el = pulled && $$('[data-book]', bc).find(e => e.dataset.book === pulled); if (!el) return;
+  el.classList.add('still'); bookLeaves(el); el.classList.add('out', 'opening'); void el.offsetWidth;
+  requestAnimationFrame(() => el.classList.remove('still'));
+}
+function shutBook() {
+  if (!pulled || !$('#sheetWrap').hidden) return; // another menu took over: not yet
+  const el = $('.book.out'); pulled = null; if (!el) return;
+  el.classList.remove('opening');
+  setTimeout(() => el.classList.remove('out'), 300);
+  setTimeout(() => $$('.leaf,.turn,.inside', el).forEach(x => x.remove()), 700);
 }
 /* ---------------- SHELF DECORATIONS ----------------
    Each one takes a book's place in the library. A decoration keeps its own place in the row of things on the shelf;
