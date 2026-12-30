@@ -1084,11 +1084,12 @@ function renderLook() {
       ${row('setBtns', 'Buttons', ownTabs('btns').length ? 'Different on each tab' : bt.p || bt.b ? 'Your colour' : 'Theme colour')}
       ${row('setBoard', 'Board, pieces and sounds', esc(boardOf(st.boardTheme || cur.board)[1]))}
       ${row('setWood', 'Shelf wood', esc(woodOf()[1]))}
+      ${row('setBack', 'Shelf background', backOf() ? BACKS[backOf()][0] : 'Plain')}
       ${row('setDecor', 'Shelf decorations', decorSub())}</div>
     <p class="mute small lo-n">Each theme remembers your own background, tiles and buttons. A board or profile card you pick yourself stays the same in every theme. The background and tiles you had before are under Classic.</p>`;
   $$('[data-skin-k]', v).forEach(b => b.onclick = () => { const k = b.dataset.skinK, y = scrollY; if (k === skin().k) return; setSkin(k); rerender(); scrollTo(0, y); const f = $(`[data-skin-k="${k}"]`); if (f) f.focus({ preventScroll: true }); });
   if ($('#setMotion')) $('#setMotion').onchange = e => { st.motion = e.target.checked; saveSettings(); fxGo(); };
-  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setBtns').onclick = btnSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet; $('#setDecor').onclick = decorSheet;
+  $('#setBg').onclick = bgSheet; $('#setTiles').onclick = tileSheet; $('#setBtns').onclick = btnSheet; $('#setBoard').onclick = () => lookSheet(); $('#setWood').onclick = woodSheet; $('#setBack').onclick = backSheet; $('#setDecor').onclick = decorSheet;
 }
 // your username with the capitals chess.com shows, once a game of yours is here
 function ccShown() {
@@ -1163,13 +1164,13 @@ function shelfOptsSheet() {
   const so = shelfSort(), gold = shelfView() === 'gold', cur = S.settings.shelfWood || (skin().wood ? '' : woodOf()[0]);
   openSheet(`<h3>Shelf options</h3><div class="field"><span>Sort books by</span><div class="snd-grid" role="radiogroup" aria-label="Sort books">${SHELF_SORTS.filter(x => !gold || x[0] !== 'progress').map(([k, l]) => `<button type="button" role="radio" class="snd-opt${so === k ? ' on' : ''}" aria-checked="${so === k}" data-so="${k}">${gold && k === 'recent' ? 'Latest first' : l}</button>`).join('')}</div></div>
     ${so === 'custom' ? '<p class="mute small">Hold a book on the shelf, then drag it where you want it. Hold and let go to design its cover.</p>' : ''}
-    ${gold ? '' : `<div class="field"><span>Shelf wood</span>${woodGrid(cur)}</div><button class="btn set-wide" id="soDecor">Shelf decorations</button>`}<div class="acts"><button class="btn primary" data-x>Done</button></div>`, sh => {
+    ${gold ? '' : `<div class="field"><span>Shelf wood</span>${woodGrid(cur)}</div><button class="btn set-wide" id="soBack">Shelf background</button><button class="btn set-wide" id="soDecor">Shelf decorations</button>`}<div class="acts"><button class="btn primary" data-x>Done</button></div>`, sh => {
     $$('[data-so]', sh).forEach(b => b.onclick = () => {
       const k = b.dataset.so; if (k === 'custom' && !S.settings.shelfOrder) S.settings.shelfOrder = sortBooks(S.books.slice(), so, false).map(x => x.id); // start from what is on screen now
       S.settings.shelfSort = k; saveSettings(); rerender(); shelfOptsSheet();
     });
     $$('[data-wd]', sh).forEach(b => b.onclick = () => { S.settings.shelfWood = b.dataset.wd || null; saveSettings(); rerender(); shelfOptsSheet(); });
-    $('[data-x]', sh).onclick = closeSheet; const dc = $('#soDecor', sh); if (dc) dc.onclick = decorSheet;
+    $('[data-x]', sh).onclick = closeSheet; const dc = $('#soDecor', sh); if (dc) dc.onclick = decorSheet; const bk = $('#soBack', sh); if (bk) bk.onclick = backSheet;
   });
 }
 // two bookcases: the library, and the gold one for completed books
@@ -1199,12 +1200,12 @@ function renderShelf() {
   const v = $('#view');
   if (S.ui.placing && gold) S.ui.placing = false;
   if (S.ui.placing) {
-    v.innerHTML = `<div class="dc-top"><h1>Arrange your shelf</h1><p>Slide a decoration anywhere. Two can share a space.</p></div><div class="bookcase placing wood-${esc(woodOf()[0])}" id="bookcase"></div><div class="dc-bar" id="dcBar"><button class="btn" id="dcMore">Add another</button><button class="btn primary" id="dcDone">Done</button></div>`;
+    v.innerHTML = `<div class="dc-top"><h1>Arrange your shelf</h1><p>Slide a decoration anywhere. Two can share a space.</p></div><div class="bookcase placing wood-${esc(woodOf()[0])}" style="${backCSS(backOf())}" id="bookcase"></div><div class="dc-bar" id="dcBar"><button class="btn" id="dcMore">Add another</button><button class="btn primary" id="dcDone">Done</button></div>`;
     $('#dcMore').onclick = decorSheet; $('#dcDone').onclick = placeEnd;
     layoutShelf(list); bindShelfDrag($('#bookcase'), false); return;
   }
   v.innerHTML = `${shelfHead(gold ? 'gold' : '3d', gold ? '' : readingNow())}
-    <div class="bookcase ${gold ? 'rc' : 'wood-' + esc(woodOf()[0])}${so === 'custom' ? ' arrange' : ''}" id="bookcase"></div>
+    <div class="bookcase ${gold ? 'rc' : 'wood-' + esc(woodOf()[0])}${so === 'custom' ? ' arrange' : ''}"${gold ? '' : ` style="${backCSS(backOf())}"`} id="bookcase"></div>
     ${gold ? '' : '<div class="dropzone" id="drop">Drop chess books here: PDF, EPUB, TXT, HTML, Word (.docx), comic archives (.cbz) or any other file. PGN files go to Games.</div>'}`;
   bindShelfHead(v);
   const nw = $('#nowOpen'); if (nw) nw.onclick = () => openReader(nw.dataset.id);
@@ -1219,6 +1220,37 @@ const WOODS = [['walnut', 'Walnut', 'linear-gradient(#b07a48,#6b4322)'], ['oak',
 const themeWood = () => skin().wood || (['night', 'vice'].includes(skin().k) ? 'walnut' : 'ebony');
 const woodOf = () => { const k = S.settings.shelfWood || themeWood(); return WOODS.find(w => w[0] === k) || WOODS[0]; };
 const woodGrid = cur => `<div class="wood-grid">${(skin().wood ? [['', 'Match theme', WOODS.find(w => w[0] === themeWood())[2]]] : []).concat(WOODS).map(([k, l, g]) => `<button class="wood-opt${k === cur ? ' on' : ''}" data-wd="${k}" aria-pressed="${k === cur}"><span class="wood-big wood-${k || themeWood()}" style="background:${g}"><i></i></span>${l}</button>`).join('')}</div>`;
+/* ---- shelf background: a faint pattern on the back of the library case ----
+   Each one is a small tile drawn with a light line (l) and a shadow line (d), so it takes its colour from the wood behind it. */
+const bkLn = (d, c, o, w = 1.2) => `<path d="${d}" fill="none" stroke="${c}" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const bkFl = (d, c, o, t = '') => `<path d="${d}" fill="${c}" fill-opacity="${o}"${t && ` transform="${t}"`}/>`;
+const BACKS = { // name, tile width and height, drawing
+  boards: ['Wide boards', 62, 200, (l, d) => bkFl('M0 0h62v200H0z', l, .025) + bkLn('M1 0V200', d, .42, 2) + bkLn('M3 0V200', l, .1) + bkLn('M18 0q6 50 0 100t0 100M40 0q-5 50 0 100t0 100', l, .05)],
+  bead: ['Beadboard', 18, 20, (l, d) => bkLn('M1 0v20', d, .4, 1.8) + bkLn('M3.5 0v20', l, .13) + bkLn('M5.5 0v20', d, .16)],
+  panels: ['Raised panels', 0, 0, (l, d) => [4.5, 36, 67.5].map(x => { const q = `x="${x}%" y="2.5%" width="28%" height="95%" rx="3" fill="none"`; return `<rect ${q} stroke="${d}" stroke-opacity="${d === '#000' ? .2 : .08}" stroke-width="12"/><rect ${q} stroke="${d}" stroke-opacity="${d === '#000' ? .4 : .22}" stroke-width="2"/><rect ${q} stroke="${l}" stroke-opacity=".13" transform="translate(1.5 1.5)"/>`; }).join('')],
+  chess: ['Chessboard', 44, 44, (l, d) => bkFl('M0 0h22v22H0zM22 22h22v22H22z', l, .06) + bkFl('M22 0h22v22H22zM0 22h22v22H0z', d, .1)],
+  moves: ['Handwritten moves', 210, 120, l => ['1. e4  e5   2. Nf3  Nc6', '3. Bb5  a6   4. Ba4  Nf6', '5. O-O  Be7   6. Re1  b5', '7. Bb3  d6   8. c3  O-O'].map((t, i) => `<text x="${i % 2 ? 16 : 4}" y="${22 + i * 30}" font-family="Snell Roundhand,Segoe Script,Brush Script MT,cursive" font-style="italic" font-size="15" fill="${l}" fill-opacity=".14">${t}</text>`).join('')],
+  damask: ['Damask', 60, 80, l => [[30, 40], [0, 0], [60, 0], [0, 80], [60, 80]].map(([x, y]) => bkFl('M0-26q9 10 0 22-9-12 0-22zM0-2Q14-14 17 2 10 12 0 4-10 12-17 2-14-14 0-2zM0 8q7 8 0 18-7-10 0-18z', l, .09, `translate(${x} ${y})`)).join('')],
+  stripe: ['Pinstripe', 26, 20, l => bkFl('M0 0h13v20H0z', l, .03) + bkLn('M.5 0v20M13.5 0v20', l, .12, 1)],
+  leaves: ['Trailing leaves', 70, 90, l => bkLn('M18 0Q4 22 18 45T18 90M53 0q14 22 0 45t0 45', l, .13) + [[14, 14, -50], [13, 34, 40], [22, 56, 60], [23, 76, -40], [57, 14, 50], [58, 34, -40], [48, 58, -60], [48, 78, 40]].map(([x, y, a]) => bkFl('M0 0q-6-7 0-15 6 8 0 15z', l, .12, `translate(${x} ${y}) rotate(${a})`)).join('')],
+  stars: ['Night stars', 150, 130, l => bkLn('M20 24L52 40 76 22 104 50M34 100L70 84 98 108', l, .09, 1) + [[20, 24, 2], [52, 40, 1.6], [76, 22, 2.2], [104, 50, 1.7], [34, 100, 1.8], [70, 84, 2.2], [98, 108, 1.6], [132, 18, 1.2], [128, 84, 1.5], [8, 66, 1.1], [142, 120, 1], [60, 122, 1]].map(([x, y, q]) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${l}" fill-opacity=".32"/>`).join('') + bkFl('M124 48a9 9 0 1 0 8 13 7 7 0 0 1-8-13z', l, .16)],
+  fans: ['Art deco fans', 52, 26, l => [[26, 26], [0, 13], [52, 13]].map(([x, y]) => [24, 17, 10].map(q => bkLn(`M${x - q} ${y}a${q} ${q / 2} 0 0 1 ${2 * q} 0`, l, .13)).join('')).join('')],
+  linen: ['Linen', 8, 8, (l, d) => bkLn('M0 1h8M0 5h8', l, .09, 1) + bkLn('M1 0v8M5 0v8', d, .24, 1) + bkLn('M3 0v8', l, .05, 1)],
+  trellis: ['Diamond trellis', 36, 52, l => bkLn('M18 0L36 26 18 52 0 26z', l, .12) + bkLn('M18 18L23.5 26 18 34 12.5 26z', l, .12, 1)]
+};
+const backOf = () => BACKS[S.settings.shelfBack] ? S.settings.shelfBack : '';
+function backCSS(k) { // the pattern as an inline style for a bookcase; nothing for Plain
+  const b = BACKS[k]; if (!b) return '';
+  const pale = woodOf()[0] === 'birch', l = pale ? '#5a3d22' : '#ffe0b0', d = pale ? '#5a3d22' : '#000';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${b[1] ? `width="${b[1]}" height="${b[2]}"` : 'width="100%" height="100%"'}>${b[3](l, d)}</svg>`;
+  return `--back:url('data:image/svg+xml,${encodeURIComponent(svg).replace(/[()']/g, c => '%' + c.charCodeAt(0).toString(16))}')`;
+}
+function backSheet() {
+  const cur = backOf();
+  openSheet(`<h3>Shelf background</h3><div class="wood-grid bk-grid">${[['', 'Plain']].concat(Object.keys(BACKS).map(k => [k, BACKS[k][0]])).map(([k, l]) => `<button type="button" class="wood-opt${k === cur ? ' on' : ''}" data-bk="${k}" aria-pressed="${k === cur}"><span class="bookcase bk-sw wood-${esc(woodOf()[0])}" style="${backCSS(k)}"></span>${l}</button>`).join('')}</div>`, sh => {
+    $$('[data-bk]', sh).forEach(b => b.onclick = () => { S.settings.shelfBack = b.dataset.bk || null; saveSettings(); closeSheet(); rerender(); toast(`${backOf() ? BACKS[backOf()][0] : 'Plain'} background`); });
+  });
+}
 function woodSheet() {
   const cur = S.settings.shelfWood || (skin().wood ? '' : woodOf()[0]);
   openSheet(`<h3>Shelf wood</h3>${woodGrid(cur)}`, sh => {
@@ -6599,8 +6631,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['xp', 'decor', 'decorX', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks', 'motion'];
-const SYNC_DEF = { xp: null, decor: null, decorX: null, skin: 'library', motion: null, looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['xp', 'decor', 'decorX', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfBack', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks', 'motion'];
+const SYNC_DEF = { xp: null, decor: null, decorX: null, skin: 'library', motion: null, looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfBack: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, acct: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const gistOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);

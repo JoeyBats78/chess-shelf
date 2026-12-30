@@ -175,7 +175,7 @@ details.plan .tasks{padding:0 14px 6px}
 
 /* ---------- 3D shelf ---------- */
 .shelf-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;justify-content:space-between}
-.bookcase{--case-a:#3b2416;--case-b:#2a190f;--frame:#5a3820;--plank-a:#b07a48;--plank-b:#8a5a31;--plank-c:#6b4322;--plank-sh:#4e3018;--label:#e9d9c6;margin-top:14px;padding:14px 10px 4px;border-radius:14px;background:linear-gradient(var(--case-a),var(--case-b));box-shadow:inset 0 0 0 6px var(--frame),inset 0 0 40px rgba(0,0,0,.6),0 14px 30px rgba(0,0,0,.35)}
+.bookcase{--case-a:#3b2416;--case-b:#2a190f;--frame:#5a3820;--plank-a:#b07a48;--plank-b:#8a5a31;--plank-c:#6b4322;--plank-sh:#4e3018;--label:#e9d9c6;margin-top:14px;padding:14px 10px 4px;border-radius:14px;background:var(--back,none) center top,linear-gradient(var(--case-a),var(--case-b));box-shadow:inset 0 0 0 6px var(--frame),inset 0 0 40px rgba(0,0,0,.6),0 14px 30px rgba(0,0,0,.35)}
 .bookcase.wood-oak{--case-a:#6e4a26;--case-b:#4f3418;--frame:#a77b45;--plank-a:#e6bf86;--plank-b:#c39558;--plank-c:#9c703a;--plank-sh:#6a4a22}
 .bookcase.wood-cherry{--case-a:#4a1c12;--case-b:#33120b;--frame:#7f3420;--plank-a:#c8664a;--plank-b:#9c4329;--plank-c:#73301b;--plank-sh:#4c1d10}
 .bookcase.wood-ebony{--case-a:#211e1c;--case-b:#141211;--frame:#3b3633;--plank-a:#5e5752;--plank-b:#3d3835;--plank-c:#28241f;--plank-sh:#161311}
@@ -662,6 +662,8 @@ div.av-btn{cursor:default}
 .wood-opt.on{border-color:var(--green)}
 .wood-opt:focus-visible{outline:3px solid var(--blue)}
 .wood-big{display:block;width:100%;height:54px;border-radius:8px;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.bookcase.bk-sw{display:block;width:100%;height:84px;margin:0;padding:0;border-radius:10px;box-shadow:inset 0 0 0 3px var(--frame)}
+.bk-grid .wood-opt{padding:6px;text-align:center;line-height:1.25}
 .wood-big i{position:absolute;left:0;right:0;bottom:8px;height:3px;background:rgba(0,0,0,.18)}
 
 /* ---------- streak and weekly goal ---------- */
