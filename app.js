@@ -510,7 +510,7 @@ function planHTML(band) {
     (d === items.length ? fin : todo).push(`<details class="plan" data-sec="${c}" ${open ? 'open' : ''}><summary><span class="chip cat-${c}">${esc(CATS[c])}</span><div><h3>${esc(label)}</h3><span class="mute small">${d} / ${items.length} complete</span></div><span class="chev">${icon('chev')}</span></summary>
       <div class="tasks">${items.map(r => planTask(r, c)).join('')}</div></details>`);
   });
-  (tacMin() >= TAC_GOAL ? fin : todo).unshift(dailyTacHTML());
+  (tacMin() >= TAC_GOAL && rushToday() != null ? fin : todo).unshift(dailyTacHTML());
   return `<div class="plan-top"><select class="input" id="planBand" aria-label="Plan for your rank (chess.com rapid)">${BANDS.map(x => `<option value="${esc(x)}" ${x === b.band ? 'selected' : ''}>${rankFull(x)}</option>`).join('')}</select><span class="mute">${dn} of ${tot} done</span></div>
     <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--prog)"></b></div>${todo.join('')}${customSectionHTML()}${fin.length ? `<details class="plan-fin" id="planFin" ${S.ui.finOpen ? 'open' : ''}><summary><span class="fin-ck">${icon('check')}</span><span class="grow">${fin.length} finished section${fin.length > 1 ? 's' : ''}</span><span class="chev">${icon('chev')}</span></summary>${fin.join('')}</details>` : ''}`;
 }
@@ -518,12 +518,36 @@ function planHTML(band) {
 const TAC_GOAL = 30;
 const tacMin = () => Math.floor((todayAct().puz || 0) / 60);
 function dailyTacHTML() {
-  const m = tacMin(), ok = m >= TAC_GOAL, open = S.settings.planOpen.daily !== false;
-  return `<details class="plan" data-sec="daily" ${open ? 'open' : ''}><summary><span class="chip cat-tactics">Daily</span><div><h3>Tactics</h3><span class="mute small">${ok ? 'Done for today' : 'Resets at midnight'}</span></div><span class="chev">${icon('chev')}</span></summary>
+  const m = tacMin(), ok = m >= TAC_GOAL, open = S.settings.planOpen.daily !== false, r = rushToday(), rk = r != null, best = rushDayBest();
+  return `<details class="plan" data-sec="daily" ${open ? 'open' : ''}><summary><span class="chip cat-tactics">Daily</span><div><h3>Tactics</h3><span class="mute small">${ok && rk ? 'Done for today' : `${+ok + +rk} / 2 done · resets at midnight`}</span></div><span class="chev">${icon('chev')}</span></summary>
     <div class="tasks"><div class="task">
       <button class="check${ok ? ' on' : ''}" data-tac aria-label="30 minutes of puzzles: ${ok ? 'done' : 'not done yet'}. Adjust minutes">${ok ? icon('check') : ''}</button>
       <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--prog)"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div></button>
-      <button class="icon-btn" data-tac aria-label="Adjust today's puzzle minutes">${icon('plus')}</button></div></div></details>`;
+      <button class="icon-btn" data-tac aria-label="Adjust today's puzzle minutes">${icon('plus')}</button></div>
+    <div class="task">
+      <button class="check${rk ? ' on' : ''}" data-rushday aria-label="Puzzle Rush: ${rk ? 'done' : 'not done yet'}. Enter today's highest score">${rk ? icon('check') : ''}</button>
+      <button class="task-btn" data-rushday><div class="t-main"><h4>Puzzle Rush</h4><div class="meta">${rk ? `Today’s high score: ${r}${r === best ? ' · your best' : ` · best ${best}`}` : `Tap to enter your high score${best != null ? ` · best ${best}` : ''}`}</div></div></button>
+      <button class="icon-btn" data-rushday aria-label="Enter today's highest Puzzle Rush score">${icon('plus')}</button></div></div></details>`;
+}
+/* Daily Puzzle Rush: the day's highest score, typed in (from any site). Kept by day in the settings, because sync adds activity numbers together. A cleared day is null */
+const rushDays = () => { const o = S.settings.rushDay; return o && typeof o === 'object' ? o : {}; };
+const rushToday = () => rushDays()[dayKey()] ?? null;
+const rushDayBest = () => { const v = Object.values(rushDays()).filter(n => n != null); return v.length ? Math.max(...v) : null; };
+const rushDayMerge = (a, b) => { const o = Object.assign({}, a || {}); for (const k in b || {}) o[k] = o[k] == null ? b[k] : b[k] == null ? o[k] : Math.max(o[k], b[k]); return o; }; // entered on two devices: the higher one
+function rushDaySheet() {
+  const was = rushToday(), best = rushDayBest(), day = dayKey();
+  openSheet(`<h3>Puzzle Rush today</h3><p class="mute small" style="margin:0 0 10px">Enter your highest score of the day, from here or another site.${best != null ? ` Your best so far is ${best}.` : ''}</p>
+    <form id="rdForm" class="row"><label class="grow row"><span class="mute">Highest score</span><input class="input" id="rdVal" type="number" inputmode="numeric" min="0" max="999" step="1" value="${was ?? ''}" style="max-width:110px"></label><button class="btn primary">Save</button></form>
+    <div class="acts">${was != null ? '<button class="btn ghost" id="rdClear">Clear</button>' : ''}<button class="btn" id="rdPlay">${icon('clock')} Play Puzzle Rush</button></div>`, s => {
+    const set = n => {
+      closeSheet(); if (dayKey() !== day) { rerender(); toast('A new day has started: nothing was changed'); return; }
+      S.settings.rushDay = Object.assign({}, rushDays(), { [day]: n }); saveSettings(); rerender();
+      toast(n == null ? 'Puzzle Rush score cleared' : best != null && n > best ? `New best: ${n}!` : `Puzzle Rush today: ${n}`);
+    };
+    $('#rdForm', s).onsubmit = e => { e.preventDefault(); const v = $('#rdVal', s).value.trim(), n = +v; if (v === '' || !Number.isInteger(n) || n < 0 || n > 999) { toast('Enter a whole number from 0 to 999'); return; } set(n); };
+    const c = $('#rdClear', s); if (c) c.onclick = () => set(null);
+    $('#rdPlay', s).onclick = () => { closeSheet(); rushSheet(); };
+  });
 }
 function tacSheet() {
   const m = tacMin();
@@ -532,7 +556,7 @@ function tacSheet() {
     <form id="tacForm" class="row" style="margin-top:12px"><label class="grow row"><span class="mute">Total today</span><input class="input" id="tacVal" type="number" inputmode="numeric" min="0" max="1440" step="1" value="${m}" style="max-width:110px"></label><button class="btn primary">Save</button></form>`, s => {
     const day = dayKey(), set = n => {
       closeSheet(); if (dayKey() !== day) { rerender(); toast('A new day has started: nothing was changed'); return; }
-      if (n !== m) tacAdd(n * 60 - (todayAct().puz || 0)); rerender(); toast(n >= TAC_GOAL && m < TAC_GOAL ? 'Daily tactics done!' : `Puzzles today: ${n} min`);
+      if (n !== m) tacAdd(n * 60 - (todayAct().puz || 0)); rerender(); toast(n >= TAC_GOAL && m < TAC_GOAL ? '30 minutes of puzzles done!' : `Puzzles today: ${n} min`);
     };
     $$('[data-q]', s).forEach(b => b.onclick = () => set(Math.min(1440, m + +b.dataset.q)));
     $('#tacForm', s).onsubmit = e => { e.preventDefault(); const v = $('#tacVal', s).value.trim(), n = Math.round(+v); if (v === '' || !(n >= 0 && n <= 1440)) { toast('Enter minutes from 0 to 1440'); return; } set(n); };
@@ -555,6 +579,7 @@ function bindHome(body) {
   const pb = $('#planBand', body); if (pb) pb.onchange = () => setBand(pb.value);
   bindTasks(body);
   $$('[data-tac]', body).forEach(b => b.onclick = tacSheet);
+  $$('[data-rushday]', body).forEach(b => b.onclick = rushDaySheet);
   const tg = $('#tacGo', body); if (tg) tg.onclick = () => pxOpen('rated');
   const fn = $('#planFin', body); if (fn) fn.addEventListener('toggle', e => { if (e.target === fn) S.ui.finOpen = fn.open; });
   $$('details.plan', body).forEach(d => d.addEventListener('toggle', () => { S.settings.planOpen[d.dataset.sec] = d.open; saveSettings(); }));
@@ -6465,7 +6490,7 @@ function tick() {
   const d = S.activity[k] || (S.activity[k] = {});
   let changed = false;
   const puz = PX.on ? !['op', 'drill'].includes(pxKind()) : PZ.on && !$('#boardView').hidden; // puzzles fill in the daily tactics task
-  if (puz) { const was = d.puz || 0; d.puz = was + 10; if (was < TAC_GOAL * 60 && d.puz >= TAC_GOAL * 60) toast('Daily tactics done: 30 minutes of puzzles'); }
+  if (puz) { const was = d.puz || 0; d.puz = was + 10; if (was < TAC_GOAL * 60 && d.puz >= TAC_GOAL * 60) toast('30 minutes of puzzles done!'); }
   if (PX.on || CO.on || puz) { d.tactics = (d.tactics || 0) + 10; changed = true; }
   else if (!$('#boardView').hidden) { d.games = (d.games || 0) + 10; changed = true; }
   else if (!$('#reader').hidden && R.book) {
@@ -6654,8 +6679,8 @@ function squarePhoto(file, size) {
    (local, remote, base) tells edits from deletions, so no timestamps are needed. Activity is stored
    per device and summed, so studying on two devices on the same day adds up. Book files stay local. */
 const SYNC_FILE = 'chess-shelf-sync.json';
-const SYNC_KEYS = ['xp', 'decor', 'decorX', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfBack', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks', 'motion'];
-const SYNC_DEF = { xp: null, decor: null, decorX: null, skin: 'library', motion: null, looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfBack: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
+const SYNC_KEYS = ['rushDay', 'xp', 'decor', 'decorX', 'name', 'band', 'rating', 'rLog', 'weekGoal', 'pz', 'px', 'upz', 'shelfWood', 'shelfBack', 'shelfView', 'goal', 'avatar', 'engine', 'revDepth', 'single', 'boardTheme', 'pieces', 'sound', 'ccUser', 'ccType', 'ccAuto', 'op', 'soundSet', 'mateSound', 'pzAuto', 'shelfSort', 'shelfOrder', 'coord', 'mq', 'bg', 'pcard', 'tiles', 'btns', 'ocv', 'skin', 'looks', 'motion'];
+const SYNC_DEF = { rushDay: null, xp: null, decor: null, decorX: null, skin: 'library', motion: null, looks: null, bg: null, pcard: null, tiles: null, btns: null, ocv: null, mq: null, shelfSort: null, shelfOrder: null, coord: null, pzAuto: null, soundSet: null, mateSound: null, name: 'Player', band: '1000-1100', rating: null, rLog: null, weekGoal: null, pz: null, px: null, upz: null, shelfWood: null, shelfBack: null, shelfView: null, goal: 30, avatar: null, engine: null, revDepth: null, single: false, boardTheme: null, pieces: 'cburnett', sound: true, ccUser: null, ccType: null, ccAuto: null }; // a first sync lets other devices' values replace these untouched defaults
 const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Shelf%20sync';
 const SY = { cfg: null, acct: null, busy: null, t: 0, quiet: false, dirty: false, err: '' };
 const gistOn = () => !!(SY.cfg && SY.cfg.token && SY.cfg.gistId);
@@ -6739,7 +6764,7 @@ async function syncNow(opts = {}) {
       const st = {}, bs = base.settings || {}, rs = rem.settings || {};
       for (const k of SYNC_KEYS) {
         const lv = S.settings[k] ?? null, rv = k in rs ? rs[k] : lv, hl = hsh(lv), hr = hsh(rv);
-        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && (hl === hsh(SYNC_DEF[k] ?? null) || (k === 'skin' && lv === 'study'))) ? rv : k === 'xp' ? xpMerge(lv, rv) : lv;
+        st[k] = hl === hr || hr === bs[k] ? lv : hl === bs[k] ? rv : (bs[k] === undefined && (hl === hsh(SYNC_DEF[k] ?? null) || (k === 'skin' && lv === 'study'))) ? rv : k === 'xp' ? xpMerge(lv, rv) : k === 'rushDay' ? rushDayMerge(lv, rv) : lv;
       }
       // activity: mine + everyone else's
       const mine = actOp(S.activity, c.others || {}, -1);
@@ -7676,6 +7701,6 @@ function opGameSheet(x) {
 }
 function opFenAt(moves, n) { const c = new Chess(); for (let i = 0; i < n && i < moves.length; i++) if (!(c.move(moves[i]) || c.move(moves[i], { sloppy: true }))) break; return c.fen(); }
 
-window.__app = { FX, CZ_BG, bgFx, fxDraw, setSkin, SB, AC, acOn, acToken, bootSync, renderAccount, DECOR, decorS, decorOn, shelfMix, layoutShelf, placeStart, pxMovesDraw, XP, XP_PTS, xpS, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
+window.__app = { rushDaySheet, rushDayMerge, FX, CZ_BG, bgFx, fxDraw, setSkin, SB, AC, acOn, acToken, bootSync, renderAccount, DECOR, decorS, decorOn, shelfMix, layoutShelf, placeStart, pxMovesDraw, XP, XP_PTS, xpS, xpTotal, xpParts, xpSweep, xpStart, xpSheet, xpMerge, xpFill, xpCount, setDone, setProgress, saveSettings, saveActivity, turn, goUnit, goPage, goLoc, reflow, pctNow, timeLeft, rdClean, markToggle, lookUp, sayChess, TTS, ttsQueue, ttsStart, coverSheet, pageOf, tocHere, unitNow, closeReader, SKINS, skin, setSkin, moveToSkins, BG_ART, bgS, setLook, GM, AN, gmMoments, startGuess, CARD_ART, applyTiles, CC, ccHistory, tcRefresh, BV, openGame, TC, tcHash, tcRun, tcStats, tcGames, tcDone, weakSheet, MT, MQ, mqStart, mqPool, tick, tacMin, tacSheet, dayKey, mateOpen, mateSheet, matePractise, FG, FAMOUS, fgOpen, ocOpen, contItem, rankUp, BOOKG, BDB, booksSheet, bookGames, bookOpen, CO, coOpen, coTap, coStart, clockAt, shelfOrder, DRILL_POS, DRILL_GROUPS, drillsSheet, drillPick, GM, ccCheck, ccSheet, lookSheet, applyLook, syncNow, SY, connectSync, syncSheet, avatarSheet, AVATARS, celebrate, setRating, S, R, BV, DB, importFiles, importPgnText, openReader, openBookSheet, openGame, matchRec, REC, PZ, allPuzzles, streakInfo, startPuzzle, PX, PDB, pxS, pxOpen, pxClose, loadPuzzles, rerender, opOpen, opClose, OP, OPENINGS, Sound, opExpected, opMove, opDrill, opLearn, opGames, opBand, ccToLi, pxDaily, pxRate, pxDue, pxGet, pxMine, weakThemes, bookHint, DRILLS, savePuzzleSheet, pxXlToggle, openSettings, confetti };
 start();
 })();
