@@ -529,12 +529,10 @@ function dailyTacHTML() {
   return `<details class="plan" data-sec="daily" ${open ? 'open' : ''}><summary><span class="chip cat-tactics">Daily</span><div><h3>Tactics</h3><span class="mute small">${ok && rk ? 'Done for today' : `${+ok + +rk} / 2 done · resets at midnight`}</span></div><span class="chev">${icon('chev')}</span></summary>
     <div class="tasks"><div class="task">
       <button class="check${ok ? ' on' : ''}" data-tac aria-label="30 minutes of puzzles: ${ok ? 'done' : 'not done yet'}. Adjust minutes">${ok ? icon('check') : ''}</button>
-      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--prog)"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div>${pzIcon()}</button>
-      <button class="icon-btn" data-tac aria-label="Adjust today's puzzle minutes">${icon('plus')}</button></div>
+      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--prog)"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div>${pzIcon()}</button></div>
     <div class="task">
       <button class="check${rk ? ' on' : ''}" data-rushday aria-label="Puzzle Rush: ${rk ? 'done' : 'not done yet'}. Enter today's highest score">${rk ? icon('check') : ''}</button>
-      <button class="task-btn" data-rushday><div class="t-main"><h4>Puzzle Rush</h4><div class="meta">${rk ? `Today’s high score: ${r}${r === best ? ' · your best' : ` · best ${best}`}` : `Tap to enter your high score${best != null ? ` · best ${best}` : ''}`}</div></div>${pzIcon(true)}</button>
-      <button class="icon-btn" data-rushday aria-label="Enter today's highest Puzzle Rush score">${icon('plus')}</button></div></div></details>`;
+      <button class="task-btn" data-rushday><div class="t-main"><h4>Puzzle Rush</h4><div class="meta">${rk ? `Today’s high score: ${r}${r === best ? ' · your best' : ` · best ${best}`}` : `Tap to enter your high score${best != null ? ` · best ${best}` : ''}`}</div></div>${pzIcon(true)}</button></div></div></details>`;
 }
 /* Daily Puzzle Rush: the day's highest score, typed in (from any site). Kept by day in the settings, because sync adds activity numbers together. A cleared day is null */
 const rushDays = () => { const o = S.settings.rushDay; return o && typeof o === 'object' ? o : {}; };

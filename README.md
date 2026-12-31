@@ -43,7 +43,7 @@ https://github.com/nmrugg/stockfish.js. If the vendor files are missing, the app
 - **Game review**: tap Blunder, Mistake or any other name, or its White or Black count, to see that move on the board; tap again for the next one.
 - **PGN comments and variations** are kept: comments show under the board, variations can be stepped into, and Copy PGN writes them back out.
 
-- **Daily tactics** (Training plan, every rank): 30 minutes of puzzles, starting again at midnight. Time on puzzles in the app fills it in (not openings or endgame drills); tap + to add minutes from another site or set the day's total. The seconds are kept in the day's activity as `puz`. Under it, **Puzzle Rush**: type in the day's highest score, from the app or another site; your best is shown next to it.
+- **Daily tactics** (Training plan, every rank): 30 minutes of puzzles, starting again at midnight. Time on puzzles in the app fills it in (not openings or endgame drills); tap the checkbox to add minutes from another site or set the day's total. The seconds are kept in the day's activity as `puz`. Under it, **Puzzle Rush**: type in the day's highest score, from the app or another site; your best is shown next to it.
 - **Custom tasks** (Training plan): set a goal in minutes, games, puzzles and so on, or pick *target score* in the Goal list to aim for a score, like 30 on Puzzle Rush. Tap + on the task to log progress or record a score; for a target score your best is kept and the task completes when it reaches the target.
 
 ## Ranks
