@@ -3194,7 +3194,7 @@ function rankUpClose() { $('#rankUp').hidden = true; document.body.classList.rem
    Points show how much you have studied and never depend on your rating. (They are called xp in the code and the saved data.) Things that pay once (book tenths, opening lines,
    games, mates, drills) are kept in a ledger, so doing them again adds nothing; the sweep fills it from your progress.
    Puzzle solves are counted per day in the activity, which sync adds up across devices. */
-const XP_PTS = { dec: 100, first: 5, late: 2, run: 2, daily: 20, line: 5, ch: 100, course: 500, item: 50, week: 100 };
+const XP_PTS = { dec: 100, first: 5, late: 2, run: 2, daily: 20, line: 5, ch: 100, course: 500, item: 50, week: 100, rapid: 400, bullet: 150 };
 const XP_READ = 300; // seconds of reading that a tenth of a book needs, so flipping to the end pays nothing; completing it pays the rest
 const XP = { on: false, last: 0, t: 0, pop: 0, sum: 0 };
 const xpNum = n => n.toLocaleString('en-US');
@@ -3219,7 +3219,8 @@ function xpParts() {
     read: Object.values(x.b).reduce((s, v) => s + v, 0) * P.dec,
     puz: (a.w + (z.w || 0)) * P.first + (a.f + (z.f || 0)) * P.late + (a.r + (z.r || 0)) * P.run + (a.d + (z.d || 0)) * P.daily,
     op: g('l') * P.line + g('c') * P.ch + g('o') * P.course,
-    games: g('f') * P.item, mates: (g('m') + g('d')) * P.item, week: x.s * P.week
+    games: g('f') * P.item, mates: (g('m') + g('d')) * P.item, week: x.s * P.week,
+    cc: g('r') * P.rapid + g('b') * P.bullet
   };
 }
 const xpTotal = () => Object.values(xpParts()).reduce((a, b) => a + b, 0);
@@ -3276,6 +3277,14 @@ function xpFresh(p) { // is a solve of this puzzle worth XP? New to you, or back
   if (pxKind() === 'rated') return true;
   const m = PX.pat && mtS()[PX.pat]; return !xpS().p.includes(p.id) && !(m && m.s && m.s.includes(p.id));
 }
+function xpGames() { // the Games page's Refresh button pays for new chess.com games, also those a background check brought in first
+  const k = xpS().k; let n = 0;
+  for (const g of S.games) if (g.pay) {
+    const c = tcClass((g.headers || {}).TimeControl), key = c[0] + ':' + hashN(g.id).toString(36);
+    if ((c === 'rapid' || c === 'bullet') && !k[key]) { k[key] = 1; n++; }
+  }
+  if (n) saveSettings(); // the sweep it starts shows the points
+}
 function xpMark(id) { const p = xpS().p; if (!p.includes(id)) { p.push(id); if (p.length > 4000) p.splice(0, p.length - 4000); } }
 function xpMerge(a, b) { // two devices earned XP at the same time: keep the most of each
   a = a || {}; b = b || {};
@@ -3296,9 +3305,9 @@ async function xpStart() { // the first time, everything you did before XP exist
 }
 function xpSheet() {
   const n = xpTotal(), p = xpParts(), P = XP_PTS;
-  const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks']].sort((x, y) => p[y[0]] - p[x[0]]);
-  const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week]];
-  openSheet(`<h3>${xpNum(n)} points</h3><p class="mute small xp-nx">Earned by reading, solving and learning.</p>
+  const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks'], ['cc', 'board', '#c58af0', 'chess.com games']].sort((x, y) => p[y[0]] - p[x[0]]);
+  const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week], ['New rapid game, from Refresh in Games', P.rapid], ['New bullet game, from Refresh in Games', P.bullet]];
+  openSheet(`<h3>${xpNum(n)} points</h3><p class="mute small xp-nx">Earned by reading, solving, learning and playing.</p>
     ${rows.map(([k, ic, c, l]) => `<div class="xp-r${p[k] ? '' : ' no'}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow">${l}</span><b>${xpNum(p[k])}</b></div>`).join('')}
     <details class="xp-how"><summary>How you earn points</summary>${earn.map(([l, v]) => `<div class="xp-e"><span class="grow">${l}</span><b>+${v}</b></div>`).join('')}
       <p class="mute small">Each thing pays once, and a solved puzzle pays again only when it comes back for review. Your rank still follows your chess.com rating.</p></details>
@@ -3676,8 +3685,8 @@ async function ccRecentGames(user, since, limit) {
   }
   return out.slice(0, limit);
 }
-async function ccImport(user, since, limit) { return ccStore(await ccRecentGames(user, since, limit), since); }
-function ccStore(gs, since) {
+async function ccImport(user, since, limit, pay) { return ccStore(await ccRecentGames(user, since, limit), since, pay); }
+function ccStore(gs, since, pay) { // pay: these games earn points at the next Refresh
   let n = 0, newest = since;
   for (const g of gs.reverse()) {
     newest = Math.max(newest, g.end_time);
@@ -3687,6 +3696,7 @@ function ccStore(gs, since) {
     const had = S.games.find(x => x.id === id || (g.url && x.src !== 'chesscom' && (x.headers || {}).Link === g.url));
     if (had) { ccRepair(had, p); continue; }
     const rec = { id, name: ccName(g), headers: p.headers, startFen: p.startFen, moves: p.moves, finalFen: p.finalFen, ann: p.ann || null, clk: p.clk || null, createdAt: g.end_time * 1000, bookId: null, pos: null, src: 'chesscom', url: g.url || null };
+    if (pay) rec.pay = 1;
     S.games.push(rec); saveGame(rec); n++;
   }
   S.games.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -3751,7 +3761,7 @@ async function ccCheck(opts = {}) {
     }
     let n = 0;
     if (st.ccAuto !== false || opts.games) {
-      const res = await ccImport(user, local.last || 0, local.last ? 50 : 10);
+      const res = await ccImport(user, local.last || 0, local.last ? 50 : 10, !!local.last || opts.pay); // the first games after linking are old ones, so they earn nothing
       n = res.n; local.last = res.newest;
       if (n) msg.push(`${n} new game${n > 1 ? 's' : ''}`);
       if (!local.fix2 && S.games.length) { const f = await ccRepairAll(user); if (f) msg.push(`${f} game${f > 1 ? 's' : ''} restored in full`); rerender(); }
@@ -6409,7 +6419,7 @@ async function gamesSync() {
   if (gSyncing) return;
   if (!S.settings.ccUser) { ccSheet(); return; }
   gSyncing = true; gamesSyncDraw();
-  try { while (CC.busy) await new Promise(r => setTimeout(r, 150)); await ccCheck({ games: true }); }
+  try { while (CC.busy) await new Promise(r => setTimeout(r, 150)); if (await ccCheck({ games: true, pay: true })) xpGames(); }
   finally { gSyncing = false; gamesSyncDraw(); }
 }
 function gameCard(g) {
