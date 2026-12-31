@@ -12,7 +12,7 @@ window.REC_BANDS = (function () {
     B('500-600', [['Peter Giannatos', EFW, 'Parts 1-2'], POLGAR]),
     B('600-700', [['Peter Giannatos', EFW, 'Whole book'], POLGAR]),
     B('700-800', [['Murray Chandler', 'Chess Tactics for Kids', ''], POLGAR]),
-    B('800-900', [['Murray Chandler', 'How to Beat Your Dad at Chess', ''], POLGAR, ['Jesse Kraai', 'It\'s About Time', '']]),
+    B('800-900', [['Murray Chandler', 'How to Beat Your Dad at Chess', ''], POLGAR]),
     B('900-1000', [['Susan Polgar', 'Learn Chess the Right Way: Book 3', ''], ['Frisco Del Rosario', 'First Book of Morphy', ''], POLGAR]),
     B('1000-1100',
       [['Irving Chernev', 'Logical Chess: Move by Move', ''], ['Jesse Kraai', 'Mastering Time in Chess', '']],
