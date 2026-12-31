@@ -514,6 +514,13 @@ function planHTML(band) {
   return `<div class="plan-top"><select class="input" id="planBand" aria-label="Plan for your rank (chess.com rapid)">${BANDS.map(x => `<option value="${esc(x)}" ${x === b.band ? 'selected' : ''}>${rankFull(x)}</option>`).join('')}</select><span class="mute">${dn} of ${tot} done</span></div>
     <div class="bar" style="margin-bottom:14px"><b style="width:${tot ? dn / tot * 100 : 0}%;background:var(--prog)"></b></div>${todo.join('')}${customSectionHTML()}${fin.length ? `<details class="plan-fin" id="planFin" ${S.ui.finOpen ? 'open' : ''}><summary><span class="fin-ck">${icon('check')}</span><span class="grow">${fin.length} finished section${fin.length > 1 ? 's' : ''}</span><span class="chev">${icon('chev')}</span></summary>${fin.join('')}</details>` : ''}`;
 }
+/* The two daily icons: a raised puzzle piece, and the same piece on fire. Drawn flat, then tilted */
+const PZ_PIECE = 'M4 0H13c3 0 3.5-2 2.5-4a7 7 0 1 1 9 0c-1 2-.5 4 2.5 4H36a4 4 0 0 1 4 4V36a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V27c0-3 2-3.5 4-2.5a7 7 0 1 0 0-9c-2 1-4 .5-4-2.5V4a4 4 0 0 1 4-4z';
+function pzIcon(fire) {
+  const [side, top, hi] = fire ? ['#a8650c', '#fdc52f', '#f9a92c'] : ['#c23c15', '#ff7629', '#ff9145'];
+  const at = (y, d, c) => `<path transform="matrix(.8 .5 -.8 .5 0 ${y})" d="${d}" fill="${c}"/>`;
+  return `<svg class="t-pz" viewBox="${fire ? '-41 -6 76 64' : '-35 -7 70 58'}" aria-hidden="true">${[7, 6, 5, 4, 3, 2, 1].map(y => at(y, PZ_PIECE, side)).join('')}${at(0, PZ_PIECE, top)}${at(0, 'M40 12V36a4 4 0 0 1-4 4H12C24 38 20 27 28 24S38 18 40 12z', hi)}${fire ? '<path d="M-30 17-40 28-30 28-40 42-26 39-37 57-13 47-14 55 6 42 0 32-7 34-10 27-17 29-20 21z" fill="#ff4a2b"/><path d="M-27 17-31 24-23 25-29 36-17 33-23 45-7 39-5 44 8 37 2 27-6 29-9 22-16 24-19 17z" fill="#ff8a2a"/>' : ''}</svg>`;
+}
 /* Daily tactics: the same task for every rank. Minutes are kept in the day's activity (puz, in seconds), so they start at zero at midnight and sync like study time */
 const TAC_GOAL = 30;
 const tacMin = () => Math.floor((todayAct().puz || 0) / 60);
@@ -522,11 +529,11 @@ function dailyTacHTML() {
   return `<details class="plan" data-sec="daily" ${open ? 'open' : ''}><summary><span class="chip cat-tactics">Daily</span><div><h3>Tactics</h3><span class="mute small">${ok && rk ? 'Done for today' : `${+ok + +rk} / 2 done · resets at midnight`}</span></div><span class="chev">${icon('chev')}</span></summary>
     <div class="tasks"><div class="task">
       <button class="check${ok ? ' on' : ''}" data-tac aria-label="30 minutes of puzzles: ${ok ? 'done' : 'not done yet'}. Adjust minutes">${ok ? icon('check') : ''}</button>
-      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--prog)"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div></button>
+      <button class="task-btn" id="tacGo"><div class="t-main"><h4>30 minutes of puzzles</h4><div class="bar"><b style="width:${Math.min(100, m / TAC_GOAL * 100)}%;background:var(--prog)"></b></div><div class="meta">${m} / ${TAC_GOAL} minutes · tap to play</div></div>${pzIcon()}</button>
       <button class="icon-btn" data-tac aria-label="Adjust today's puzzle minutes">${icon('plus')}</button></div>
     <div class="task">
       <button class="check${rk ? ' on' : ''}" data-rushday aria-label="Puzzle Rush: ${rk ? 'done' : 'not done yet'}. Enter today's highest score">${rk ? icon('check') : ''}</button>
-      <button class="task-btn" data-rushday><div class="t-main"><h4>Puzzle Rush</h4><div class="meta">${rk ? `Today’s high score: ${r}${r === best ? ' · your best' : ` · best ${best}`}` : `Tap to enter your high score${best != null ? ` · best ${best}` : ''}`}</div></div></button>
+      <button class="task-btn" data-rushday><div class="t-main"><h4>Puzzle Rush</h4><div class="meta">${rk ? `Today’s high score: ${r}${r === best ? ' · your best' : ` · best ${best}`}` : `Tap to enter your high score${best != null ? ` · best ${best}` : ''}`}</div></div>${pzIcon(true)}</button>
       <button class="icon-btn" data-rushday aria-label="Enter today's highest Puzzle Rush score">${icon('plus')}</button></div></div></details>`;
 }
 /* Daily Puzzle Rush: the day's highest score, typed in (from any site). Kept by day in the settings, because sync adds activity numbers together. A cleared day is null */

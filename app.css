@@ -147,6 +147,7 @@ textarea.input{min-height:140px;font-family:ui-monospace,Menlo,Consolas,monospac
 .task:last-child{border-bottom:0}
 .task .t-main{flex:1;min-width:0}
 .task h4,.task .meta{overflow-wrap:anywhere}
+.t-pz{flex:none;width:44px;height:40px}
 .t-cover{flex:none;width:46px;height:64px;object-fit:cover;border-radius:3px 5px 5px 3px;box-shadow:0 2px 6px rgba(0,0,0,.4),inset 3px 0 0 rgba(0,0,0,.2);align-self:center}
 .task h4{margin:6px 0 4px;font-size:16px;line-height:1.3}
 .task .bar{max-width:180px;margin-top:4px}
