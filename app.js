@@ -4849,7 +4849,7 @@ function pxSpark(h, W = 340, H = 46, cls = 'px-spark') {
   const d = pts.map((v, i) => `${i ? 'L' : 'M'}${(i / (pts.length - 1) * W).toFixed(1)},${(H - 4 - (v - lo) / (hi - lo) * (H - 8)).toFixed(1)}`).join('');
   return `<svg class="${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#81b64c" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
-const rushTask = () => S.tasks.find(t => isScore(t) && /rush/i.test(t.title || ''));
+const rushTask = () => S.tasks.find(t => isScore(t) && /rush/i.test(t.name || ''));
 const pxRushBest = () => { const r = pxS().rush; return Math.max(r[3] || 0, r[5] || 0); };
 /* spaced repetition: a missed puzzle comes back after 1, 3 and 7 days until it is solved cleanly three times */
 const SRS_DAYS = [1, 3, 7];
@@ -5498,7 +5498,7 @@ function runPanel() {
   const best = rush ? `Your ${R0.min}-minute best: ${pxS().rush[R0.min] || 0}` : `Your Survival best: ${pxS().surv}`;
   return `<div class="px-fb px-${R0.newBest ? 'ok' : 'miss'}"><b>${title}</b>
     <div class="px-big">${R0.score}<small> solved</small></div><div class="mute small">${R0.newBest ? `New ${rush ? R0.min + '-minute' : 'Survival'} best! Before: ${R0.best0}` : best}</div>
-    ${tasks.length && R0.score ? `<div class="px-log"><span class="mute small">Log this score to a custom task:</span>${tasks.map(t => `<button class="btn sm" data-rlog="${esc(t.id)}">${icon('target')} ${esc(t.title)}</button>`).join('')}</div>` : ''}</div>`;
+    ${tasks.length && R0.score ? `<div class="px-log"><span class="mute small">Log this score to a custom task:</span>${tasks.map(t => `<button class="btn sm" data-rlog="${esc(t.id)}">${icon('target')} ${esc(t.name)}</button>`).join('')}</div>` : ''}</div>`;
 }
 function bindRunEnd(el) {
   $$('[data-rlog]', el).forEach(b => b.onclick = async () => {
@@ -5507,7 +5507,7 @@ function bindRunEnd(el) {
     if (t.best == null || n > t.best) t.best = n;
     t.done = t.best; if (t.done >= t.goal) t.completed = true;
     await saveTasks(); b.disabled = true; b.innerHTML = `${icon('check')} Logged`;
-    toast(t.completed && (prev == null || prev < t.goal) ? `Target reached: ${n}!` : prev != null && n > prev ? `New best for ${t.title}: ${n}` : `Score saved · best ${t.best}`);
+    toast(t.completed && (prev == null || prev < t.goal) ? `Target reached: ${n}!` : prev != null && n > prev ? `New best for ${t.name}: ${n}` : `Score saved · best ${t.best}`);
   });
 }
 function runGoal() {
@@ -5516,7 +5516,7 @@ function runGoal() {
   const t = rushTask(), best = pxS().rush[R0.min] || 0;
   if (!t) return `<div class="px-goal">Your ${R0.min}-minute best: ${best}</div>`;
   const g = Math.max(1, t.goal);
-  return `<div class="px-goal">Your best ${best} · goal ${g} (custom task “${esc(t.title)}”)<div class="mk"><i style="width:${Math.min(100, R0.score / g * 100)}%"></i><em style="left:${Math.min(99, best / g * 100)}%"></em></div></div>`;
+  return `<div class="px-goal">Your best ${best} · goal ${g} (custom task “${esc(t.name)}”)<div class="mk"><i style="width:${Math.min(100, R0.score / g * 100)}%"></i><em style="left:${Math.min(99, best / g * 100)}%"></em></div></div>`;
 }
 
 /* endgame drills: play the position out against Stockfish */
