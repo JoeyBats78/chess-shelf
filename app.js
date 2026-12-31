@@ -3194,7 +3194,7 @@ function rankUpClose() { $('#rankUp').hidden = true; document.body.classList.rem
    Points show how much you have studied and never depend on your rating. (They are called xp in the code and the saved data.) Things that pay once (book tenths, opening lines,
    games, mates, drills) are kept in a ledger, so doing them again adds nothing; the sweep fills it from your progress.
    Puzzle solves are counted per day in the activity, which sync adds up across devices. */
-const XP_PTS = { dec: 100, first: 5, late: 2, run: 2, daily: 20, line: 5, ch: 100, course: 500, item: 50, week: 100, rapid: 400, bullet: 150 };
+const XP_PTS = { dec: 100, first: 5, late: 2, run: 2, daily: 20, line: 5, ch: 100, course: 500, item: 50, week: 100, rapid: 400, bullet: 150, rev: 50 };
 const XP_READ = 300; // seconds of reading that a tenth of a book needs, so flipping to the end pays nothing; completing it pays the rest
 const XP = { on: false, last: 0, t: 0, pop: 0, sum: 0 };
 const xpNum = n => n.toLocaleString('en-US');
@@ -3220,7 +3220,7 @@ function xpParts() {
     puz: (a.w + (z.w || 0)) * P.first + (a.f + (z.f || 0)) * P.late + (a.r + (z.r || 0)) * P.run + (a.d + (z.d || 0)) * P.daily,
     op: g('l') * P.line + g('c') * P.ch + g('o') * P.course,
     games: g('f') * P.item, mates: (g('m') + g('d')) * P.item, week: x.s * P.week,
-    cc: g('r') * P.rapid + g('b') * P.bullet
+    cc: g('r') * P.rapid + g('b') * P.bullet + g('v') * P.rev
   };
 }
 const xpTotal = () => Object.values(xpParts()).reduce((a, b) => a + b, 0);
@@ -3252,6 +3252,7 @@ function xpFill(past) { // write everything earned so far into the ledger
   for (const id in fgS()) if (fgS()[id].done) k['f:' + id] = 1;
   for (const id in mtS()) { const r = mtS()[id]; if (r.done && r.s && r.s.length >= 20) k['m:' + id] = 1; }
   for (const id in pxS().drills) k['d:' + id] = 1;
+  for (const g of S.games) if (g.review) k['v:' + hashN(g.id).toString(36)] = 1;
   x.s = Math.max(x.s, xpWeeks());
 }
 function xpSoon() { if (XP.on && !XP.t) XP.t = setTimeout(() => { XP.t = 0; xpSweep(); }, 200); }
@@ -3305,8 +3306,8 @@ async function xpStart() { // the first time, everything you did before XP exist
 }
 function xpSheet() {
   const n = xpTotal(), p = xpParts(), P = XP_PTS;
-  const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks'], ['cc', 'board', '#c58af0', 'chess.com games']].sort((x, y) => p[y[0]] - p[x[0]]);
-  const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week], ['New rapid game, from Refresh in Games', P.rapid], ['New bullet game, from Refresh in Games', P.bullet]];
+  const rows = [['read', 'book', '#7b8cf6', 'Reading'], ['puz', 'puzzle', '#81b64c', 'Puzzles'], ['op', 'knight', '#e07b39', 'Openings'], ['games', 'crown', '#e8b931', 'Famous games and book games'], ['mates', 'target', '#f07a6a', 'Mates and endgame drills'], ['week', 'flame', '#4fc3dc', 'Streaks'], ['cc', 'board', '#c58af0', 'chess.com games and reviews']].sort((x, y) => p[y[0]] - p[x[0]]);
+  const earn = [['Every 10% of a book', P.dec], ['Puzzle solved first try', P.first], ['Puzzle solved after a mistake', P.late], ['Puzzle in Rush, Survival or the mate quiz', P.run], ['Daily puzzle', P.daily], ['Opening line, without a slip', P.line], ['Opening chapter complete', P.ch], ['Whole opening course', P.course], ['Famous game, mate chapter or endgame drill', P.item], ['Every 7 days of a streak', P.week], ['New rapid game, from Refresh in Games', P.rapid], ['New bullet game, from Refresh in Games', P.bullet], ['Game review, once per saved game', P.rev]];
   openSheet(`<h3>${xpNum(n)} points</h3><p class="mute small xp-nx">Earned by reading, solving, learning and playing.</p>
     ${rows.map(([k, ic, c, l]) => `<div class="xp-r${p[k] ? '' : ' no'}"><span class="fa-ic" style="background:${c}">${icon(ic)}</span><span class="grow">${l}</span><b>${xpNum(p[k])}</b></div>`).join('')}
     <details class="xp-how"><summary>How you earn points</summary>${earn.map(([l, v]) => `<div class="xp-e"><span class="grow">${l}</span><b>+${v}</b></div>`).join('')}
@@ -4169,7 +4170,7 @@ function classify(evals, fens, moves) {
 }
 function keepReview(g) {
   const r = AN.review; if (!r || !BV.board || r.key !== reviewKey(BV.board)) return;
-  g.review = { key: r.key, depth: r.depth, evals: r.evals, at: r.at, engine: r.engine, acc: r.acc }; saveGame(g);
+  g.review = { key: r.key, depth: r.depth, evals: r.evals, at: r.at, engine: r.engine, acc: r.acc }; saveGame(g); xpSoon();
 }
 function reviewFens(bd) {
   const c = new Chess(bd.startFen); const f = [c.fen()];
@@ -4211,7 +4212,7 @@ async function runReview(depth, quiet) {
     const rv = { key, depth: d, evals, at: Date.now(), engine: E.state.name };
     applyReview(rv);
     rv.acc = AN.review.acc;
-    if (BV.game) { BV.game.review = rv; saveGame(BV.game); }
+    if (BV.game) { BV.game.review = rv; saveGame(BV.game); xpSoon(); }
     const np = BV.game ? gamePuzzles(BV.game).length : 0;
     if (!quiet) toast(np ? `Review ready · ${np} puzzle${np > 1 ? 's' : ''} added to Train` : 'Review ready');
   } else if (!AN.cancel) toast('Review stopped');
